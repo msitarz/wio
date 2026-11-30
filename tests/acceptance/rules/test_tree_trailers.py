@@ -40,7 +40,6 @@ goal = "Write the boundaries."
 [stages.architecture-review]
 gate = true
 judge = "human"
-goal = "Judge the boundaries."
 rules_include = ["demo.ARC001"]
 
 [templates.kinds]

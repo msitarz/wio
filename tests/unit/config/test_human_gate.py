@@ -7,7 +7,6 @@ from wio.config import messages
 from wio.config.shape import read_shape
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError)
 def test_pure_human_gate_passes_without_goal_or_skill() -> None:
     """AC-1: A `judge = "human"` gate passes with no `goal`, `skill`, or `fresh`."""
     # Given a config dict declaring a pure human approval gate
@@ -22,7 +21,7 @@ def test_pure_human_gate_passes_without_goal_or_skill() -> None:
     assert shape.diagnostics == ()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError)
+@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_human_gate_rejects_goal_skill_and_fresh_session() -> None:
     """AC-1: A `judge = "human"` gate errors on `goal`, `skill`, or `fresh`."""
     # Given a human gate setting goal, skill, and session = "fresh"

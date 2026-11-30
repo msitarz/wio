@@ -103,16 +103,18 @@ roots = ["contract"]
 
 [stages.review-contract]
 gate = true
-judge = "human"
 goal = """\
 Judge the contract, in its final template, by the rules: is the outcome clear, \
 are guesses listed as assumptions, can every criterion fail, is every goal \
-covered? Then ask the driver to confirm that the contract states what they \
-meant. Record the result with `wio trailers --result --judge human`, and `pass` \
-only once the driver has confirmed."""
+covered? Record the result with `wio trailers --result`."""
 rules_include = ["contracts.review"]
 roots = ["contract"]
 session = "fresh"
+
+[stages.confirm-contract]
+gate = true
+judge = "human"
+roots = ["contract"]
 
 [stages.amend]
 goal = """\
@@ -187,16 +189,18 @@ session = "fresh"
 
 [stages.review-amendment]
 gate = true
-judge = "human"
 goal = """\
 Judge the amendment: did it change only what the driver decided, with the \
-changed ids named, and does the contract still hold together? Ask the driver \
-to confirm the amended parts state what they meant. Record the result with \
-`wio trailers --result --judge human`, and `pass` only once the driver has \
-confirmed."""
+changed ids named, and does the contract still hold together? Record the \
+result with `wio trailers --result`."""
 rules_include = ["contracts.amend", "contracts.review"]
 roots = ["contract"]
 session = "fresh"
+
+[stages.confirm-amendment]
+gate = true
+judge = "human"
+roots = ["contract"]
 
 [stages.ratify]
 goal = """\
@@ -232,29 +236,27 @@ roots = ["repo"]
 
 [stages.docs-review]
 gate = true
-judge = "human"
 goal = """\
 Judge whether the docs lost any guarantee of the promoted contracts. Read \
 each contract from the working tree. Check that every guarantee it states is \
 kept: in the README.md and GLOSSARY.md files with its reason, or in a stub, \
-docstring or test that they link to. Then ask the driver to confirm the review. \
-Record the result with `wio trailers --result --judge human`, and `pass` only \
-once the driver has confirmed. For a Work without a parent, then ask the driver \
-whether its contracts are spent, which their confirmation of the review does \
-not answer. Once they confirm, the commit that records the pass also deletes \
-the Work's contract, those of its descendants, and those of each Work it \
-retires with that Work's descendants. Otherwise the commit is empty and the \
-contracts stay. On `fail`, nothing is deleted and promote-docs is done \
-again."""
+docstring or test that they link to. Record the result with `wio trailers \
+--result`. On `fail`, promote-docs is done again."""
 # The docs are written after the code, so the rules for keeping the contract
 # true while writing code, which the repo root brings, do not apply.
 rules_exclude = ["contract-upkeep.UPK"]
 roots = ["repo"]
 session = "fresh"
 
+[stages.confirm-docs]
+gate = true
+judge = "human"
+rules_exclude = ["contract-upkeep.UPK"]
+roots = ["repo"]
+
 [stage_presets]
-define-feature = ["define", "review-contract"]
-amend-contract = ["amend", "review-amendment"]
+define-feature = ["define", "review-contract", "confirm-contract"]
+amend-contract = ["amend", "review-amendment", "confirm-amendment"]
 ratify-contract = ["ratify", "review-ratify"]
 typed-boundary = [
     "architecture",
@@ -265,5 +267,12 @@ typed-boundary = [
     "implementation-review",
     "promote-docs",
     "docs-review",
+    "confirm-docs",
 ]
-integrate = ["integration", "system-review", "promote-docs", "docs-review"]
+integrate = [
+    "integration",
+    "system-review",
+    "promote-docs",
+    "docs-review",
+    "confirm-docs",
+]
