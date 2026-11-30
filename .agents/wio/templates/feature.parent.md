@@ -8,6 +8,7 @@ define = "define-feature"
 deliver = "integrate"
 amend = "amend-contract"
 ratify = "ratify-contract"
+fix = "fix-work"
 
 [contract]
 roots = ["@descendants"]
