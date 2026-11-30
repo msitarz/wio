@@ -11,6 +11,13 @@ The component behind `wio config` (`list`, `show`, `check`) and the
   so every command either receives a valid `Config` or exits with a `WioError`.
 - **Unknown keys are errors.** [`shape.py`](shape.py) rejects any key the
   schema does not declare, catching typos at `wio config check`.
+- **Pure human approval gates.** [`shape.py`](shape.py) enforces that stages
+  with `judge = "human"` set neither `goal`, `skill`, nor `session = "fresh"`
+  (verified by
+  [test_human_gate.py](../../../tests/unit/config/test_human_gate.py));
+  [`guidance.py`](../context/guidance.py) renders confirmation guidance without
+  requiring `goal` or `skill`, and `.agents/wio/config.toml` pairs each
+  fresh-session agent review gate with a pure human confirmation gate.
 - **Config-only checks.** Checks that need rule files or template files belong
   to `wio rules check` and `wio templates check`, not here.
 
