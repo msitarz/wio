@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -513,47 +514,30 @@ def test_the_installed_wheel_explains_the_directives_outside_a_repository(
     assert (text.returncode, machine.returncode) == (0, 0)
 
 
-_CONTRACTS_PRESETS = {
-    "define-feature": ("define", "review-contract"),
-    "amend-contract": ("amend", "review-amendment"),
-    "ratify-contract": ("ratify", "review-ratify"),
-    "typed-boundary": (
-        "architecture",
-        "architecture-review",
-        "wiring",
-        "wiring-review",
-        "implementation",
-        "implementation-review",
-        "promote-docs",
-        "docs-review",
-    ),
-}
-"""The stage presets that the three `feature` templates of this repository name."""
-_CONTRACTS_ACTIONS = ("define", "deliver", "amend", "ratify")
-
-
 def _contracts_config() -> str:
-    """Write a config that declares what the `feature` templates of the repo name.
+    """Write a minimal config derived from the repo's live actions and presets.
 
     Returns:
         The config: the kind `feature` with the entry template `feature.draft`,
-        `hierarchy = "nesting"`, and the actions, stage presets and stages that the
-        three templates name, so the templates pass `wio templates check`.
+        `hierarchy = "nesting"`, and the actions, stage presets and stages from
+        the repo's `.agents/wio/config.toml`, so the live templates pass
+        `wio templates check` without hardcoding preset lists.
     """
+    raw = tomllib.loads((ROOT / ".agents" / "wio" / "config.toml").read_text("utf-8"))
+    stage_presets: dict[str, list[str]] = raw["stage_presets"]
+    actions: list[str] = list(raw["actions"])
     stages = dict.fromkeys(
-        stage for stages in _CONTRACTS_PRESETS.values() for stage in stages
+        stage for members in stage_presets.values() for stage in members
     )
     parts = [
         '[works]\nhierarchy = "nesting"\n',
         '[templates.kinds]\nfeature = "feature.draft"\n',
     ]
-    parts += [
-        f'[actions.{name}]\ndescription = "{name}."\n' for name in _CONTRACTS_ACTIONS
-    ]
+    parts += [f'[actions.{name}]\ndescription = "{name}."\n' for name in actions]
     parts += [f'[stages.{name}]\ngoal = "{name}."\n' for name in stages]
     presets = "".join(
         f"{name} = {json.dumps(list(members))}\n"
-        for name, members in _CONTRACTS_PRESETS.items()
+        for name, members in stage_presets.items()
     )
     return "\n".join([*parts, f"[stage_presets]\n{presets}"])
 

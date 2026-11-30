@@ -61,6 +61,14 @@ Update a contract to match what was built, without reworking anything, such as \
 correcting a diagram or a criterion's wording after the implementation showed \
 the better form. A change of intent is an amendment, through amend."""
 
+[actions.fix]
+# Only when needed for targeted ad-hoc fixes (e.g., CI or PR review feedback)
+# on an active Work; does not invalidate `deliver`.
+on_demand = true
+description = """\
+Apply a targeted ad-hoc fix for a Work (such as a CI failure or review \
+comment) without changing its contract, and review the fix."""
+
 # Each root's rule_presets are the rules of every stage that selects the root,
 # and they reach those rulesets, so a stage can add or exclude their rules.
 [roots.contract]
@@ -242,10 +250,28 @@ session = "fresh"
 gate = true
 judge = "human"
 
+[stages.fix]
+goal = """\
+Apply a targeted ad-hoc fix (such as a CI failure or review comment) for this \
+Work without changing its contract, until tests and checks pass."""
+# Writing code needs no rule for writing docs, which the repo root brings.
+rules_exclude = ["docs.DOC", "writing.WRT"]
+
+[stages.fix-review]
+gate = true
+goal = """\
+Judge the fix against the contract and checks, and record the result with \
+`wio trailers --result`."""
+# A review judges the code against the contract, so it needs no rule for
+# writing code or docs, which the Work's roots bring.
+rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
+session = "fresh"
+
 [stage_presets]
 define-feature = ["define", "review-contract", "confirm"]
 amend-contract = ["amend", "review-amendment", "confirm"]
 ratify-contract = ["ratify", "review-ratify"]
+fix-work = ["fix", "fix-review"]
 typed-boundary = [
     "architecture",
     "architecture-review",
