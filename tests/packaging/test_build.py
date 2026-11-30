@@ -527,9 +527,10 @@ _CONTRACTS_PRESETS = {
         "promote-docs",
         "docs-review",
     ),
+    "fix-work": ("fix", "fix-review"),
 }
 """The stage presets that the three `feature` templates of this repository name."""
-_CONTRACTS_ACTIONS = ("define", "deliver", "amend", "ratify")
+_CONTRACTS_ACTIONS = ("define", "deliver", "amend", "ratify", "fix")
 
 
 def _contracts_config() -> str:
