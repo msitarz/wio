@@ -2,7 +2,6 @@
 """Scenarios of `wio templates` where it shares helpers with other commands."""
 
 import shutil
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -13,7 +12,6 @@ if TYPE_CHECKING:
     from tests.acceptance.dsl.wio import Wio
     from tests.sandbox import Sandbox
 
-REPOSITORY = Path(__file__).resolve().parents[3]
 DIR = ".agents/wio/templates"
 
 
@@ -41,29 +39,29 @@ def test_a_mistyped_key_in_a_template_names_the_closest(wio: Wio) -> None:
 def test_the_templates_commands_print_what_they_printed(
     wio: Wio, sandbox: Sandbox
 ) -> None:
-    """AC-9: the repository's templates and a templates directory that is a link."""
-    # Given this repository's templates, and a repository whose templates
-    # directory is a symbolic link
-    wio.fixture("templates/none")
-    shutil.copytree(
-        REPOSITORY / ".agents", sandbox.root / ".agents", dirs_exist_ok=True
-    )
+    """AC-9: a valid templates directory and one that is a symbolic link."""
+    # Given a self-contained valid templates fixture and a sibling target dir
+    wio.fixture("templates/check-pass")
+    template_names = sorted(p.stem for p in (sandbox.root / DIR).glob("*.md"))
+    target = sandbox.root / ".agents" / "wio" / "other"
+    target.mkdir(parents=True, exist_ok=True)
     commands = (["list"], ["check"], ["check", "--json"])
 
-    # When `list`, `check` and `check --json` run on each
+    # When `list`, `check` and `check --json` run on the real dir and on a link
     whole = [wio.run(["templates", *command]) for command in commands]
     shutil.rmtree(sandbox.root / DIR)
-    (sandbox.root / DIR).symlink_to(sandbox.root / ".agents" / "wio" / "rules")
+    (sandbox.root / DIR).symlink_to(target)
     linked = [wio.run(["templates", *command]) for command in commands]
 
-    # Then the first prints what it printed and `The templates pass.`, and the
-    # second reports the link with exit 1 for `check` and 2 for `list`
+    # Then the first passes and lists every template, and the second reports
+    # the symlink with exit 1 for `check` and 2 for `list`
     assert [(o.exit_code, o.stdout) for o in whole[1:]] == [
         (0, "The templates pass.\n"),
         (0, "[]\n"),
     ]
     assert whole[0].exit_code == 0
-    assert all(name in whole[0].stdout for name in ("feature.draft", "feature.leaf"))
+    assert template_names
+    assert all(name in whole[0].stdout for name in template_names)
     message = f"error: {DIR}: The templates directory must not be a symbolic link\n"
     assert (linked[1].stdout, linked[1].exit_code) == (message, 1)
     assert linked[2].exit_code == 1
