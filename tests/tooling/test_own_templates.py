@@ -12,11 +12,15 @@ from tests.tooling.own import ROOT, SCRIPT, hash_files
 pytestmark = pytest.mark.slow
 
 TEMPLATES = ROOT / ".agents" / "wio" / "templates"
-NAMES = ("feature.draft", "feature.leaf", "feature.parent")
+NAMES = tuple(sorted(path.stem for path in TEMPLATES.glob("*.md")))
+_CONFIG = tomllib.loads((ROOT / ".agents" / "wio" / "config.toml").read_text("utf-8"))
+KINDS: dict[str, str] = _CONFIG["templates"]["kinds"]
+SAMPLE_KIND, SAMPLE_ENTRY = next(iter(KINDS.items()))
+SAMPLE_TEMPLATE = NAMES[-1]
 
 
 def test_the_repository_lists_its_templates_by_their_files() -> None:
-    """AC-7: `wio templates list` names the three `feature` templates."""
+    """AC-7: `wio templates list` names every template file in the repository."""
     # Given the delivered tree
 
     # When `wio templates list` runs in it
@@ -28,13 +32,14 @@ def test_the_repository_lists_its_templates_by_their_files() -> None:
         check=False,
     )
 
-    # Then it lists the three under `feature`, the draft marked as the entry
+    # Then it lists every template file and marks the configured entry
     lines = done.stdout.splitlines()
     names = [
         line.split()[0] for line in lines if line.startswith("  ") and line[2] != " "
     ]
-    assert lines[0] == "feature"
-    assert lines[1].split()[:2] == ["feature.draft", "[entry]"]
+    assert NAMES
+    assert lines[0] == SAMPLE_KIND
+    assert lines[1].split()[:2] == [SAMPLE_ENTRY, "[entry]"]
     assert names == list(NAMES)
     assert (done.returncode, done.stderr) == (0, "")
 
@@ -72,33 +77,33 @@ def _wio(*arguments: str) -> tuple[str, str, int]:
     return done.stdout, done.stderr, done.returncode
 
 
-def test_the_repository_lists_the_feature_kind_with_its_entry() -> None:
-    """Parent AC-3: `list --kind feature` shows the three, the draft as the entry."""
-    # Given this repository
+def test_the_repository_lists_the_configured_kind_with_its_entry() -> None:
+    """Parent AC-3: `list --kind <kind>` shows the kind's templates and entry."""
+    # Given this repository and a configured template kind
 
-    # When `wio templates list --kind feature` runs
-    out, err, code = _wio("list", "--kind", "feature")
+    # When `wio templates list --kind <kind>` runs
+    out, err, code = _wio("list", "--kind", SAMPLE_KIND)
 
-    # Then it lists `feature.draft` marked `[entry]`, `feature.leaf` and
-    # `feature.parent`
+    # Then it lists the configured entry marked `[entry]` and all templates of the kind
     lines = out.splitlines()
     names = [line.split()[0] for line in lines if line.startswith("  ")]
-    assert lines[1].split()[:2] == ["feature.draft", "[entry]"]
-    assert [name for name in names if name.startswith("feature.")] == list(NAMES)
+    expected = [name for name in NAMES if name.startswith(f"{SAMPLE_KIND}.")]
+    assert lines[1].split()[:2] == [SAMPLE_ENTRY, "[entry]"]
+    assert [name for name in names if name.startswith(f"{SAMPLE_KIND}.")] == expected
     assert (err, code) == ("", 0)
 
 
-def test_the_skeleton_of_the_parent_template_has_no_template_only_keys() -> None:
+def test_the_skeleton_of_a_template_has_no_template_only_keys() -> None:
     """Parent AC-3: no `name`, `kind`, `shape`, `description`, `[actions]` or list."""
-    # Given this repository
+    # Given this repository and a discovered template
 
-    # When `wio templates show feature.parent` runs
-    out, err, code = _wio("show", "feature.parent")
+    # When `wio templates show <template>` runs
+    out, err, code = _wio("show", SAMPLE_TEMPLATE)
 
     # Then its block has no `name`, `kind`, `shape`, `description` or `actions`,
     # its body has no directive comment, and nothing else is written
     block = out.removeprefix("<!-- wio\n").split("\n-->\n", maxsplit=1)[0]
-    assert out.startswith('<!-- wio\ntemplate = "feature.parent"\n')
+    assert out.startswith(f'<!-- wio\ntemplate = "{SAMPLE_TEMPLATE}"\n')
     keys = set(tomllib.loads(block))
     assert keys.isdisjoint({"name", "kind", "shape", "description", "actions"})
     assert "template" in keys
@@ -123,7 +128,7 @@ def test_no_command_changes_a_template() -> None:
     before = hash_files(TEMPLATES)
 
     # When `wio templates list`, `show` and `check` run on them
-    for arguments in (("list",), ("show", "feature.parent"), ("check",)):
+    for arguments in (("list",), ("show", SAMPLE_TEMPLATE), ("check",)):
         _wio(*arguments)
 
     # Then the hash of every template is unchanged
@@ -133,7 +138,7 @@ def test_no_command_changes_a_template() -> None:
 
 @pytest.mark.parametrize(
     "arguments",
-    [("list",), ("show", "feature.parent"), ("check",)],
+    [("list",), ("show", SAMPLE_TEMPLATE), ("check",)],
     ids=["list", "show", "check"],
 )
 def test_a_command_prints_the_same_twice(arguments: tuple[str, ...]) -> None:

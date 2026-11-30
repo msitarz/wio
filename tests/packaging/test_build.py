@@ -526,12 +526,14 @@ def _contracts_config() -> str:
     raw = tomllib.loads((ROOT / ".agents" / "wio" / "config.toml").read_text("utf-8"))
     stage_presets: dict[str, list[str]] = raw["stage_presets"]
     actions: list[str] = list(raw["actions"])
+    kinds: dict[str, str] = raw["templates"]["kinds"]
     stages = dict.fromkeys(
         stage for members in stage_presets.values() for stage in members
     )
+    kinds_lines = "".join(f'{k} = "{v}"\n' for k, v in kinds.items())
     parts = [
         '[works]\nhierarchy = "nesting"\n',
-        '[templates.kinds]\nfeature = "feature.draft"\n',
+        f"[templates.kinds]\n{kinds_lines}",
     ]
     parts += [f'[actions.{name}]\ndescription = "{name}."\n' for name in actions]
     parts += [f'[stages.{name}]\ngoal = "{name}."\n' for name in stages]
