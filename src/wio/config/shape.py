@@ -127,7 +127,10 @@ class _Walk:
         values = {slot.name: self._slot(slot, raw, path) for slot in spec.slots}
         built = spec.build(**values)
         if isinstance(built, Stage):
-            self._goal_or_skill(raw, path)
+            if built.judge == "human":
+                self._human_gate(built, raw, path)
+            else:
+                self._goal_or_skill(raw, path)
         return built
 
     def _unknown(self, spec: Table, raw: Mapping[str, object], path: str) -> None:
@@ -144,6 +147,14 @@ class _Walk:
         count = ("goal" in raw) + ("skill" in raw)
         if count != 1:
             self.error(path, messages.goal_or_skill(both=count == 2))
+
+    def _human_gate(self, stage: Stage, raw: Mapping[str, object], path: str) -> None:
+        """Report `goal`, `skill`, or `session = "fresh"` on a human gate."""
+        for key in ("goal", "skill"):
+            if key in raw:
+                self.error(join_path(path, key), messages.human_gate_field(key))
+        if stage.session == "fresh":
+            self.error(join_path(path, "session"), messages.human_gate_fresh_session())
 
     def _slot(self, slot: Slot, raw: Mapping[str, object], path: str) -> object:
         """Read the value of one key, or give it its default."""

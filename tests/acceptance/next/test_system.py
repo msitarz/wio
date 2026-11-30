@@ -31,10 +31,8 @@ on_demand = true
 goal = "Define contract"
 
 [stages.review-contract]
-goal = "Review contract"
 gate = true
 judge = "human"
-session = "fresh"
 
 [stages.architecture]
 goal = "Write boundaries"
@@ -48,10 +46,8 @@ session = "fresh"
 goal = "Amend contract"
 
 [stages.review-amendment]
-goal = "Review amendment"
 gate = true
 judge = "human"
-session = "fresh"
 
 [works.defaults.actions]
 define = ["define", "review-contract"]
