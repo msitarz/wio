@@ -1,0 +1,547 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Evaluate Work state, gate passes, staleness, and readiness for `wio next`."""
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    from wio.models.config import Config, Stage
+    from wio.next.history import EffectiveRecord
+
+type WorkStatus = Literal["ready", "blocked", "done"]
+"""Whether a Work has a ready next step, is blocked, or has finished all actions."""
+
+
+@dataclass(frozen=True)
+class WorkSummary:
+    """Immutable view of one active Work needed to evaluate its next step.
+
+    Attributes:
+        id: The 6-character Work id.
+        title: The Work's heading title, or `None` when absent.
+        parent_id: The parent Work's id under nesting hierarchy, or `None`.
+        depends_on: Work ids this Work explicitly depends on.
+        pipelines: Resolved stage tuple for each action defined on this Work.
+    """
+
+    id: str
+    title: str | None
+    parent_id: str | None
+    depends_on: tuple[str, ...]
+    pipelines: frozendict[str, tuple[str, ...]]
+
+
+@dataclass(frozen=True)
+class NextStep:
+    """Evaluated next-step advice for one active Work.
+
+    It is immutable.
+
+    Attributes:
+        work_id: The 6-character Work id.
+        title: The Work's heading title, or `None` when absent.
+        status: `"ready"`, `"blocked"`, or `"done"`.
+        action: The proposed action name, or `None` when `"done"` or blocked
+            before an action can be selected.
+        stage: The proposed stage name, or `None` when no stage is proposed.
+        gate: Whether the proposed stage is a gate, or `None` when no stage is
+            proposed.
+        session: Session requirement (`"any"` or `"fresh"`) of the proposed
+            stage, or `None` when no stage is proposed.
+        judge: Judge (`"agent"` or `"human"`) when the proposed stage is a gate,
+            or `None` when the stage is not a gate or no stage is proposed.
+        reason: Human-readable explanation of why this step, block, or
+            completion was chosen.
+        blocked_by: Sorted tuple of blocking Work ids when `status == "blocked"`,
+            empty otherwise.
+    """
+
+    work_id: str
+    title: str | None
+    status: WorkStatus
+    action: str | None
+    stage: str | None
+    gate: bool | None
+    session: Literal["any", "fresh"] | None
+    judge: Literal["agent", "human"] | None
+    reason: str
+    blocked_by: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _RawWorkState:
+    """Per-Work pipeline state before dependency and child blocking is applied.
+
+    Attributes:
+        work: The evaluated Work summary.
+        done: Whether every non-on-demand action and started on-demand action
+            has passed.
+        delivered: Whether the Work's `deliver` action (if present) has passed.
+        action: Proposed next action name, or `None` when `done`.
+        stage: Proposed next stage name, or `None` when `done`.
+        reason: Reason for the proposed step or completion.
+    """
+
+    work: WorkSummary
+    done: bool
+    delivered: bool
+    action: str | None
+    stage: str | None
+    reason: str
+
+
+def evaluate_next(
+    works: Sequence[WorkSummary],
+    records: Sequence[EffectiveRecord],
+    config: Config,
+) -> tuple[NextStep, ...]:
+    """Evaluate the next action, stage, and readiness for every active Work.
+
+    Skips unstarted `on_demand` actions (continuing any `on_demand` action
+    already started in `records` until its pipeline passes), orders remaining
+    actions by `after` (ties by name), evaluates gate passes (requiring
+    `Wio-Judge: human` when `stage.judge == "human"`), applies `invalidated_by`
+    staleness rules (direct action, `@descendants:<action>`, and
+    `@dependencies:<action>`), and marks Works `blocked` on incomplete
+    `depends_on` targets, dependency cycles, or incomplete children when a
+    parent enters `deliver`.
+
+    Args:
+        works: Active Works with their resolved pipelines and hierarchy.
+        records: Effective `Wio-*` records in oldest-to-newest order.
+        config: Project configuration defining actions and stages.
+
+    Returns:
+        One `NextStep` per Work in `works`, sorted deterministically by
+        `work_id`.
+    """
+    if not works:
+        return ()
+    ordered = tuple(sorted(works, key=lambda w: w.id))
+    children_by_parent = _children_map(ordered)
+    descendants_by_work = _descendants_map(ordered, children_by_parent)
+    raw_by_id = {
+        work.id: _evaluate_work(work, records, config, descendants_by_work[work.id])
+        for work in ordered
+    }
+    return tuple(
+        _build_next_step(raw_by_id[work.id], raw_by_id, children_by_parent, config)
+        for work in ordered
+    )
+
+
+def _children_map(works: Sequence[WorkSummary]) -> dict[str, tuple[str, ...]]:
+    """Map each Work id to its direct child Work ids, sorted by id.
+
+    Args:
+        works: Active Works sorted by id.
+
+    Returns:
+        Mapping from parent Work id to sorted tuple of direct child ids.
+    """
+    grouped: dict[str, list[str]] = {work.id: [] for work in works}
+    for work in works:
+        if work.parent_id is not None and work.parent_id in grouped:
+            grouped[work.parent_id].append(work.id)
+    return {wid: tuple(children) for wid, children in grouped.items()}
+
+
+def _descendants_map(
+    works: Sequence[WorkSummary],
+    children_by_parent: Mapping[str, tuple[str, ...]],
+) -> dict[str, frozenset[str]]:
+    """Map each Work id to all of its transitive descendant Work ids.
+
+    Args:
+        works: Active Works.
+        children_by_parent: Direct children mapping.
+
+    Returns:
+        Mapping from Work id to frozenset of descendant Work ids.
+    """
+    return {
+        work.id: _collect_descendants(work.id, children_by_parent) for work in works
+    }
+
+
+def _collect_descendants(
+    root_id: str,
+    children_by_parent: Mapping[str, tuple[str, ...]],
+) -> frozenset[str]:
+    """Collect all transitive descendant ids below `root_id`."""
+    found: set[str] = set()
+    stack = list(children_by_parent.get(root_id, ()))
+    while stack:
+        cid = stack.pop()
+        if cid not in found:
+            found.add(cid)
+            stack.extend(children_by_parent.get(cid, ()))
+    return frozenset(found)
+
+
+def _evaluate_work(
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> _RawWorkState:
+    """Evaluate one Work's action pipelines, gates, and staleness.
+
+    Args:
+        work: The Work to evaluate.
+        records: All effective records in oldest-to-newest order.
+        config: Project configuration.
+        descendants: Transitive descendant Work ids of `work`.
+
+    Returns:
+        The Work's raw state before dependency and child blocking.
+    """
+    on_demand_next = _pending_on_demand(work, records, config, descendants)
+    regular_actions = _order_actions(_regular_actions(work, config), config)
+    outcomes = {
+        name: _evaluate_action(
+            work.pipelines[name],
+            _fresh_records(work, name, records, config, descendants),
+            config,
+        )
+        for name in regular_actions
+    }
+    delivered = outcomes.get("deliver") is None
+    if on_demand_next is not None:
+        action, stage, reason = on_demand_next
+        return _RawWorkState(
+            work,
+            done=False,
+            delivered=delivered,
+            action=action,
+            stage=stage,
+            reason=reason,
+        )
+    for name in regular_actions:
+        pending = outcomes[name]
+        if pending is not None:
+            return _RawWorkState(
+                work,
+                done=False,
+                delivered=delivered,
+                action=name,
+                stage=pending[0],
+                reason=pending[1],
+            )
+    return _RawWorkState(
+        work,
+        done=True,
+        delivered=True,
+        action=None,
+        stage=None,
+        reason="All actions complete.",
+    )
+
+
+def _regular_actions(work: WorkSummary, config: Config) -> tuple[str, ...]:
+    """Return non-on-demand action names present on `work`."""
+    return tuple(
+        name
+        for name in work.pipelines
+        if not (name in config.actions and config.actions[name].on_demand)
+    )
+
+
+def _on_demand_names(work: WorkSummary, config: Config) -> tuple[str, ...]:
+    """Return sorted on-demand action names present on `work`."""
+    return tuple(
+        sorted(
+            name
+            for name in work.pipelines
+            if name in config.actions and config.actions[name].on_demand
+        )
+    )
+
+
+def _pending_on_demand(
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> tuple[str, str, str] | None:
+    """Return `(action, stage, reason)` for the first unfinished on-demand action."""
+    for name in _on_demand_names(work, config):
+        stages = work.pipelines[name]
+        fresh = _fresh_records(work, name, records, config, descendants)
+        cycle = _latest_cycle(fresh, stages)
+        pending = _evaluate_action(stages, cycle, config) if cycle else None
+        if pending is not None:
+            return (name, pending[0], pending[1])
+    return None
+
+
+def _latest_cycle(
+    action_records: Sequence[EffectiveRecord],
+    stages: Sequence[str],
+) -> tuple[EffectiveRecord, ...]:
+    """Slice `action_records` from the latest start of `stages[0]` onward."""
+    if not action_records or not stages:
+        return ()
+    first_stage = stages[0]
+    starts = [i for i, rec in enumerate(action_records) if rec.stage == first_stage]
+    return tuple(action_records[starts[-1] :]) if starts else tuple(action_records)
+
+
+def _action_deps(remaining: set[str], config: Config) -> dict[str, set[str]]:
+    """Build the in-set `after` dependency map for `remaining` actions."""
+    return {
+        name: {
+            dep
+            for dep in (config.actions[name].after if name in config.actions else ())
+            if dep in remaining
+        }
+        for name in remaining
+    }
+
+
+def _pick_next_action(remaining: set[str], deps: Mapping[str, set[str]]) -> str:
+    """Choose the alphabetically first ready action, or smallest remaining on cycle."""
+    ready = sorted(name for name in remaining if not deps[name])
+    return ready[0] if ready else min(remaining)
+
+
+def _order_actions(actions: Sequence[str], config: Config) -> tuple[str, ...]:
+    """Order actions by `after` dependencies, breaking ties alphabetically."""
+    remaining = set(actions)
+    deps = _action_deps(remaining, config)
+    ordered: list[str] = []
+    while remaining:
+        chosen = _pick_next_action(remaining, deps)
+        ordered.append(chosen)
+        remaining.remove(chosen)
+        for pending in deps.values():
+            pending.discard(chosen)
+    return tuple(ordered)
+
+
+def _fresh_records(
+    work: WorkSummary,
+    action_name: str,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> tuple[EffectiveRecord, ...]:
+    """Return records for `(work.id, action_name)` after any invalidating record."""
+    rules = (
+        config.actions[action_name].invalidated_by
+        if action_name in config.actions
+        else ()
+    )
+    cutoff = _invalidation_cutoff(work, rules, records, descendants)
+    return tuple(
+        rec
+        for idx, rec in enumerate(records)
+        if idx > cutoff and rec.work == work.id and rec.action == action_name
+    )
+
+
+def _invalidation_cutoff(
+    work: WorkSummary,
+    rules: Sequence[str],
+    records: Sequence[EffectiveRecord],
+    descendants: frozenset[str],
+) -> int:
+    """Return the index of the latest record matching `rules`, or `-1`."""
+    cutoff = -1
+    for idx, rec in enumerate(records):
+        if any(_matches_invalidation(rule, rec, work, descendants) for rule in rules):
+            cutoff = idx
+    return cutoff
+
+
+def _matches_invalidation(
+    rule: str,
+    record: EffectiveRecord,
+    work: WorkSummary,
+    descendants: frozenset[str],
+) -> bool:
+    """Tell whether `record` triggers one `invalidated_by` entry."""
+    if rule.startswith("@descendants:"):
+        target = rule.removeprefix("@descendants:")
+        return record.work in descendants and record.action == target
+    if rule.startswith("@dependencies:"):
+        target = rule.removeprefix("@dependencies:")
+        return record.work in work.depends_on and record.action == target
+    return record.work == work.id and record.action == rule
+
+
+def _evaluate_action(
+    stages: Sequence[str],
+    action_records: Sequence[EffectiveRecord],
+    config: Config,
+) -> tuple[str, str] | None:
+    """Walk `stages` against `action_records`, returning `(stage, reason)` or `None`."""
+    cursor = 0
+    for idx in range(len(stages)):
+        next_cursor, pending = _evaluate_stage(
+            stages, idx, action_records, cursor, config
+        )
+        if pending is not None:
+            return pending
+        cursor = next_cursor
+    return None
+
+
+def _evaluate_stage(
+    stages: Sequence[str],
+    idx: int,
+    action_records: Sequence[EffectiveRecord],
+    cursor: int,
+    config: Config,
+) -> tuple[int, tuple[str, str] | None]:
+    """Evaluate one stage at `idx`, returning `(next_cursor, pending)`."""
+    stage_name = stages[idx]
+    pos = _latest_stage_index(action_records, stage_name, cursor)
+    stage_cfg = config.stages.get(stage_name)
+    if stage_cfg is not None and stage_cfg.gate:
+        pending = _check_gate(stages, idx, stage_cfg, action_records, pos)
+        if pending is not None:
+            return (cursor, pending)
+        assert pos is not None
+        return (pos + 1, None)
+    if pos is None:
+        return (cursor, (stage_name, f"Stage `{stage_name}` not yet recorded."))
+    return (pos + 1, None)
+
+
+def _latest_stage_index(
+    action_records: Sequence[EffectiveRecord],
+    stage_name: str,
+    start: int,
+) -> int | None:
+    """Find the latest index `>= start` matching `stage_name`."""
+    matches = [
+        i
+        for i in range(start, len(action_records))
+        if action_records[i].stage == stage_name
+    ]
+    return matches[-1] if matches else None
+
+
+def _check_gate(
+    stages: Sequence[str],
+    idx: int,
+    stage_cfg: Stage,
+    action_records: Sequence[EffectiveRecord],
+    pos: int | None,
+) -> tuple[str, str] | None:
+    """Evaluate one gate stage, returning `(stage, reason)` when not yet passed."""
+    stage_name = stages[idx]
+    if pos is None:
+        return (stage_name, f"Gate `{stage_name}` awaiting review.")
+    rec = action_records[pos]
+    if rec.result == "pass":
+        if stage_cfg.judge == "human" and rec.judge != "human":
+            return (stage_name, f"Gate `{stage_name}` requires human confirmation.")
+        return None
+    if idx > 0:
+        prev = stages[idx - 1]
+        return (prev, f"Gate `{stage_name}` reported `{rec.result}`; redo `{prev}`.")
+    return (
+        stage_name,
+        f"Gate `{stage_name}` reported `{rec.result}`; retry `{stage_name}`.",
+    )
+
+
+def _build_next_step(
+    raw: _RawWorkState,
+    raw_by_id: Mapping[str, _RawWorkState],
+    children_by_parent: Mapping[str, tuple[str, ...]],
+    config: Config,
+) -> NextStep:
+    """Apply blocking rules and attach stage metadata to produce a `NextStep`.
+
+    Args:
+        raw: The Work's raw pipeline state.
+        raw_by_id: Raw states for all active Works.
+        children_by_parent: Direct children mapping.
+        config: Project configuration.
+
+    Returns:
+        The final `NextStep` for `raw.work`.
+    """
+    if raw.done:
+        return NextStep(
+            work_id=raw.work.id,
+            title=raw.work.title,
+            status="done",
+            action=None,
+            stage=None,
+            gate=None,
+            session=None,
+            judge=None,
+            reason=raw.reason,
+            blocked_by=(),
+        )
+    blockers = _blocking_ids(raw, raw_by_id, children_by_parent)
+    gate, session, judge = _stage_metadata(raw.stage, config)
+    if blockers:
+        return NextStep(
+            work_id=raw.work.id,
+            title=raw.work.title,
+            status="blocked",
+            action=raw.action,
+            stage=raw.stage,
+            gate=gate,
+            session=session,
+            judge=judge,
+            reason=f"Blocked by {', '.join(blockers)}.",
+            blocked_by=blockers,
+        )
+    return NextStep(
+        work_id=raw.work.id,
+        title=raw.work.title,
+        status="ready",
+        action=raw.action,
+        stage=raw.stage,
+        gate=gate,
+        session=session,
+        judge=judge,
+        reason=raw.reason,
+        blocked_by=(),
+    )
+
+
+def _blocking_ids(
+    raw: _RawWorkState,
+    raw_by_id: Mapping[str, _RawWorkState],
+    children_by_parent: Mapping[str, tuple[str, ...]],
+) -> tuple[str, ...]:
+    """Return sorted Work ids blocking `raw.work`."""
+    blockers = {
+        dep
+        for dep in raw.work.depends_on
+        if dep in raw_by_id and not raw_by_id[dep].done
+    }
+    if raw.action == "deliver":
+        blockers.update(
+            cid
+            for cid in children_by_parent.get(raw.work.id, ())
+            if not raw_by_id[cid].delivered
+        )
+    return tuple(sorted(blockers))
+
+
+def _stage_metadata(
+    stage_name: str | None,
+    config: Config,
+) -> tuple[
+    bool | None, Literal["any", "fresh"] | None, Literal["agent", "human"] | None
+]:
+    """Resolve `(gate, session, judge)` for `stage_name` from `config`."""
+    if stage_name is None:
+        return (None, None, None)
+    stage_cfg = config.stages.get(stage_name)
+    if stage_cfg is None:
+        return (False, "any", None)
+    judge: Literal["agent", "human"] | None = (
+        ("human" if stage_cfg.judge == "human" else "agent") if stage_cfg.gate else None
+    )
+    return (stage_cfg.gate, stage_cfg.session, judge)

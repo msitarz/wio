@@ -6,8 +6,13 @@ staleness, and advises the next action and stage for each Work.
 """
 
 from wio.next.history import EffectiveRecord, read_effective_records
+from wio.next.state import NextStep, WorkStatus, WorkSummary, evaluate_next
 
 __all__ = [
     "EffectiveRecord",
+    "NextStep",
+    "WorkStatus",
+    "WorkSummary",
+    "evaluate_next",
     "read_effective_records",
 ]
