@@ -58,7 +58,6 @@ def _config() -> Config:
     )
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_command_lists_ready_works() -> None:
     """Running `NextCommand` with no work id prints all ready Works and exits 0."""
     # Given one ready Work and empty history

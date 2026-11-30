@@ -3,6 +3,8 @@
 
 from typing import TYPE_CHECKING
 
+from wio.formats import encode_json
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -27,8 +29,12 @@ def render_steps(steps: Sequence[NextStep], *, as_json: bool = False) -> str:
     Returns:
         Deterministic output ending in a single newline.
     """
-    del steps, as_json
-    raise NotImplementedError
+    if as_json:
+        return encode_json([_step_dict(step) for step in steps]) + "\n"
+    if not steps:
+        return "No Works are ready.\n"
+    blocks = ["\n".join(_format_step_lines(step)) for step in steps]
+    return "\n\n".join(blocks) + "\n"
 
 
 def render_step(step: NextStep, *, as_json: bool = False) -> str:
@@ -42,5 +48,94 @@ def render_step(step: NextStep, *, as_json: bool = False) -> str:
     Returns:
         Deterministic output ending in a single newline.
     """
-    del step, as_json
-    raise NotImplementedError
+    if as_json:
+        return encode_json(_step_dict(step)) + "\n"
+    return "\n".join(_format_step_lines(step)) + "\n"
+
+
+def _command(step: NextStep) -> str | None:
+    """Build the `wio context` command for a ready step, or `None`."""
+    if step.status != "ready" or step.action is None or step.stage is None:
+        return None
+    return f"wio context {step.work_id} {step.action} {step.stage}"
+
+
+def _follow_up(step: NextStep) -> str | None:
+    """Build the post-stage follow-up instruction for a ready step, or `None`."""
+    if step.status != "ready":
+        return None
+    match (step.session, step.judge):
+        case ("fresh", "human"):
+            return (
+                "Run in a fresh session and confirm with the human driver, "
+                f"then run `wio next {step.work_id}` once committed."
+            )
+        case ("fresh", _):
+            return (
+                f"Run in a fresh session, then run `wio next {step.work_id}` "
+                "once committed."
+            )
+        case (_, "human"):
+            return (
+                "Confirm with the human driver, then run "
+                f"`wio next {step.work_id}` once committed."
+            )
+        case _:
+            return f"Run `wio next {step.work_id}` once this stage is committed."
+
+
+def _step_dict(step: NextStep) -> dict[str, object]:
+    """Convert a `NextStep` into its contract JSON dictionary."""
+    return {
+        "work_id": step.work_id,
+        "title": step.title,
+        "status": step.status,
+        "action": step.action,
+        "stage": step.stage,
+        "gate": step.gate,
+        "session": step.session,
+        "judge": step.judge,
+        "reason": step.reason,
+        "blocked_by": list(step.blocked_by),
+        "command": _command(step),
+        "follow_up": _follow_up(step),
+    }
+
+
+def _stage_tags(step: NextStep) -> str:
+    """Format optional stage metadata tags for text output."""
+    tags: list[str] = []
+    if step.gate:
+        tags.append("gate")
+    if step.session == "fresh":
+        tags.append("session: fresh")
+    if step.judge == "human":
+        tags.append("judge: human")
+    return f" [{', '.join(tags)}]" if tags else ""
+
+
+def _format_step_lines(step: NextStep) -> list[str]:
+    """Render one `NextStep` as indented text lines."""
+    header = f"{step.work_id}  {step.title}" if step.title else step.work_id
+    match step.status:
+        case "ready":
+            return [
+                header,
+                f"  stage: {step.action} / {step.stage}{_stage_tags(step)}",
+                f"  reason: {step.reason}",
+                f"  command: {_command(step)}",
+                f"  follow-up: {_follow_up(step)}",
+            ]
+        case "blocked":
+            return [
+                header,
+                "  status: blocked",
+                f"  blocked by: {', '.join(step.blocked_by)}",
+                f"  reason: {step.reason}",
+            ]
+        case "done":
+            return [
+                header,
+                "  status: done",
+                f"  reason: {step.reason}",
+            ]

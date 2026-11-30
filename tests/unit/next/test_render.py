@@ -3,8 +3,6 @@
 
 import json
 
-import pytest
-
 from wio.next.render import render_step, render_steps
 from wio.next.state import NextStep
 
@@ -32,7 +30,6 @@ def _ready_step(
     )
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_render_steps_text_empty_reports_none_ready() -> None:
     """Rendering an empty list prints a clear no-work-ready message."""
     # Given no ready Works
@@ -45,7 +42,6 @@ def test_render_steps_text_empty_reports_none_ready() -> None:
     assert "no" in text.lower()
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_render_steps_text_includes_context_command_metadata_and_followup() -> None:
     """Ready steps text includes context command, fresh/human markers, and follow-up."""
     # Given a normal ready step and a fresh human-judged gate step
@@ -71,7 +67,6 @@ def test_render_steps_text_includes_context_command_metadata_and_followup() -> N
     assert "wio next" in text
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_render_steps_json_includes_all_contract_fields() -> None:
     """JSON array rendering emits all required fields and `[]` when empty."""
     # Given one ready step and an empty list
@@ -104,7 +99,6 @@ def test_render_steps_json_includes_all_contract_fields() -> None:
     assert "wio next" in item["follow_up"]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_render_step_text_and_json_for_blocked_and_done() -> None:
     """Single-step rendering handles blocked and done states cleanly."""
     # Given a blocked step and a done step
