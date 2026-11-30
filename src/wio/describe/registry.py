@@ -205,6 +205,28 @@ _COMMANDS: dict[str, CommandDescription] = {
             "`review` validates the work, action, stage and result before recording.",
         ),
     ),
+    "next": CommandDescription(
+        name="next",
+        summary="Advise the next action and stage for active Works.",
+        forms=(
+            CommandForm(
+                "wio next [<work>] [--json]",
+                (
+                    "List all ready Works (or inspect one Work's ready, blocked, "
+                    "or done state) with stage metadata, context command, and "
+                    "follow-up guidance."
+                ),
+            ),
+        ),
+        invariants=(
+            "Read-only: never writes to the working tree, git repository, or log.",
+            (
+                "Ignores `Wio-*` records from reverted commits "
+                "(restoring revert-of-revert)."
+            ),
+            "Deterministic text and single-line JSON output with no timestamps.",
+        ),
+    ),
     "rules": CommandDescription(
         name="rules",
         summary="Create, list, check and show the rules of the project.",

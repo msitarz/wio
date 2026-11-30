@@ -1,8 +1,11 @@
 # `wio.next`
 
-`wio.next` implements the Next step advisor (`wio next`): chronological `Wio-*`
-history reading with revert dropping ([history.py](history.py)) and Work state,
-gate-pass, staleness, and readiness evaluation ([state.py](state.py)).
+`wio.next` implements the Next step advisor (`wio next [<work>] [--json]`):
+chronological `Wio-*` history reading with revert dropping
+([history.py](history.py)), Work state, gate-pass, staleness, and readiness
+evaluation ([state.py](state.py)), deterministic text and JSON rendering
+([render.py](render.py)), and the CLI command handler
+([command.py](command.py)).
 
 ## Guarantees
 
@@ -29,9 +32,18 @@ gate-pass, staleness, and readiness evaluation ([state.py](state.py)).
   incomplete `depends_on` targets, dependency cycles, or incomplete children
   when a parent enters `deliver` (verified by
   [test_state.py](../../../tests/unit/next/test_state.py)).
+- **CLI, rendering, and offline discovery.** `wio next` lists all ready Works
+  with stage metadata, `wio context <work> <action> <stage>`, and follow-up
+  guidance (or reports none) and exits 0; `wio next <work>` inspects one Work's
+  ready, blocked, or done state and exits 2 on an unknown Work; `--json` emits
+  single-line JSON via `wio.formats.encode_json`; `wio.cli.table` loads
+  `NextCommand` lazily and `wio.describe.registry` keeps `next` synchronized
+  (verified by [test_render.py](../../../tests/unit/next/test_render.py),
+  [test_command.py](../../../tests/unit/next/test_command.py), and
+  [test_next.py](../../../tests/acceptance/next/test_next.py)).
 - **Read-only and deterministic.** `wio.next` never writes to the working tree,
-  git repository, or event log, and produces identical output for identical
-  inputs with no timestamps.
+  git repository, or event log, and produces byte-for-byte identical output for
+  identical inputs with no timestamps.
 - **Architecture boundary.** `wio.next` follows the
   [component dependency direction](../README.md#dependency-direction) enforced
   by `tach.toml` and imports no sibling components or `wio.cli`.

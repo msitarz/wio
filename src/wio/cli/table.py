@@ -25,6 +25,8 @@ lazy from wio.contracts import (
     WorkLookup,
     cached_discover,
 )
+lazy from wio.contracts.discovery import discover_works
+lazy from wio.contracts.hierarchy import build_hierarchy
 lazy from wio.describe import DescribeCommand
 lazy from wio.env import adapters as env
 lazy from wio.io import adapters as io
@@ -32,6 +34,8 @@ lazy from wio.io import views
 lazy from wio.log.command import LogCommand
 lazy from wio.log.review import ReviewCommand
 lazy from wio.log.sink import LogSink
+lazy from wio.models.frozen import freeze
+lazy from wio.next import NextCommand, WorkSummary
 lazy from wio.rules import RulesCommand, RuleSelector, RuleTopics
 lazy from wio.rules import Services as RulesServices
 lazy from wio.templates import TemplatesCatalog, TemplatesCommand
@@ -342,12 +346,66 @@ def _describe() -> Command:
     return DescribeCommand()
 
 
+@dataclass(frozen=True)
+class _NextWorkSource:
+    """Adapt `wio.contracts` discovery and lookup to `wio.next.WorkSource`."""
+
+    settings: Settings
+    repository: Repository
+    files: FileSystem
+    lookup: WorkLookup
+
+    def load(self) -> Sequence[WorkSummary]:
+        """Discover active Works and resolve their action pipelines."""
+        config = self.settings.load()
+        discovery = discover_works(self.repository.root(), config.works, self.files)
+        hierarchy = build_hierarchy(discovery.works, config.works.hierarchy)
+        summaries: list[WorkSummary] = []
+        for work in discovery.works:
+            parent = hierarchy.parent.get(work.path)
+            pipelines = {
+                name: tuple(stages)
+                for name in config.actions
+                if (stages := self.lookup.pipeline(work.id, name))
+            }
+            summaries.append(
+                WorkSummary(
+                    id=work.id,
+                    title=work.title,
+                    parent_id=parent.id if parent is not None else None,
+                    depends_on=work.depends_on,
+                    pipelines=freeze(pipelines),
+                )
+            )
+        return tuple(summaries)
+
+
+def _next() -> Command:
+    """Wire `wio next` to read-only settings, git history, and contracts."""
+    contracts = _contracts_services()
+    lookup = WorkLookup(
+        contracts.settings,
+        contracts.repository,
+        contracts.catalog,
+        contracts.files,
+        [contracts.files],
+    )
+    return NextCommand(
+        contracts.settings,
+        io.GitHistory(contracts.environment),
+        _NextWorkSource(
+            contracts.settings, contracts.repository, contracts.files, lookup
+        ),
+    )
+
+
 COMMANDS: Final[Sequence[Entry]] = (
     component_entry("config", _config),
     component_entry("context", _context),
     component_entry("contracts", _contracts),
     component_entry("describe", _describe),
     component_entry("log", _log),
+    component_entry("next", _next),
     component_entry("rules", _rules),
     component_entry("templates", _templates),
     component_entry("trailers", trailers_command),
