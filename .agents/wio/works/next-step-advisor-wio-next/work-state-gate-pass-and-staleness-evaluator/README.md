@@ -55,13 +55,14 @@ None beyond those inherited from `45f1sa`.
 
 ### **AC-1** Action order, pipeline progression and completion
 
-`evaluate_next` skips `on_demand` actions, orders remaining actions by `after`
-(ties by name), proposes the first stage when no record exists, advances past a
-non-gate stage once recorded, advances past a gate once passed, populates
-`gate`, `session`, and `judge` from the proposed stage's config (or `None` when
-no stage is proposed), and returns `status="done"` (`action=None`, `stage=None`,
-`gate=None`, `session=None`, `judge=None`) when all non-on-demand actions have
-passed.
+`evaluate_next` skips unstarted `on_demand` actions (continuing any `on_demand`
+action that has been started in history until its pipeline passes), orders
+remaining actions by `after` (ties by name), proposes the first stage when no
+record exists, advances past a non-gate stage once recorded, advances past a
+gate once passed, populates `gate`, `session`, and `judge` from the proposed
+stage's config (or `None` when no stage is proposed), and returns
+`status="done"` (`action=None`, `stage=None`, `gate=None`, `session=None`,
+`judge=None`) when all non-on-demand actions have passed.
 
 ### **AC-2** Gate failures, first-stage gate retry and human-judged gates
 
