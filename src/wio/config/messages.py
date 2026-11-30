@@ -143,3 +143,25 @@ def goal_or_skill(both: bool) -> str:  # noqa: FBT001
         "a stage needs exactly one of `goal`, what the stage does in prose, and "
         f"`skill`, the skill that carries it; this one {found}."
     )
+
+
+def human_gate_field(field: str) -> str:
+    """Build the message for a disallowed `goal` or `skill` on a human gate.
+
+    Args:
+        field: The disallowed key name (`"goal"` or `"skill"`).
+
+    Returns:
+        An explanation that `judge = "human"` gates disallow `goal` and `skill`.
+    """
+    del field
+    raise NotImplementedError
+
+
+def human_gate_fresh_session() -> str:
+    """Build the message for `session = "fresh"` on a `judge = "human"` gate.
+
+    Returns:
+        An explanation that human approval gates run in the current session.
+    """
+    raise NotImplementedError
