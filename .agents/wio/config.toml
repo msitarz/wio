@@ -111,11 +111,6 @@ rules_include = ["contracts.review"]
 roots = ["contract"]
 session = "fresh"
 
-[stages.confirm-contract]
-gate = true
-judge = "human"
-roots = ["contract"]
-
 [stages.amend]
 goal = """\
 Change the contract's criteria, assumptions or constraints as the driver \
@@ -197,11 +192,6 @@ rules_include = ["contracts.amend", "contracts.review"]
 roots = ["contract"]
 session = "fresh"
 
-[stages.confirm-amendment]
-gate = true
-judge = "human"
-roots = ["contract"]
-
 [stages.ratify]
 goal = """\
 Update the contract to match what was built, without changing its intent, and \
@@ -248,15 +238,13 @@ rules_exclude = ["contract-upkeep.UPK"]
 roots = ["repo"]
 session = "fresh"
 
-[stages.confirm-docs]
+[stages.confirm]
 gate = true
 judge = "human"
-rules_exclude = ["contract-upkeep.UPK"]
-roots = ["repo"]
 
 [stage_presets]
-define-feature = ["define", "review-contract", "confirm-contract"]
-amend-contract = ["amend", "review-amendment", "confirm-amendment"]
+define-feature = ["define", "review-contract", "confirm"]
+amend-contract = ["amend", "review-amendment", "confirm"]
 ratify-contract = ["ratify", "review-ratify"]
 typed-boundary = [
     "architecture",
@@ -267,12 +255,12 @@ typed-boundary = [
     "implementation-review",
     "promote-docs",
     "docs-review",
-    "confirm-docs",
+    "confirm",
 ]
 integrate = [
     "integration",
     "system-review",
     "promote-docs",
     "docs-review",
-    "confirm-docs",
+    "confirm",
 ]

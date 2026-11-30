@@ -29,17 +29,6 @@ if TYPE_CHECKING:
 
 REPO = Path(__file__).resolve().parents[3]
 WORKS = Path(".agents/wio/works")
-TYPED_BOUNDARY = [
-    "architecture",
-    "architecture-review",
-    "wiring",
-    "wiring-review",
-    "implementation",
-    "implementation-review",
-    "promote-docs",
-    "docs-review",
-    "confirm-docs",
-]
 
 
 @dataclass(frozen=True)
@@ -212,9 +201,10 @@ def test_the_pipeline_of_an_action_is_found_in_order(
     deliver = project.working.pipeline("k3m9xq", "deliver")
     missing = project.working.pipeline("k3m9xq", "nosuch")
 
-    # Then the first returns the eight stages of `typed-boundary` in order and
+    # Then the first returns the stages of `typed-boundary` in order and
     # the second returns `None`
-    assert list(deliver or []) == TYPED_BOUNDARY
+    expected = list(project.working.settings.load().stage_presets["typed-boundary"])
+    assert list(deliver or []) == expected
     assert missing is None
 
 
