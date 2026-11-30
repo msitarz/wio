@@ -32,6 +32,10 @@ None.
 - `src/wio/cli/`: wires `wio.lock` into `wio.context` via the port without
   introducing a direct dependency between components.
 
+The port signature and placement between `wio.cli` and `wio.context` are
+provisional; keeping `wio.context` and `wio.log` decoupled from `wio.lock` and
+recording `lock_id` on `context` events are required.
+
 ## Acceptance criteria
 
 ### **AC-1** `wio context` warns on drift without blocking when a lockfile exists
@@ -39,7 +43,8 @@ None.
 Compiling a bundle warns when `.agents/wio/wio.lock` is out of sync, while
 remaining silent when no lockfile exists and never blocking compilation.
 
-- **Given** `.agents/wio/wio.lock` does not exist.
+- **Given** `.agents/wio/wio.lock` does not exist, or exists and matches the
+  working tree.
 - **When** `wio context <work> <action> <stage>` runs.
 - **Then** no lockfile warning is emitted and the bundle compiles normally.
 - **Given** `.agents/wio/wio.lock` exists and differs from the working tree (or
