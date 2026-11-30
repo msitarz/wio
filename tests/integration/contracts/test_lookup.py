@@ -38,6 +38,7 @@ TYPED_BOUNDARY = [
     "implementation-review",
     "promote-docs",
     "docs-review",
+    "confirm-docs",
 ]
 
 
