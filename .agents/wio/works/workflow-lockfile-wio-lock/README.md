@@ -10,12 +10,10 @@ depends_on = []
 ## Purpose
 
 Workflow definitions (`.agents/wio/config.toml`, templates, rules, and project
-skills) can change silently between sessions or pull requests without a single
-artifact summarizing the effective workflow state. Adding `.agents/wio/wio.lock`
-gives teams a deterministic, diffable snapshot of the project's workflow, lets
-CI catch unreviewed workflow drift, and lets `wio context` warn when the
-working tree diverges from the locked workflow and record a `lock_id` in the
-event log.
+skills) can change silently between sessions or pull requests, so
+`.agents/wio/wio.lock` provides a deterministic, diffable workflow snapshot
+that lets CI catch unreviewed drift and lets `wio context` warn on divergence
+and record a `lock_id` in the event log.
 
 ## Goals
 
@@ -84,7 +82,7 @@ commands, lockfile TOML schema (`version = 1`), and component boundary in
 - `wio.lock` serialization must be deterministic across runs and platforms
   (sorted keys/entries, normalized POSIX relative paths, LF line endings) so
   unchanged inputs always produce byte-identical output and the same `lock_id`.
-  Verified by unit tests in `tests/lock/`.
+  Verified at the Work level by unit tests in `tests/unit/lock/`.
 
 ## Visuals
 
@@ -131,6 +129,10 @@ re-locking work seamlessly across `wio lock`, `wio context`, and `wio.log`.
 
 - **Given** a repository with a valid wio workflow and no
   `.agents/wio/wio.lock`.
+- **When** `wio context <work> <action> <stage>` and `wio lock check` run
+  before any lockfile exists.
+- **Then** `wio context` succeeds with no lockfile warning and omits `lock_id`
+  from the `context` event, and `wio lock check` exits non-zero.
 - **When** `wio lock` runs, followed by `wio lock check` and `wio context <work>
   <action> <stage>`.
 - **Then** `wio lock check` exits `0`, `wio context` emits no lockfile warning,
@@ -149,6 +151,6 @@ re-locking work seamlessly across `wio lock`, `wio context`, and `wio.log`.
 - Original design notes live in
   [docs/concepts.md](../../../../docs/concepts.md#15-open-points) (which
   describes the lockfile motivation and long-term role in evaluation).
-- Once delivered, update
-  [docs/v0.2-scope.md](../../../../docs/v0.2-scope.md) to reflect that the core
-  lockfile shipped in v0.1 (leaving user-skill / overlay locking for later).
+- Deferred roadmap notes live in
+  [docs/v0.2-scope.md](../../../../docs/v0.2-scope.md) (which currently lists
+  the lockfile under v0.3+ candidates alongside user-skill and overlay locking).

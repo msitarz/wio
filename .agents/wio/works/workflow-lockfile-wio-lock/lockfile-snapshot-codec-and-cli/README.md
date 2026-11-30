@@ -15,10 +15,11 @@ and fail CI when workflow inputs drift from the committed lockfile.
 
 ## Goals
 
-- Implement the `wio.lock` component for snapshotting workflow inputs,
-  serializing/parsing `.agents/wio/wio.lock` via `tomlkit`, computing
-  `lock_id`, and diffing two snapshots.
-- Expose `wio lock` and `wio lock check` in `wio.cli`.
+- A standalone `wio.lock` component snapshots workflow inputs, serializes and
+  parses `.agents/wio/wio.lock` via `tomlkit`, computes `lock_id`, and diffs
+  two snapshots.
+- Teams can generate `.agents/wio/wio.lock` with `wio lock` and fail CI on
+  workflow drift with `wio lock check`.
 
 ## Assumptions
 
@@ -76,3 +77,13 @@ working tree and reports any mismatch.
 - **When** `wio lock check` runs.
 - **Then** it exits with a non-zero status and prints each added, removed, or
   changed entry (or the missing/malformed lockfile error).
+
+### **AC-3** `wio.lock` computes a deterministic `lock_id` for a serialized lockfile
+
+Given the UTF-8 serialized text of `.agents/wio/wio.lock`, `wio.lock` computes
+its `lock_id` as the first 12 lower-case hexadecimal digits of its SHA-256
+digest.
+
+- `lock_id(text: str) -> str` returns the same 12-character lower-case hex
+  string for identical serialized lockfile text and a different string when any
+  byte of `text` changes.
