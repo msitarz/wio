@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from wio.models.config import Config
+    from wio.models.config import Config, Stage
     from wio.next.history import EffectiveRecord
 
 type WorkStatus = Literal["ready", "blocked", "done"]
@@ -161,8 +161,24 @@ def _descendants_map(
     Returns:
         Mapping from Work id to frozenset of descendant Work ids.
     """
-    del works, children_by_parent
-    raise NotImplementedError
+    return {
+        work.id: _collect_descendants(work.id, children_by_parent) for work in works
+    }
+
+
+def _collect_descendants(
+    root_id: str,
+    children_by_parent: Mapping[str, tuple[str, ...]],
+) -> frozenset[str]:
+    """Collect all transitive descendant ids below `root_id`."""
+    found: set[str] = set()
+    stack = list(children_by_parent.get(root_id, ()))
+    while stack:
+        cid = stack.pop()
+        if cid not in found:
+            found.add(cid)
+            stack.extend(children_by_parent.get(cid, ()))
+    return frozenset(found)
 
 
 def _evaluate_work(
@@ -182,8 +198,256 @@ def _evaluate_work(
     Returns:
         The Work's raw state before dependency and child blocking.
     """
-    del work, records, config, descendants
-    raise NotImplementedError
+    on_demand_next = _pending_on_demand(work, records, config, descendants)
+    regular_actions = _order_actions(_regular_actions(work, config), config)
+    outcomes = {
+        name: _evaluate_action(
+            work.pipelines[name],
+            _fresh_records(work, name, records, config, descendants),
+            config,
+        )
+        for name in regular_actions
+    }
+    delivered = outcomes.get("deliver") is None
+    if on_demand_next is not None:
+        action, stage, reason = on_demand_next
+        return _RawWorkState(
+            work,
+            done=False,
+            delivered=delivered,
+            action=action,
+            stage=stage,
+            reason=reason,
+        )
+    for name in regular_actions:
+        pending = outcomes[name]
+        if pending is not None:
+            return _RawWorkState(
+                work,
+                done=False,
+                delivered=delivered,
+                action=name,
+                stage=pending[0],
+                reason=pending[1],
+            )
+    return _RawWorkState(
+        work,
+        done=True,
+        delivered=True,
+        action=None,
+        stage=None,
+        reason="All actions complete.",
+    )
+
+
+def _regular_actions(work: WorkSummary, config: Config) -> tuple[str, ...]:
+    """Return non-on-demand action names present on `work`."""
+    return tuple(
+        name
+        for name in work.pipelines
+        if not (name in config.actions and config.actions[name].on_demand)
+    )
+
+
+def _on_demand_names(work: WorkSummary, config: Config) -> tuple[str, ...]:
+    """Return sorted on-demand action names present on `work`."""
+    return tuple(
+        sorted(
+            name
+            for name in work.pipelines
+            if name in config.actions and config.actions[name].on_demand
+        )
+    )
+
+
+def _pending_on_demand(
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> tuple[str, str, str] | None:
+    """Return `(action, stage, reason)` for the first unfinished on-demand action."""
+    for name in _on_demand_names(work, config):
+        stages = work.pipelines[name]
+        fresh = _fresh_records(work, name, records, config, descendants)
+        cycle = _latest_cycle(fresh, stages)
+        pending = _evaluate_action(stages, cycle, config) if cycle else None
+        if pending is not None:
+            return (name, pending[0], pending[1])
+    return None
+
+
+def _latest_cycle(
+    action_records: Sequence[EffectiveRecord],
+    stages: Sequence[str],
+) -> tuple[EffectiveRecord, ...]:
+    """Slice `action_records` from the latest start of `stages[0]` onward."""
+    if not action_records or not stages:
+        return ()
+    first_stage = stages[0]
+    starts = [i for i, rec in enumerate(action_records) if rec.stage == first_stage]
+    return tuple(action_records[starts[-1] :]) if starts else tuple(action_records)
+
+
+def _action_deps(remaining: set[str], config: Config) -> dict[str, set[str]]:
+    """Build the in-set `after` dependency map for `remaining` actions."""
+    return {
+        name: {
+            dep
+            for dep in (config.actions[name].after if name in config.actions else ())
+            if dep in remaining
+        }
+        for name in remaining
+    }
+
+
+def _pick_next_action(remaining: set[str], deps: Mapping[str, set[str]]) -> str:
+    """Choose the alphabetically first ready action, or smallest remaining on cycle."""
+    ready = sorted(name for name in remaining if not deps[name])
+    return ready[0] if ready else min(remaining)
+
+
+def _order_actions(actions: Sequence[str], config: Config) -> tuple[str, ...]:
+    """Order actions by `after` dependencies, breaking ties alphabetically."""
+    remaining = set(actions)
+    deps = _action_deps(remaining, config)
+    ordered: list[str] = []
+    while remaining:
+        chosen = _pick_next_action(remaining, deps)
+        ordered.append(chosen)
+        remaining.remove(chosen)
+        for pending in deps.values():
+            pending.discard(chosen)
+    return tuple(ordered)
+
+
+def _fresh_records(
+    work: WorkSummary,
+    action_name: str,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> tuple[EffectiveRecord, ...]:
+    """Return records for `(work.id, action_name)` after any invalidating record."""
+    rules = (
+        config.actions[action_name].invalidated_by
+        if action_name in config.actions
+        else ()
+    )
+    cutoff = _invalidation_cutoff(work, rules, records, descendants)
+    return tuple(
+        rec
+        for idx, rec in enumerate(records)
+        if idx > cutoff and rec.work == work.id and rec.action == action_name
+    )
+
+
+def _invalidation_cutoff(
+    work: WorkSummary,
+    rules: Sequence[str],
+    records: Sequence[EffectiveRecord],
+    descendants: frozenset[str],
+) -> int:
+    """Return the index of the latest record matching `rules`, or `-1`."""
+    cutoff = -1
+    for idx, rec in enumerate(records):
+        if any(_matches_invalidation(rule, rec, work, descendants) for rule in rules):
+            cutoff = idx
+    return cutoff
+
+
+def _matches_invalidation(
+    rule: str,
+    record: EffectiveRecord,
+    work: WorkSummary,
+    descendants: frozenset[str],
+) -> bool:
+    """Tell whether `record` triggers one `invalidated_by` entry."""
+    if rule.startswith("@descendants:"):
+        target = rule.removeprefix("@descendants:")
+        return record.work in descendants and record.action == target
+    if rule.startswith("@dependencies:"):
+        target = rule.removeprefix("@dependencies:")
+        return record.work in work.depends_on and record.action == target
+    return record.work == work.id and record.action == rule
+
+
+def _evaluate_action(
+    stages: Sequence[str],
+    action_records: Sequence[EffectiveRecord],
+    config: Config,
+) -> tuple[str, str] | None:
+    """Walk `stages` against `action_records`, returning `(stage, reason)` or `None`."""
+    cursor = 0
+    for idx in range(len(stages)):
+        next_cursor, pending = _evaluate_stage(
+            stages, idx, action_records, cursor, config
+        )
+        if pending is not None:
+            return pending
+        cursor = next_cursor
+    return None
+
+
+def _evaluate_stage(
+    stages: Sequence[str],
+    idx: int,
+    action_records: Sequence[EffectiveRecord],
+    cursor: int,
+    config: Config,
+) -> tuple[int, tuple[str, str] | None]:
+    """Evaluate one stage at `idx`, returning `(next_cursor, pending)`."""
+    stage_name = stages[idx]
+    pos = _latest_stage_index(action_records, stage_name, cursor)
+    stage_cfg = config.stages.get(stage_name)
+    if stage_cfg is not None and stage_cfg.gate:
+        pending = _check_gate(stages, idx, stage_cfg, action_records, pos)
+        if pending is not None:
+            return (cursor, pending)
+        assert pos is not None
+        return (pos + 1, None)
+    if pos is None:
+        return (cursor, (stage_name, f"Stage `{stage_name}` not yet recorded."))
+    return (pos + 1, None)
+
+
+def _latest_stage_index(
+    action_records: Sequence[EffectiveRecord],
+    stage_name: str,
+    start: int,
+) -> int | None:
+    """Find the latest index `>= start` matching `stage_name`."""
+    matches = [
+        i
+        for i in range(start, len(action_records))
+        if action_records[i].stage == stage_name
+    ]
+    return matches[-1] if matches else None
+
+
+def _check_gate(
+    stages: Sequence[str],
+    idx: int,
+    stage_cfg: Stage,
+    action_records: Sequence[EffectiveRecord],
+    pos: int | None,
+) -> tuple[str, str] | None:
+    """Evaluate one gate stage, returning `(stage, reason)` when not yet passed."""
+    stage_name = stages[idx]
+    if pos is None:
+        return (stage_name, f"Gate `{stage_name}` awaiting review.")
+    rec = action_records[pos]
+    if rec.result == "pass":
+        if stage_cfg.judge == "human" and rec.judge != "human":
+            return (stage_name, f"Gate `{stage_name}` requires human confirmation.")
+        return None
+    if idx > 0:
+        prev = stages[idx - 1]
+        return (prev, f"Gate `{stage_name}` reported `{rec.result}`; redo `{prev}`.")
+    return (
+        stage_name,
+        f"Gate `{stage_name}` reported `{rec.result}`; retry `{stage_name}`.",
+    )
 
 
 def _build_next_step(
@@ -203,5 +467,81 @@ def _build_next_step(
     Returns:
         The final `NextStep` for `raw.work`.
     """
-    del raw, raw_by_id, children_by_parent, config
-    raise NotImplementedError
+    if raw.done:
+        return NextStep(
+            work_id=raw.work.id,
+            title=raw.work.title,
+            status="done",
+            action=None,
+            stage=None,
+            gate=None,
+            session=None,
+            judge=None,
+            reason=raw.reason,
+            blocked_by=(),
+        )
+    blockers = _blocking_ids(raw, raw_by_id, children_by_parent)
+    gate, session, judge = _stage_metadata(raw.stage, config)
+    if blockers:
+        return NextStep(
+            work_id=raw.work.id,
+            title=raw.work.title,
+            status="blocked",
+            action=raw.action,
+            stage=raw.stage,
+            gate=gate,
+            session=session,
+            judge=judge,
+            reason=f"Blocked by {', '.join(blockers)}.",
+            blocked_by=blockers,
+        )
+    return NextStep(
+        work_id=raw.work.id,
+        title=raw.work.title,
+        status="ready",
+        action=raw.action,
+        stage=raw.stage,
+        gate=gate,
+        session=session,
+        judge=judge,
+        reason=raw.reason,
+        blocked_by=(),
+    )
+
+
+def _blocking_ids(
+    raw: _RawWorkState,
+    raw_by_id: Mapping[str, _RawWorkState],
+    children_by_parent: Mapping[str, tuple[str, ...]],
+) -> tuple[str, ...]:
+    """Return sorted Work ids blocking `raw.work`."""
+    blockers = {
+        dep
+        for dep in raw.work.depends_on
+        if dep in raw_by_id and not raw_by_id[dep].done
+    }
+    if raw.action == "deliver":
+        blockers.update(
+            cid
+            for cid in children_by_parent.get(raw.work.id, ())
+            if not raw_by_id[cid].delivered
+        )
+    return tuple(sorted(blockers))
+
+
+def _stage_metadata(
+    stage_name: str | None,
+    config: Config,
+) -> tuple[
+    bool | None, Literal["any", "fresh"] | None, Literal["agent", "human"] | None
+]:
+    """Resolve `(gate, session, judge)` for `stage_name` from `config`."""
+    if stage_name is None:
+        return (None, None, None)
+    stage_cfg = config.stages.get(stage_name)
+    if stage_cfg is None:
+        return (False, "any", None)
+    judge: Literal["agent", "human"] | None = (
+        ("human" if stage_cfg.judge == "human" else "agent") if stage_cfg.gate else None
+    )
+    return (stage_cfg.gate, stage_cfg.session, judge)

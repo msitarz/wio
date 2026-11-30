@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for `wio.next.state`."""
 
-import pytest
-
 from wio.models.config import Action, Config, Stage
 from wio.models.frozen import freeze
 from wio.next.history import EffectiveRecord
@@ -18,7 +16,12 @@ def _config() -> Config:
                 "deliver": Action(
                     description="Deliver",
                     after=("define",),
-                    invalidated_by=("define", "amend", "@descendants:deliver"),
+                    invalidated_by=(
+                        "define",
+                        "amend",
+                        "@descendants:deliver",
+                        "@dependencies:deliver",
+                    ),
                 ),
                 "amend": Action(description="Amend", on_demand=True),
             }
@@ -105,7 +108,16 @@ def _delivered(work_id: str) -> tuple[EffectiveRecord, ...]:
     )
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
+def test_empty_works_returns_empty_tuple() -> None:
+    """Evaluating no Works returns an empty tuple."""
+    # Given no active Works
+    # When next steps are evaluated
+    steps = evaluate_next((), (), _config())
+
+    # Then no steps are returned
+    assert steps == ()
+
+
 def test_unstarted_work_proposes_first_stage_with_metadata() -> None:
     """A Work with no records proposes the first stage of its earliest action."""
     # Given a single unstarted leaf Work
@@ -131,7 +143,6 @@ def test_unstarted_work_proposes_first_stage_with_metadata() -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_advances_through_stages_and_marks_done() -> None:
     """A Work advances past recorded stages and passed gates until done."""
     # Given a leaf Work with all define and deliver stages passed
@@ -150,7 +161,6 @@ def test_advances_through_stages_and_marks_done() -> None:
     assert steps[0].judge is None
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_started_on_demand_action_continues_until_passed() -> None:
     """A started on-demand action proposes its remaining stages before moving on."""
     # Given a defined Work with amend started but review-amendment not yet passed
@@ -169,7 +179,6 @@ def test_started_on_demand_action_continues_until_passed() -> None:
     assert steps[0].judge == "human"
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_gate_failure_redoes_previous_stage_and_human_gate_requires_human() -> None:
     """Failed gates redo the previous stage; human gates reject agent passes."""
     # Given a Work whose agent gate failed and another whose human gate has agent pass
@@ -179,7 +188,12 @@ def test_gate_failure_redoes_previous_stage_and_human_gate_requires_human() -> N
         *_defined("aaa111"),
         _rec("aaa111", "deliver", "architecture", commit_char="3"),
         _rec(
-            "aaa111", "deliver", "architecture-review", "fail", "agent", commit_char="4"
+            "aaa111",
+            "deliver",
+            "architecture-review",
+            "fail",
+            "agent",
+            commit_char="4",
         ),
         _rec("bbb222", "define", "define", commit_char="5"),
         _rec("bbb222", "define", "review-contract", "pass", "agent", commit_char="6"),
@@ -201,7 +215,29 @@ def test_gate_failure_redoes_previous_stage_and_human_gate_requires_human() -> N
     )
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
+def test_first_stage_gate_unknown_retries_same_gate() -> None:
+    """A gate that is the first stage retries itself on fail or unknown."""
+    # Given a Work whose action starts directly with a gate that reported unknown
+    work = WorkSummary(
+        id="aaa111",
+        title="Gate first",
+        parent_id=None,
+        depends_on=(),
+        pipelines=freeze({"define": ("architecture-review",)}),
+    )
+    records = (_rec("aaa111", "define", "architecture-review", "unknown", "agent"),)
+
+    # When next steps are evaluated
+    steps = evaluate_next((work,), records, _config())
+
+    # Then the same gate is proposed again
+    assert (steps[0].status, steps[0].action, steps[0].stage) == (
+        "ready",
+        "define",
+        "architecture-review",
+    )
+
+
 def test_invalidation_resets_deliver_action() -> None:
     """A newer amend record invalidates an already-delivered action."""
     # Given a delivered Work followed by a completed amend
@@ -223,7 +259,42 @@ def test_invalidation_resets_deliver_action() -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
+def test_descendants_and_dependencies_invalidation_resets_deliver() -> None:
+    """Newer descendant or dependency deliver records invalidate parent/dependent."""
+    # Given a delivered parent and dependent whose child/dependency is redelivered
+    parent = _leaf("par001", title="Parent")
+    child = _leaf("chi001", title="Child", parent_id="par001")
+    dependent = _leaf("dep001", title="Dependent", depends_on=("chi001",))
+    records = (
+        *_delivered("chi001"),
+        *_delivered("par001"),
+        *_delivered("dep001"),
+        _rec("chi001", "deliver", "architecture", commit_char="7"),
+        _rec(
+            "chi001", "deliver", "architecture-review", "pass", "agent", commit_char="8"
+        ),
+    )
+
+    # When next steps are evaluated
+    steps = {
+        s.work_id: s
+        for s in evaluate_next((parent, child, dependent), records, _config())
+    }
+
+    # Then child is done while parent and dependent both restart deliver
+    assert steps["chi001"].status == "done"
+    assert (steps["par001"].status, steps["par001"].action, steps["par001"].stage) == (
+        "ready",
+        "deliver",
+        "architecture",
+    )
+    assert (steps["dep001"].status, steps["dep001"].action, steps["dep001"].stage) == (
+        "ready",
+        "deliver",
+        "architecture",
+    )
+
+
 def test_blocking_on_dependencies_children_and_cycles() -> None:
     """Works block on incomplete dependencies, incomplete children, and cycles."""
     # Given a parent, an incomplete child, a dependent leaf, and a 2-node cycle
