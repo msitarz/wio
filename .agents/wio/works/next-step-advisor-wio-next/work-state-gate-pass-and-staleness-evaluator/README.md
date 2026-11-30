@@ -41,10 +41,11 @@ None.
 
 - `src/wio/next/state.py` (provisional) defines `WorkStatus = Literal["ready",
   "blocked", "done"]`, frozen dataclass `NextStep(work_id: str, title: str |
-  None, status: WorkStatus, action: str | None, stage: str | None, reason: str,
-  blocked_by: tuple[str, ...])`, and `evaluate_next(works:
-  Sequence[WorkSummary], records: Sequence[EffectiveRecord], config: Config) ->
-  tuple[NextStep, ...]`.
+  None, status: WorkStatus, action: str | None, stage: str | None, gate: bool |
+  None, session: Literal["any", "fresh"] | None, judge: Literal["agent",
+  "human"] | None, reason: str, blocked_by: tuple[str, ...])`, and
+  `evaluate_next(works: Sequence[WorkSummary], records:
+  Sequence[EffectiveRecord], config: Config) -> tuple[NextStep, ...]`.
 
 ## Constraints
 
@@ -54,11 +55,14 @@ None beyond those inherited from `45f1sa`.
 
 ### **AC-1** Action order, pipeline progression and completion
 
-`evaluate_next` skips `on_demand` actions, orders remaining actions by `after`
-(ties by name), proposes the first stage when no record exists, advances past a
-non-gate stage once recorded, advances past a gate once passed, and returns
-`status="done"` (`action=None`, `stage=None`) when all non-on-demand actions
-have passed.
+`evaluate_next` skips unstarted `on_demand` actions (continuing any `on_demand`
+action that has been started in history until its pipeline passes), orders
+remaining actions by `after` (ties by name), proposes the first stage when no
+record exists, advances past a non-gate stage once recorded, advances past a
+gate once passed, populates `gate`, `session`, and `judge` from the proposed
+stage's config (or `None` when no stage is proposed), and returns
+`status="done"` (`action=None`, `stage=None`, `gate=None`, `session=None`,
+`judge=None`) when all non-on-demand actions have passed.
 
 ### **AC-2** Gate failures, first-stage gate retry and human-judged gates
 

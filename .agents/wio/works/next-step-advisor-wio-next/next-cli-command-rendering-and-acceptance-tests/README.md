@@ -17,8 +17,8 @@ JSON output and register it in `wio.cli.table` and `wio.describe`.
 - Parse `wio next [<work>] [--json]` and wire it into `wio.cli.table` with lazy
   dispatch.
 - Render ready steps (including parallel Works) with their Work id, title,
-  action, stage, reason and exact `wio context <work> <action> <stage>`
-  command, plus `--json` output.
+  action, stage, stage metadata (`gate`, `session`, `judge`), reason and exact
+  `wio context <work> <action> <stage>` command, plus `--json` output.
 - Register `next` in `wio.describe.registry` so `wio describe` and
   `wio describe next` stay synchronized.
 
@@ -48,11 +48,14 @@ None beyond those inherited from `45f1sa`.
 
 ### **AC-1** `wio next` lists all ready steps or reports none
 
-Running `wio next` with no `<work>` prints every ready Work's next step and
-`wio context <work> <action> <stage>` command (or a clear message when no Work
-is ready) and exits 0; `wio next --json` prints a JSON array of objects with
-fields `work_id`, `title`, `status`, `action`, `stage`, `reason`, `blocked_by`,
-and `command` (`[]` when no Work is ready).
+Running `wio next` with no `<work>` prints every ready Work's next step,
+indicating fresh-session and human-judged stages, its
+`wio context <work> <action> <stage>` command, and a follow-up instruction to
+run `wio next` again once committed (or a clear message when no Work is ready)
+and exits 0; `wio next --json` prints a JSON array of objects with fields
+`work_id`, `title`, `status`, `action`, `stage`, `gate`, `session`, `judge`,
+`reason`, `blocked_by`, `command`, and `follow_up` (`[]` when no Work is
+ready).
 
 ### **AC-2** `wio next <work>` shows one Work's status or exits 2
 
