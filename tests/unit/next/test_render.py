@@ -136,3 +136,19 @@ def test_render_step_text_and_json_for_blocked_and_done() -> None:
     assert done_json["status"] == "done"
     assert done_json["command"] is None
     assert done_json["follow_up"] is None
+
+
+def test_render_is_byte_for_byte_deterministic() -> None:
+    """C-3: Repeated rendering of identical steps produces identical bytes."""
+    # Given a ready step
+    step = _ready_step("aaa111", stage="architecture", gate=False, session="any")
+
+    # When rendered twice as text and twice as JSON
+    text_a = render_steps((step,))
+    text_b = render_steps((step,))
+    json_a = render_steps((step,), as_json=True)
+    json_b = render_steps((step,), as_json=True)
+
+    # Then both text and JSON outputs are byte-for-byte identical
+    assert text_a == text_b
+    assert json_a == json_b
