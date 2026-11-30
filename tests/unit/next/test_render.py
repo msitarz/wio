@@ -152,3 +152,23 @@ def test_render_is_byte_for_byte_deterministic() -> None:
     # Then both text and JSON outputs are byte-for-byte identical
     assert text_a == text_b
     assert json_a == json_b
+
+
+def test_render_pure_human_gate_advises_driver_confirmation_in_current_session() -> (
+    None
+):
+    """AC-2: Pure human gate (session='any', judge='human') advises confirmation."""
+    # Given a pure human approval gate with session="any"
+    step = _ready_step(
+        "aaa111", stage="confirm-docs", gate=True, session="any", judge="human"
+    )
+
+    # When rendered as JSON
+    item = json.loads(render_step(step, as_json=True))
+
+    # Then session is "any", judge is "human", and follow-up asks the driver
+    assert item["gate"] is True
+    assert item["session"] == "any"
+    assert item["judge"] == "human"
+    assert "human driver" in item["follow_up"]
+    assert "fresh" not in item["follow_up"]

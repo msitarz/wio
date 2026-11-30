@@ -154,8 +154,10 @@ def human_gate_field(field: str) -> str:
     Returns:
         An explanation that `judge = "human"` gates disallow `goal` and `skill`.
     """
-    del field
-    raise NotImplementedError
+    return (
+        f'a `judge = "human"` gate must not set `{field}`; human approval '
+        "gates are pure sign-off checkpoints."
+    )
 
 
 def human_gate_fresh_session() -> str:
@@ -164,4 +166,7 @@ def human_gate_fresh_session() -> str:
     Returns:
         An explanation that human approval gates run in the current session.
     """
-    raise NotImplementedError
+    return (
+        'a `judge = "human"` gate must not set `session = "fresh"`; human '
+        "approval runs in the current session."
+    )

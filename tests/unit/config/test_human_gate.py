@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for `judge = "human"` stage validation in `wio.config`."""
 
-import pytest
-
 from wio.config import messages
 from wio.config.shape import read_shape
 
@@ -21,7 +19,6 @@ def test_pure_human_gate_passes_without_goal_or_skill() -> None:
     assert shape.diagnostics == ()
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_human_gate_rejects_goal_skill_and_fresh_session() -> None:
     """AC-1: A `judge = "human"` gate errors on `goal`, `skill`, or `fresh`."""
     # Given a human gate setting goal, skill, and session = "fresh"
@@ -47,7 +44,6 @@ def test_human_gate_rejects_goal_skill_and_fresh_session() -> None:
     assert "stages.confirm.session" in paths
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_human_gate_messages_explain_disallowed_fields() -> None:
     """Message builders describe disallowed fields and fresh sessions."""
     # Given human gate message builders
