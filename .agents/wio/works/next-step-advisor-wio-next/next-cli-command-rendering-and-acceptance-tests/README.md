@@ -49,11 +49,13 @@ None beyond those inherited from `45f1sa`.
 ### **AC-1** `wio next` lists all ready steps or reports none
 
 Running `wio next` with no `<work>` prints every ready Work's next step,
-indicating fresh-session and human-judged stages, and its
-`wio context <work> <action> <stage>` command (or a clear message when no Work
-is ready) and exits 0; `wio next --json` prints a JSON array of objects with
-fields `work_id`, `title`, `status`, `action`, `stage`, `gate`, `session`,
-`judge`, `reason`, `blocked_by`, and `command` (`[]` when no Work is ready).
+indicating fresh-session and human-judged stages, its
+`wio context <work> <action> <stage>` command, and a follow-up instruction to
+run `wio next` again once committed (or a clear message when no Work is ready)
+and exits 0; `wio next --json` prints a JSON array of objects with fields
+`work_id`, `title`, `status`, `action`, `stage`, `gate`, `session`, `judge`,
+`reason`, `blocked_by`, `command`, and `follow_up` (`[]` when no Work is
+ready).
 
 ### **AC-2** `wio next <work>` shows one Work's status or exits 2
 
