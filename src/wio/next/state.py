@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from wio.models.config import Config
     from wio.next.history import EffectiveRecord
@@ -50,9 +50,8 @@ class NextStep:
             proposed.
         session: Session requirement (`"any"` or `"fresh"`) of the proposed
             stage, or `None` when no stage is proposed.
-        judge: Judge (`"agent"` or `"human"`) of the proposed stage when it is
-            a gate (or `"agent"` / `"human"` from config), or `None` when no
-            stage is proposed.
+        judge: Judge (`"agent"` or `"human"`) when the proposed stage is a gate,
+            or `None` when the stage is not a gate or no stage is proposed.
         reason: Human-readable explanation of why this step, block, or
             completion was chosen.
         blocked_by: Sorted tuple of blocking Work ids when `status == "blocked"`,
@@ -69,6 +68,28 @@ class NextStep:
     judge: Literal["agent", "human"] | None
     reason: str
     blocked_by: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _RawWorkState:
+    """Per-Work pipeline state before dependency and child blocking is applied.
+
+    Attributes:
+        work: The evaluated Work summary.
+        done: Whether every non-on-demand action and started on-demand action
+            has passed.
+        delivered: Whether the Work's `deliver` action (if present) has passed.
+        action: Proposed next action name, or `None` when `done`.
+        stage: Proposed next stage name, or `None` when `done`.
+        reason: Reason for the proposed step or completion.
+    """
+
+    work: WorkSummary
+    done: bool
+    delivered: bool
+    action: str | None
+    stage: str | None
+    reason: str
 
 
 def evaluate_next(
@@ -96,5 +117,91 @@ def evaluate_next(
         One `NextStep` per Work in `works`, sorted deterministically by
         `work_id`.
     """
-    del works, records, config
+    if not works:
+        return ()
+    ordered = tuple(sorted(works, key=lambda w: w.id))
+    children_by_parent = _children_map(ordered)
+    descendants_by_work = _descendants_map(ordered, children_by_parent)
+    raw_by_id = {
+        work.id: _evaluate_work(work, records, config, descendants_by_work[work.id])
+        for work in ordered
+    }
+    return tuple(
+        _build_next_step(raw_by_id[work.id], raw_by_id, children_by_parent, config)
+        for work in ordered
+    )
+
+
+def _children_map(works: Sequence[WorkSummary]) -> dict[str, tuple[str, ...]]:
+    """Map each Work id to its direct child Work ids, sorted by id.
+
+    Args:
+        works: Active Works sorted by id.
+
+    Returns:
+        Mapping from parent Work id to sorted tuple of direct child ids.
+    """
+    grouped: dict[str, list[str]] = {work.id: [] for work in works}
+    for work in works:
+        if work.parent_id is not None and work.parent_id in grouped:
+            grouped[work.parent_id].append(work.id)
+    return {wid: tuple(children) for wid, children in grouped.items()}
+
+
+def _descendants_map(
+    works: Sequence[WorkSummary],
+    children_by_parent: Mapping[str, tuple[str, ...]],
+) -> dict[str, frozenset[str]]:
+    """Map each Work id to all of its transitive descendant Work ids.
+
+    Args:
+        works: Active Works.
+        children_by_parent: Direct children mapping.
+
+    Returns:
+        Mapping from Work id to frozenset of descendant Work ids.
+    """
+    del works, children_by_parent
+    raise NotImplementedError
+
+
+def _evaluate_work(
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> _RawWorkState:
+    """Evaluate one Work's action pipelines, gates, and staleness.
+
+    Args:
+        work: The Work to evaluate.
+        records: All effective records in oldest-to-newest order.
+        config: Project configuration.
+        descendants: Transitive descendant Work ids of `work`.
+
+    Returns:
+        The Work's raw state before dependency and child blocking.
+    """
+    del work, records, config, descendants
+    raise NotImplementedError
+
+
+def _build_next_step(
+    raw: _RawWorkState,
+    raw_by_id: Mapping[str, _RawWorkState],
+    children_by_parent: Mapping[str, tuple[str, ...]],
+    config: Config,
+) -> NextStep:
+    """Apply blocking rules and attach stage metadata to produce a `NextStep`.
+
+    Args:
+        raw: The Work's raw pipeline state.
+        raw_by_id: Raw states for all active Works.
+        children_by_parent: Direct children mapping.
+        config: Project configuration.
+
+    Returns:
+        The final `NextStep` for `raw.work`.
+    """
+    del raw, raw_by_id, children_by_parent, config
     raise NotImplementedError
