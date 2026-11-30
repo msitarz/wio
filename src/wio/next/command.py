@@ -4,6 +4,11 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
+from wio.errors import WioError
+from wio.next.history import read_effective_records
+from wio.next.render import render_step, render_steps
+from wio.next.state import evaluate_next
+
 if TYPE_CHECKING:
     from argparse import Namespace
     from collections.abc import Sequence
@@ -53,5 +58,18 @@ class NextCommand:
         Raises:
             WioError: If `args.work` names an unknown Work id.
         """
-        del args, stdio
-        raise NotImplementedError
+        config = self.settings.load()
+        records = read_effective_records(self.history, config.trailers.reader)
+        steps = evaluate_next(self.works.load(), records, config)
+        work_id: str | None = args.work
+        as_json: bool = args.json
+        if work_id is None:
+            ready = tuple(step for step in steps if step.status == "ready")
+            stdio.stdout.write(render_steps(ready, as_json=as_json))
+            return 0
+        by_id = {step.work_id: step for step in steps}
+        if work_id not in by_id:
+            msg = f"Unknown Work `{work_id}`."
+            raise WioError(msg)
+        stdio.stdout.write(render_step(by_id[work_id], as_json=as_json))
+        return 0

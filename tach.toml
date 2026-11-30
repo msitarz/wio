@@ -114,6 +114,7 @@ depends_on = [
     "wio.rules",
     "wio.trailers",
     "wio.log",
+    "wio.next",
     "wio.context",
 ]
 

@@ -75,7 +75,6 @@ def test_command_lists_ready_works() -> None:
     assert "wio context aaa111 define define" in stdio.stdout.getvalue()
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_command_unknown_work_raises_wio_error() -> None:
     """Running `NextCommand` with an unknown work id raises `WioError`."""
     # Given no active Works
