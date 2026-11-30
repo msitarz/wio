@@ -39,8 +39,9 @@ evaluation ([state.py](state.py)), deterministic text and JSON rendering
   single-line JSON via `wio.formats.encode_json`; `wio.cli.table` loads
   `NextCommand` lazily and `wio.describe.registry` keeps `next` synchronized
   (verified by [test_render.py](../../../tests/unit/next/test_render.py),
-  [test_command.py](../../../tests/unit/next/test_command.py), and
-  [test_next.py](../../../tests/acceptance/next/test_next.py)).
+  [test_command.py](../../../tests/unit/next/test_command.py),
+  [test_next.py](../../../tests/acceptance/next/test_next.py), and
+  [test_system.py](../../../tests/acceptance/next/test_system.py)).
 - **Read-only and deterministic.** `wio.next` never writes to the working tree,
   git repository, or event log, and produces byte-for-byte identical output for
   identical inputs with no timestamps.

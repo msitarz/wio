@@ -9,6 +9,8 @@ overview, [docs/workflow.md](docs/workflow.md) for this repo's workflow,
 
 ## Starting a session
 
+- Run `wio next` to see which Work, action, and stage to work on next (including
+  parallel Works and fresh-session or human-judged gates).
 - For a Work stage, run `wio context <work> <action> <stage>` first and again
   after compaction; it delivers the contract, stage goal/skill, and rules.
 - For small changes with no design decisions (no Work contract), run
