@@ -37,7 +37,7 @@ several outcomes, and review it."""
 [actions.deliver]
 # Proposed once the Work is defined. Redefining or amending it, or delivering
 # one of its children again, makes its delivery stale.
-after = ["define"]
+after = ["define", "@dependencies:deliver", "@descendants:deliver"]
 invalidated_by = ["define", "amend", "@descendants:deliver"]
 description = """\
 Build what a Work contract says, one stage at a time, with a review after each \

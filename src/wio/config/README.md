@@ -18,6 +18,13 @@ The component behind `wio config` (`list`, `show`, `check`) and the
   [`guidance.py`](../context/guidance.py) renders confirmation guidance without
   requiring `goal` or `skill`, and `.agents/wio/config.toml` pairs each
   fresh-session agent review gate with a pure human confirmation gate.
+- **Scoped `after` references.** [`pipelines.py`](pipelines.py) validates
+  `[actions.<name>].after` via [`after_ref.pyi`](../formats/after_ref.pyi),
+  accepting declared same-Work action names as well as `@dependencies:<action>`
+  and `@descendants:<action>` targeting declared actions while rejecting
+  unknown `@` prefixes, empty targets, undeclared actions, and same-Work cycles
+  (verified by
+  [test_after_scoped.py](../../../tests/unit/config/test_after_scoped.py)).
 - **Config-only checks.** Checks that need rule files or template files belong
   to `wio rules check` and `wio templates check`, not here.
 
