@@ -20,7 +20,7 @@ description = "Define"
 
 [actions.deliver]
 description = "Deliver"
-after = ["define"]
+after = ["define", "@dependencies:deliver", "@descendants:deliver"]
 invalidated_by = ["define", "amend", "@descendants:deliver"]
 
 [actions.amend]
