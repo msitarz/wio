@@ -72,13 +72,14 @@ class NextStep:
 
 @dataclass(frozen=True)
 class _RawWorkState:
-    """Per-Work pipeline state before dependency and child blocking is applied.
+    """Per-Work pipeline state before dependency and descendant blocking is applied.
 
     Attributes:
         work: The evaluated Work summary.
         done: Whether every non-on-demand action and started on-demand action
             has passed.
-        delivered: Whether the Work's `deliver` action (if present) has passed.
+        completed_actions: Regular action names on `work` whose pipelines have
+            passed.
         action: Proposed next action name, or `None` when `done`.
         stage: Proposed next stage name, or `None` when `done`.
         reason: Reason for the proposed step or completion.
@@ -86,7 +87,7 @@ class _RawWorkState:
 
     work: WorkSummary
     done: bool
-    delivered: bool
+    completed_actions: frozenset[str]
     action: str | None
     stage: str | None
     reason: str
@@ -208,13 +209,13 @@ def _evaluate_work(
         )
         for name in regular_actions
     }
-    delivered = outcomes.get("deliver") is None
+    completed = frozenset(name for name, pending in outcomes.items() if pending is None)
     if on_demand_next is not None:
         action, stage, reason = on_demand_next
         return _RawWorkState(
             work,
             done=False,
-            delivered=delivered,
+            completed_actions=completed,
             action=action,
             stage=stage,
             reason=reason,
@@ -225,7 +226,7 @@ def _evaluate_work(
             return _RawWorkState(
                 work,
                 done=False,
-                delivered=delivered,
+                completed_actions=completed,
                 action=name,
                 stage=pending[0],
                 reason=pending[1],
@@ -233,7 +234,7 @@ def _evaluate_work(
     return _RawWorkState(
         work,
         done=True,
-        delivered=True,
+        completed_actions=completed,
         action=None,
         stage=None,
         reason="All actions complete.",
@@ -509,6 +510,14 @@ def _build_next_step(
     )
 
 
+def _action_complete(state: _RawWorkState, action_name: str) -> bool:
+    """Tell whether `action_name` has passed (or is absent) on `state.work`."""
+    return (
+        action_name not in state.work.pipelines
+        or action_name in state.completed_actions
+    )
+
+
 def _blocking_ids(
     raw: _RawWorkState,
     raw_by_id: Mapping[str, _RawWorkState],
@@ -524,7 +533,7 @@ def _blocking_ids(
         blockers.update(
             cid
             for cid in children_by_parent.get(raw.work.id, ())
-            if not raw_by_id[cid].delivered
+            if not _action_complete(raw_by_id[cid], "deliver")
         )
     return tuple(sorted(blockers))
 

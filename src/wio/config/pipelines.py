@@ -16,6 +16,7 @@ appended to `wio.config.CHECKS`.
 
 from typing import TYPE_CHECKING
 
+from wio.formats.after_ref import SameWorkRef, parse_after_ref
 from wio.formats.cycles import find_cycles
 from wio.formats.wording import and_list, declared, item_path, join_path, quoted
 from wio.models.diagnostics import Diagnostic
@@ -196,9 +197,20 @@ def _invalidating(at: str, entry: str, declared: Sequence[str]) -> Diagnostic | 
     )
 
 
+def _same_work_after(entries: Sequence[str]) -> tuple[str, ...]:
+    """Return only the same-Work action names from `entries`."""
+    return tuple(
+        ref.action
+        for entry in entries
+        if isinstance(ref := parse_after_ref(entry), SameWorkRef)
+    )
+
+
 def _cycles(config: Config) -> Iterable[Diagnostic]:
-    """Report each cycle of `after` once."""
-    graph = {name: action.after for name, action in config.actions.items()}
+    """Report each cycle of same-Work `after` entries once."""
+    graph = {
+        name: _same_work_after(action.after) for name, action in config.actions.items()
+    }
     for cycle in find_cycles(graph):
         where = join_path(join_path("actions", cycle[0]), "after")
         names = and_list([f"`{name}`" for name in cycle])
