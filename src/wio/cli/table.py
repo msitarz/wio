@@ -32,6 +32,7 @@ lazy from wio.env import adapters as env
 lazy from wio.io import adapters as io
 lazy from wio.io import views
 lazy from wio.lock import LockCommand
+lazy from wio.lock.api import check_lockfile
 lazy from wio.log.command import LogCommand
 lazy from wio.log.review import ReviewCommand
 lazy from wio.log.sink import LogSink
@@ -219,6 +220,22 @@ class _ContextReviewedCommit:
         )
 
 
+@dataclass(frozen=True)
+class _ContextLockChecker:
+    """Adapt `wio.lock.api.check_lockfile` to `wio.context.ports.LockChecker`."""
+
+    repository: Repository
+    files: FileSystem
+    settings: Settings
+    skills: RepositorySkills
+
+    def check(self) -> tuple[str | None, tuple[str, ...]]:
+        """Check `.agents/wio/wio.lock` against the working tree."""
+        return check_lockfile(
+            self.repository.root(), self.settings.load(), self.files, self.skills
+        )
+
+
 def _context() -> Command:
     """Wire `wio context` to the project's ports."""
     contracts = _contracts_services()
@@ -232,11 +249,12 @@ def _context() -> Command:
         settings, repository, contracts.catalog, files, [files], discover=discover
     )
     views = ContractViews(contracts, discover=discover)
+    skills = RepositorySkills(repository, files, settings)
     composer = Composition(
         views,
         RuleSelector(settings, repository, files, works),
         RuleTopics(repository, files),
-        RepositorySkills(repository, files, settings),
+        skills,
         settings,
         repository,
         files,
@@ -254,6 +272,7 @@ def _context() -> Command:
         settings,
         events,
         reviewed,
+        _ContextLockChecker(repository, files, settings, skills),
     )
     return ContextCommand(
         services,

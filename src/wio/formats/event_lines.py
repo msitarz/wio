@@ -121,7 +121,7 @@ def _event_fields(event: Event) -> dict[str, object]:
         "bundle": event.bundle,
         "size": event.size,
         "rules": dict(event.rules),
-        **_present(start=event.start, dirty=event.dirty),
+        **_present(start=event.start, dirty=event.dirty, lock_id=event.lock_id),
     }
 
 
@@ -234,6 +234,7 @@ def _read_event(row: Mapping[str, object]) -> Event:
                 rules=_strings_by_name(row, "rules"),
                 start=_optional(row, "start", str),
                 dirty=_optional(row, "dirty", bool),
+                lock_id=_optional(row, "lock_id", str),
             )
         case "review":
             return ReviewEvent(
