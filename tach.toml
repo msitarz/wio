@@ -96,6 +96,10 @@ path = "wio.next"
 depends_on = ["wio.models", "wio.formats", "wio.io", "wio.env", "wio.ports", "wio.errors"]
 
 [[modules]]
+path = "wio.lock"
+depends_on = ["wio.models", "wio.formats", "wio.io", "wio.env", "wio.ports", "wio.errors"]
+
+[[modules]]
 path = "wio.cli"
 depends_on = [
     "wio.errors",
@@ -115,6 +119,7 @@ depends_on = [
     "wio.trailers",
     "wio.log",
     "wio.next",
+    "wio.lock",
     "wio.context",
 ]
 

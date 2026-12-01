@@ -15,7 +15,17 @@ PORTS = [SHARED, *sorted(SRC.glob("*/ports.pyi"))]
 MODELS = sorted((SRC / "models").glob("*.pyi"))
 IMPLEMENTED = sorted((SRC / "models").glob("[!_]*.py"))
 ERRORS = SRC / "errors.py"
-OWNERS = {"cli", "context", "contracts", "env", "io", "log", "rules", "trailers"}
+OWNERS = {
+    "cli",
+    "context",
+    "contracts",
+    "env",
+    "io",
+    "lock",
+    "log",
+    "rules",
+    "trailers",
+}
 
 
 def _tree(path: Path) -> ast.Module:
