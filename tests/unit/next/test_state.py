@@ -15,7 +15,7 @@ def _config() -> Config:
                 "define": Action(description="Define"),
                 "deliver": Action(
                     description="Deliver",
-                    after=("define",),
+                    after=("define", "@dependencies:deliver", "@descendants:deliver"),
                     invalidated_by=(
                         "define",
                         "amend",
@@ -303,7 +303,12 @@ def test_blocking_on_dependencies_children_and_cycles() -> None:
     dep = _leaf("dep001", title="Dependent", depends_on=("chi001", "ret999"))
     cyc_a = _leaf("cyc001", title="Cycle A", depends_on=("cyc002",))
     cyc_b = _leaf("cyc002", title="Cycle B", depends_on=("cyc001",))
-    records = _defined("par001")
+    records = (
+        *_defined("par001"),
+        *_defined("dep001"),
+        *_defined("cyc001"),
+        *_defined("cyc002"),
+    )
 
     # When next steps are evaluated
     steps = {

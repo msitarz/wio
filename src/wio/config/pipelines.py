@@ -16,6 +16,12 @@ appended to `wio.config.CHECKS`.
 
 from typing import TYPE_CHECKING
 
+from wio.formats.after_ref import (
+    InvalidScopedRef,
+    SameWorkRef,
+    ScopedRef,
+    parse_after_ref,
+)
 from wio.formats.cycles import find_cycles
 from wio.formats.wording import and_list, declared, item_path, join_path, quoted
 from wio.models.diagnostics import Diagnostic
@@ -81,10 +87,12 @@ def check_actions(config: Config, inputs: CheckInputs) -> Iterable[Diagnostic]:
         inputs: Unused; an action is judged against the other actions alone.
 
     Returns:
-        An error for an `after` entry that is not a declared action or is on
-        demand, one for each cycle of `after`, and one for an `invalidated_by`
-        entry that names no declared action, also behind `@descendants:` and
-        `@dependencies:`. A note for any other `@` entry of `invalidated_by`.
+        An error for an `after` entry that is not a declared action, is on
+        demand, or is an invalid `@dependencies:<action>` /
+        `@descendants:<action>` reference, one for each same-Work cycle of
+        `after`, and one for an `invalidated_by` entry that names no declared
+        action, also behind `@descendants:` and `@dependencies:`. A note for
+        any other `@` entry of `invalidated_by`.
     """
     del inputs
     declared = sorted(config.actions)
@@ -166,11 +174,35 @@ def _after(where: str, entries: Sequence[str], config: Config) -> Iterable[Diagn
     """Check the `after` entries of one action."""
     actions = sorted(config.actions)
     for index, entry in enumerate(entries):
-        at = item_path(where, index)
-        if entry not in config.actions:
-            yield _error(at, f"unknown action `{entry}`. {_known('actions', actions)}")
-        elif config.actions[entry].on_demand:
-            yield _error(at, f"`{entry}` is on demand, so nothing comes after it.")
+        found = _check_after_entry(item_path(where, index), entry, config, actions)
+        if found is not None:
+            yield found
+
+
+def _check_after_entry(
+    at: str, entry: str, config: Config, actions: Sequence[str]
+) -> Diagnostic | None:
+    """Validate one `after` entry against declared actions and scope syntax."""
+    match parse_after_ref(entry):
+        case SameWorkRef(action) if action not in config.actions:
+            return _error(
+                at, f"unknown action `{action}`. {_known('actions', actions)}"
+            )
+        case SameWorkRef(action) if config.actions[action].on_demand:
+            return _error(at, f"`{action}` is on demand, so nothing comes after it.")
+        case ScopedRef(action=action) if action not in config.actions:
+            return _error(
+                at,
+                f"unknown action `{action}` in `{entry}`. {_known('actions', actions)}",
+            )
+        case InvalidScopedRef(raw):
+            return _error(
+                at,
+                f"invalid scoped reference `{raw}`; expected "
+                "`@dependencies:<action>` or `@descendants:<action>`.",
+            )
+        case _:
+            return None
 
 
 def _invalidated_by(
@@ -196,9 +228,20 @@ def _invalidating(at: str, entry: str, declared: Sequence[str]) -> Diagnostic | 
     )
 
 
+def _same_work_after(entries: Sequence[str]) -> tuple[str, ...]:
+    """Return only the same-Work action names from `entries`."""
+    return tuple(
+        ref.action
+        for entry in entries
+        if isinstance(ref := parse_after_ref(entry), SameWorkRef)
+    )
+
+
 def _cycles(config: Config) -> Iterable[Diagnostic]:
-    """Report each cycle of `after` once."""
-    graph = {name: action.after for name, action in config.actions.items()}
+    """Report each cycle of same-Work `after` entries once."""
+    graph = {
+        name: _same_work_after(action.after) for name, action in config.actions.items()
+    }
     for cycle in find_cycles(graph):
         where = join_path(join_path("actions", cycle[0]), "after")
         names = and_list([f"`{name}`" for name in cycle])
