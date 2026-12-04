@@ -22,8 +22,8 @@ def test_the_sample_config_holds_the_default_results_vocabulary() -> None:
     assert tuple(table["results"]) == Config().gates.results
 
 
-def test_one_helper_holds_the_only_pyrefly_suppression() -> None:
-    """One suppression in `src` names `bad-argument-count`, in the `freeze` helper."""
+def test_src_has_no_pyrefly_suppressions() -> None:
+    """No file in `src` suppresses a pyrefly error."""
     # Given the pyrefly suppressions of the source tree
     marker = "pyrefly: " + "ignore"
     hits = [
@@ -33,12 +33,5 @@ def test_one_helper_holds_the_only_pyrefly_suppression() -> None:
         if marker in line
     ]
 
-    # When the files that hold them are listed
-    files = sorted({path.name for path, _ in hits})
-
-    # Then there is one, in `frozen.py`, naming bad-argument-count and the issue
-    assert len(hits) == 1
-    assert files == ["frozen.py"]
-    path, line = hits[0]
-    assert "bad-argument-count" in line
-    assert "known-issues.md" in path.read_text(encoding="utf-8")
+    # Then there are none
+    assert hits == []
