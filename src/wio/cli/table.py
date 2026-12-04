@@ -31,6 +31,7 @@ lazy from wio.describe import DescribeCommand
 lazy from wio.env import adapters as env
 lazy from wio.io import adapters as io
 lazy from wio.io import views
+lazy from wio.lock import LockCommand
 lazy from wio.log.command import LogCommand
 lazy from wio.log.review import ReviewCommand
 lazy from wio.log.sink import LogSink
@@ -58,6 +59,7 @@ type Component = Literal[
     "config",
     "contracts",
     "describe",
+    "lock",
     "next",
     "templates",
     "rules",
@@ -316,6 +318,20 @@ def _trailers_services(events: EventSink | None = None) -> TrailersServices:
     return TrailersServices(settings, tree, history, staged, files, selector, events)
 
 
+def _lock() -> Command:
+    """Wire `wio lock` to the local repository, filesystem, settings, and skills."""
+    environment = env.ProcessEnvironment()
+    repository = io.GitRepository(environment)
+    files = io.LocalFileSystem()
+    settings = ConfigSettings(repository, files)
+    return LockCommand(
+        repository,
+        files,
+        settings,
+        RepositorySkills(repository, files, settings),
+    )
+
+
 def _log() -> Command:
     """Wire the log command to the local repository and filesystem."""
     environment = env.ProcessEnvironment()
@@ -404,6 +420,7 @@ COMMANDS: Final[Sequence[Entry]] = (
     component_entry("context", _context),
     component_entry("contracts", _contracts),
     component_entry("describe", _describe),
+    component_entry("lock", _lock),
     component_entry("log", _log),
     component_entry("next", _next),
     component_entry("rules", _rules),
