@@ -16,7 +16,8 @@ computation ([api.py](api.py)), and the CLI command handler
   user-level skills) via [ports.pyi](ports.pyi) sorted by `name`, using
   repo-relative POSIX paths and LF line endings so unchanged inputs produce
   byte-identical output (verified by
-  [test_lock.py](../../../tests/unit/lock/test_lock.py)).
+  [test_lock.py](../../../tests/unit/lock/test_lock.py) and
+  [test_system.py](../../../tests/acceptance/lock/test_system.py)).
 - **Drift detection and config gating.** `wio lock` validates config before
   writing `.agents/wio/wio.lock` (never writing on invalid config);
   `wio lock check` exits `0` when up to date and non-zero with each added,
