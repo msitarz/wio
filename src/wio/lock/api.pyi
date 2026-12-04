@@ -152,3 +152,17 @@ def diff_snapshots(
         Deterministic tuple of `DiffEntry` items; empty when identical.
     """
     ...
+
+def check_lockfile(
+    root: Path,
+    config: Config,
+    files: FileSystem,
+    skills: SkillLookup,
+) -> tuple[str | None, tuple[str, ...]]:
+    """Inspect `.agents/wio/wio.lock` non-blockingly for `wio context`.
+
+    Returns:
+        `(lock_id, warnings)` where `lock_id` is `None` when absent or
+        unreadable, and `warnings` is empty when absent or up to date.
+    """
+    ...

@@ -17,8 +17,10 @@ Input validation runs in a fixed order ([`inputs.py`](inputs.py),
 Non-fatal issues emit warnings without blocking delivery: a stage outside the
 Work's pipeline ([`pipeline.py`](pipeline.py)), empty Work roots
 ([`no_roots.py`](no_roots.py)), a bundle body exceeding the configured byte
-threshold ([`size_warning.py`](size_warning.py)), or `--output <path>` inside
-the worktree ([`delivery.py`](delivery.py)).
+threshold ([`size_warning.py`](size_warning.py)), `--output <path>` inside
+the worktree ([`delivery.py`](delivery.py)), or a drifted/malformed
+`.agents/wio/wio.lock` checked through [`LockChecker`](ports.pyi) (verified by
+[test_lock_integration.py](../../../tests/unit/context/test_lock_integration.py)).
 
 ## Bundle composition
 
@@ -30,7 +32,8 @@ stage guidance (goal or skill `SKILL.md` pointer via
 metadata or directive comments, grouped and sorted rules, and the fixed
 compaction-reminder closing line. After delivery, [`entry.py`](entry.py)
 records a `context` event (with gate start commit and dirty flag from
-[`gate_start.py`](gate_start.py) when the stage is a gate).
+[`gate_start.py`](gate_start.py) when the stage is a gate, and the 12-char
+`lock_id` when a valid `.agents/wio/wio.lock` is present).
 
 ## Modules
 

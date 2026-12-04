@@ -19,13 +19,14 @@ def record_entry(
     *,
     start: str | None = None,
     dirty: bool | None = None,
+    lock_id: str | None = None,
 ) -> None:
     """Record one `context` event for a delivered bundle.
 
     Builds a `ContextEvent` with the Work, action, stage, bundle id, body size,
-    included rule hashes in bundle order, and optional gate `start` and `dirty`
-    fields, and writes it to `events`. Any recording failure is handled by the
-    sink as a warning and never raised.
+    included rule hashes in bundle order, and optional gate `start`, `dirty`,
+    and `lock_id` fields, and writes it to `events`. Any recording failure is
+    handled by the sink as a warning and never raised.
 
     Args:
         work_id: The id of the Work entering the stage.
@@ -36,6 +37,7 @@ def record_entry(
         events: The event sink to write the `context` event to.
         start: Full commit id where a gate review starts, or `None`.
         dirty: Whether the working tree was dirty for a gate, or `None`.
+        lock_id: 12-char hex `lock_id` of `.agents/wio/wio.lock`, or `None`.
     """
     events.write(
         ContextEvent(
@@ -47,5 +49,6 @@ def record_entry(
             rules=dict(bundle.rules),
             start=start,
             dirty=dirty,
+            lock_id=lock_id,
         )
     )

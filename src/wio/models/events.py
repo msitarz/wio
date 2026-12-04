@@ -29,6 +29,8 @@ class ContextEvent:
         start: The starting commit of a gate session, or `None` for other stages.
         dirty: Whether the repository was dirty for a gate session, or `None`
             for other stages.
+        lock_id: The 12-char hex `lock_id` of `.agents/wio/wio.lock` when a
+            valid lockfile is present, or `None`.
     """
 
     work: str
@@ -39,6 +41,7 @@ class ContextEvent:
     rules: Mapping[str, str]
     start: str | None
     dirty: bool | None
+    lock_id: str | None = None
 
 
 @dataclass(frozen=True)
