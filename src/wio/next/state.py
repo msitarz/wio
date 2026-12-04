@@ -4,8 +4,10 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
+from wio.formats.after_ref import ScopedRef, parse_after_ref
+
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
 
     from wio.models.config import Config, Stage
     from wio.next.history import EffectiveRecord
@@ -72,13 +74,14 @@ class NextStep:
 
 @dataclass(frozen=True)
 class _RawWorkState:
-    """Per-Work pipeline state before dependency and child blocking is applied.
+    """Per-Work pipeline state before dependency and descendant blocking is applied.
 
     Attributes:
         work: The evaluated Work summary.
         done: Whether every non-on-demand action and started on-demand action
             has passed.
-        delivered: Whether the Work's `deliver` action (if present) has passed.
+        completed_actions: Regular action names on `work` whose pipelines have
+            passed.
         action: Proposed next action name, or `None` when `done`.
         stage: Proposed next stage name, or `None` when `done`.
         reason: Reason for the proposed step or completion.
@@ -86,7 +89,7 @@ class _RawWorkState:
 
     work: WorkSummary
     done: bool
-    delivered: bool
+    completed_actions: frozenset[str]
     action: str | None
     stage: str | None
     reason: str
@@ -104,9 +107,9 @@ def evaluate_next(
     actions by `after` (ties by name), evaluates gate passes (requiring
     `Wio-Judge: human` when `stage.judge == "human"`), applies `invalidated_by`
     staleness rules (direct action, `@descendants:<action>`, and
-    `@dependencies:<action>`), and marks Works `blocked` on incomplete
-    `depends_on` targets, dependency cycles, or incomplete children when a
-    parent enters `deliver`.
+    `@dependencies:<action>`), and marks Works `blocked` when the proposed
+    action's `after` lists `@dependencies:<action>` or `@descendants:<action>`
+    whose target action is not yet complete on a dependency or descendant Work.
 
     Args:
         works: Active Works with their resolved pipelines and hierarchy.
@@ -127,7 +130,7 @@ def evaluate_next(
         for work in ordered
     }
     return tuple(
-        _build_next_step(raw_by_id[work.id], raw_by_id, children_by_parent, config)
+        _build_next_step(raw_by_id[work.id], raw_by_id, descendants_by_work, config)
         for work in ordered
     )
 
@@ -208,13 +211,13 @@ def _evaluate_work(
         )
         for name in regular_actions
     }
-    delivered = outcomes.get("deliver") is None
+    completed = frozenset(name for name, pending in outcomes.items() if pending is None)
     if on_demand_next is not None:
         action, stage, reason = on_demand_next
         return _RawWorkState(
             work,
             done=False,
-            delivered=delivered,
+            completed_actions=completed,
             action=action,
             stage=stage,
             reason=reason,
@@ -225,7 +228,7 @@ def _evaluate_work(
             return _RawWorkState(
                 work,
                 done=False,
-                delivered=delivered,
+                completed_actions=completed,
                 action=name,
                 stage=pending[0],
                 reason=pending[1],
@@ -233,7 +236,7 @@ def _evaluate_work(
     return _RawWorkState(
         work,
         done=True,
-        delivered=True,
+        completed_actions=completed,
         action=None,
         stage=None,
         reason="All actions complete.",
@@ -453,7 +456,7 @@ def _check_gate(
 def _build_next_step(
     raw: _RawWorkState,
     raw_by_id: Mapping[str, _RawWorkState],
-    children_by_parent: Mapping[str, tuple[str, ...]],
+    descendants_by_work: Mapping[str, frozenset[str]],
     config: Config,
 ) -> NextStep:
     """Apply blocking rules and attach stage metadata to produce a `NextStep`.
@@ -461,7 +464,7 @@ def _build_next_step(
     Args:
         raw: The Work's raw pipeline state.
         raw_by_id: Raw states for all active Works.
-        children_by_parent: Direct children mapping.
+        descendants_by_work: Transitive descendants mapping.
         config: Project configuration.
 
     Returns:
@@ -480,7 +483,7 @@ def _build_next_step(
             reason=raw.reason,
             blocked_by=(),
         )
-    blockers = _blocking_ids(raw, raw_by_id, children_by_parent)
+    blockers = _blocking_ids(raw, raw_by_id, descendants_by_work, config)
     gate, session, judge = _stage_metadata(raw.stage, config)
     if blockers:
         return NextStep(
@@ -509,23 +512,56 @@ def _build_next_step(
     )
 
 
+def _action_complete(state: _RawWorkState, action_name: str) -> bool:
+    """Tell whether `action_name` has passed (or is absent) on `state.work`."""
+    return (
+        action_name not in state.work.pipelines
+        or action_name in state.completed_actions
+    )
+
+
+def _incomplete_targets(
+    ids: Iterable[str],
+    target: str,
+    raw_by_id: Mapping[str, _RawWorkState],
+) -> set[str]:
+    """Return active Work ids in `ids` that have not completed `target`."""
+    return {
+        wid
+        for wid in ids
+        if wid in raw_by_id and not _action_complete(raw_by_id[wid], target)
+    }
+
+
+def _scoped_blockers(
+    entry: str,
+    raw: _RawWorkState,
+    raw_by_id: Mapping[str, _RawWorkState],
+    descendants_by_work: Mapping[str, frozenset[str]],
+) -> set[str]:
+    """Return blocking Work ids for one scoped `after` entry."""
+    match parse_after_ref(entry):
+        case ScopedRef(scope="dependencies", action=target):
+            return _incomplete_targets(raw.work.depends_on, target, raw_by_id)
+        case ScopedRef(scope="descendants", action=target):
+            descendants = descendants_by_work.get(raw.work.id, frozenset())
+            return _incomplete_targets(descendants, target, raw_by_id)
+        case _:
+            return set()
+
+
 def _blocking_ids(
     raw: _RawWorkState,
     raw_by_id: Mapping[str, _RawWorkState],
-    children_by_parent: Mapping[str, tuple[str, ...]],
+    descendants_by_work: Mapping[str, frozenset[str]],
+    config: Config,
 ) -> tuple[str, ...]:
-    """Return sorted Work ids blocking `raw.work`."""
-    blockers = {
-        dep
-        for dep in raw.work.depends_on
-        if dep in raw_by_id and not raw_by_id[dep].done
-    }
-    if raw.action == "deliver":
-        blockers.update(
-            cid
-            for cid in children_by_parent.get(raw.work.id, ())
-            if not raw_by_id[cid].delivered
-        )
+    """Return sorted Work ids blocking `raw.work`'s proposed action."""
+    if raw.action is None or raw.action not in config.actions:
+        return ()
+    blockers: set[str] = set()
+    for entry in config.actions[raw.action].after:
+        blockers.update(_scoped_blockers(entry, raw, raw_by_id, descendants_by_work))
     return tuple(sorted(blockers))
 
 

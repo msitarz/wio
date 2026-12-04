@@ -184,6 +184,30 @@ _COMMANDS: dict[str, CommandDescription] = {
             "Produces deterministic output with no timestamps.",
         ),
     ),
+    "lock": CommandDescription(
+        name="lock",
+        summary="Write or check the workflow lockfile (.agents/wio/wio.lock).",
+        forms=(
+            CommandForm(
+                "wio lock",
+                (
+                    "Snapshot config, templates, rules, and referenced project "
+                    "skills into `.agents/wio/wio.lock`."
+                ),
+            ),
+            CommandForm(
+                "wio lock check",
+                (
+                    "Compare `.agents/wio/wio.lock` against the working tree "
+                    "and exit non-zero on drift or a missing/malformed lockfile."
+                ),
+            ),
+        ),
+        invariants=(
+            "Deterministic version-1 TOML with sorted entries and LF line endings.",
+            "`wio lock` never writes `.agents/wio/wio.lock` when config is invalid.",
+        ),
+    ),
     "log": CommandDescription(
         name="log",
         summary="Show events and record reviews.",

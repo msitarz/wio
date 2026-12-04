@@ -235,8 +235,8 @@ def test_an_after_cycle_an_on_demand_action_and_an_unknown_action_are_errors() -
 
 
 def test_an_after_entry_that_starts_with_at_is_an_error() -> None:
-    """AC-3: `after` has no `@` form, so the entry is not a declared action."""
-    # Given an action that comes after `@descendants:deliver`
+    """AC-3: a scoped `after` entry targeting an undeclared action is an error."""
+    # Given an action that comes after `@descendants:deliver` where `deliver` is absent
     config = make_config(actions={"i": _action(after=("@descendants:deliver",))})
 
     # When the actions are checked
@@ -244,8 +244,8 @@ def test_an_after_entry_that_starts_with_at_is_an_error() -> None:
 
     # Then an error at `actions.i.after[0]` names it and lists the actions
     assert found == {
-        "actions.i.after[0]": "error: unknown action `@descendants:deliver`. "
-        "Declared actions: `i`."
+        "actions.i.after[0]": "error: unknown action `deliver` in "
+        "`@descendants:deliver`. Declared actions: `i`."
     }
 
 

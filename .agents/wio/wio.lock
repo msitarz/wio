@@ -1,0 +1,314 @@
+version = 1
+
+[config]
+path = ".agents/wio/config.toml"
+sha256 = "82820e5a3337628701e830a25649e320dd7d768817c087a9935a22573af43430"
+
+[[templates]]
+name = "feature.draft"
+path = ".agents/wio/templates/feature.draft.md"
+sha256 = "03747ec70920d99173baebcf883bbaf90831aab60bd43d83781c8ce2976fdd8b"
+
+[[templates]]
+name = "feature.leaf"
+path = ".agents/wio/templates/feature.leaf.md"
+sha256 = "a72fcfe5b4cfc220992575cf46ecb87ad55f3047433a30744c0a23069b54167d"
+
+[[templates]]
+name = "feature.parent"
+path = ".agents/wio/templates/feature.parent.md"
+sha256 = "708ce59fbbcba6836c64e7c73a57811dc6b91fe97ce2a43e33f5787a367de0ac"
+
+[[rules]]
+ruleset = "contract-upkeep"
+code = "UPK001"
+name = "false-assumption-amends-the-contract"
+path = ".agents/wio/rules/contract-upkeep/UPK001-false-assumption-amends-the-contract.md"
+sha256 = "755ef8e60af9d3453a1b55714db6bb2fa3f81718c370cdd308435c9af3a3e977"
+
+[[rules]]
+ruleset = "contract-upkeep"
+code = "UPK002"
+name = "correct-diagrams-to-the-implementation"
+path = ".agents/wio/rules/contract-upkeep/UPK002-correct-diagrams-to-the-implementation.md"
+sha256 = "681aafdc4fb18bb6b3e80b57f2d9856a3772fd752ff76363a7fdf1bb41a99596"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC001"
+name = "one-criterion-per-guarantee"
+path = ".agents/wio/rules/contracts/ACC001-one-criterion-per-guarantee.md"
+sha256 = "6d3f048ee9c18a21774c237f7e477f7875595158ba3b9825e5e15c03a8096063"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC002"
+name = "name-the-guarantee"
+path = ".agents/wio/rules/contracts/ACC002-name-the-guarantee.md"
+sha256 = "4334688aee687fff2c74653e1e8d52d227c4733af49e85633e910a0c31afac60"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC003"
+name = "state-the-boundaries"
+path = ".agents/wio/rules/contracts/ACC003-state-the-boundaries.md"
+sha256 = "682ad1092188b4c239ccb5686dd102d353357f2cd99ef97ca1a45171b3617f94"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC004"
+name = "give-interfaces-with-types"
+path = ".agents/wio/rules/contracts/ACC004-give-interfaces-with-types.md"
+sha256 = "a4313fd0ca4576f8bdb23f53d02857bc618f17a90d670700e9c6f34b9a1d63cb"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC005"
+name = "one-owner-per-requirement"
+path = ".agents/wio/rules/contracts/ACC005-one-owner-per-requirement.md"
+sha256 = "dd9500ece070e5403cf29ca2ce58763946fc1c9a74ffedd5659c66fd2b068fec"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC006"
+name = "parent-criteria-are-system-level"
+path = ".agents/wio/rules/contracts/ACC006-parent-criteria-are-system-level.md"
+sha256 = "821c4caffc4f1f5a4a16734421824eb754948cef097458dfd27fe240e56d06c9"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC007"
+name = "given-when-then-when-clearer"
+path = ".agents/wio/rules/contracts/ACC007-given-when-then-when-clearer.md"
+sha256 = "50dfcd3af0fcf3f4db50ae2bf9e356571f2d840643c00497514b9cc8713f2e73"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC008"
+name = "criteria-for-non-code-outcomes"
+path = ".agents/wio/rules/contracts/ACC008-criteria-for-non-code-outcomes.md"
+sha256 = "3712e8aebe1d73d8dc671b8146c96f4892f59facac1bdcf3df199da8ccf91a51"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC009"
+name = "every-criterion-can-fail"
+path = ".agents/wio/rules/contracts/ACC009-every-criterion-can-fail.md"
+sha256 = "307d5f775072491b7c583f349f1360bf59780f1c0fb3a08e4cdd639f3e2ff4d7"
+
+[[rules]]
+ruleset = "contracts"
+code = "ACC010"
+name = "goals-are-covered"
+path = ".agents/wio/rules/contracts/ACC010-goals-are-covered.md"
+sha256 = "d5980fce6a9900f3f276611d4cbc7c0a2932a546cab5936bdc7e7230196f017f"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON001"
+name = "purpose-says-why"
+path = ".agents/wio/rules/contracts/CON001-purpose-says-why.md"
+sha256 = "b763266d4de1289c432d7114649298be7fe53d1715eb3151bc14abd14f68ad23"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON002"
+name = "one-sentence-items"
+path = ".agents/wio/rules/contracts/CON002-one-sentence-items.md"
+sha256 = "e201c462e16336bca09c8f86ab014ce2adc84396a6dc588d4c20287fd07727a5"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON003"
+name = "results-not-tasks"
+path = ".agents/wio/rules/contracts/CON003-results-not-tasks.md"
+sha256 = "6b7fdbce9b06c67e5a8eb812981809156b3d17760dce20bd14d899628b05cbf6"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON004"
+name = "glossary-only-for-ambiguous-terms"
+path = ".agents/wio/rules/contracts/CON004-glossary-only-for-ambiguous-terms.md"
+sha256 = "7732cda52c9e66366afbd1116640b0fd4ee6077b30a63722144ea941fd86a931"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON005"
+name = "assumptions-have-ids"
+path = ".agents/wio/rules/contracts/CON005-assumptions-have-ids.md"
+sha256 = "31e476ef6e7ccb6fce94caa0a67e7400c8cfc06d59a1388c9e607ab5345324d7"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON006"
+name = "mechanisms-are-specific"
+path = ".agents/wio/rules/contracts/CON006-mechanisms-are-specific.md"
+sha256 = "88fae09c594029b0e59bd37378576382308ef392a04d0ddbd01f14b5be934bd0"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON007"
+name = "where-requirements-live"
+path = ".agents/wio/rules/contracts/CON007-where-requirements-live.md"
+sha256 = "5f11623831408c4f5b3eb988431dd9118dea2ef25cdd4cb1ada3ca7f1be5a8b5"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON009"
+name = "mark-provisional-designs"
+path = ".agents/wio/rules/contracts/CON009-mark-provisional-designs.md"
+sha256 = "4cab3e0fe7fbb29cc8ac9fae77fc33bb468f95bc5fa59918f1566e35cdfdc79c"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON010"
+name = "each-thing-at-its-level"
+path = ".agents/wio/rules/contracts/CON010-each-thing-at-its-level.md"
+sha256 = "ac4d030d5cc63116aa08e5fcd28f076661abe6ac1414216f030887bef983967b"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON011"
+name = "guesses-are-assumptions"
+path = ".agents/wio/rules/contracts/CON011-guesses-are-assumptions.md"
+sha256 = "8323210fba639710343dbf63299acc4bf50149d668d3ba4a0be26629e182db47"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON012"
+name = "amendments-name-what-changed"
+path = ".agents/wio/rules/contracts/CON012-amendments-name-what-changed.md"
+sha256 = "59f6c5c5b413f1a2b9309d51b2f10e2c5acc5ebd08f06b698294256c83595c03"
+
+[[rules]]
+ruleset = "contracts"
+code = "CON013"
+name = "ratify-never-changes-a-guarantee"
+path = ".agents/wio/rules/contracts/CON013-ratify-never-changes-a-guarantee.md"
+sha256 = "9de155d4eadf97e66f5f36f66c2c28d3bd85d87772f50bb8069f9649fb53db93"
+
+[[rules]]
+ruleset = "contracts"
+code = "CST001"
+name = "inherited-constraints-stay-as-they-are"
+path = ".agents/wio/rules/contracts/CST001-inherited-constraints-stay-as-they-are.md"
+sha256 = "7e7dc6aa394762bab24e0437f9402046a7745cc88960ed9b603dcc772da283d8"
+
+[[rules]]
+ruleset = "contracts"
+code = "CST002"
+name = "name-the-verification-level"
+path = ".agents/wio/rules/contracts/CST002-name-the-verification-level.md"
+sha256 = "453481383028dbf5255a52fe151f598fe549c46d3de769db186bbd59073dd26f"
+
+[[rules]]
+ruleset = "contracts"
+code = "CST003"
+name = "say-how-it-is-measured"
+path = ".agents/wio/rules/contracts/CST003-say-how-it-is-measured.md"
+sha256 = "8fccd268d0bdd87e65cb1be589b9edff83a4f80212fbfc1a7aa1db4cd24dd28c"
+
+[[rules]]
+ruleset = "contracts"
+code = "CST004"
+name = "parents-state-concepts-and-invariants"
+path = ".agents/wio/rules/contracts/CST004-parents-state-concepts-and-invariants.md"
+sha256 = "fb4bd86cdd691707237d620f3ff5de234c2f09b2518b2e9793aa463088003fa0"
+
+[[rules]]
+ruleset = "contracts"
+code = "VIS001"
+name = "visuals-for-structural-changes"
+path = ".agents/wio/rules/contracts/VIS001-visuals-for-structural-changes.md"
+sha256 = "4e19a8b5e52bc4d5cdfa819924087a19a418ea06a28e078f1da6dde4bc3f5cdc"
+
+[[rules]]
+ruleset = "contracts"
+code = "VIS003"
+name = "show-only-what-changes"
+path = ".agents/wio/rules/contracts/VIS003-show-only-what-changes.md"
+sha256 = "34f79a7bcf4cd9ef5ba5293cc16425263325c2715cb12ce485a1b41cdfd392cf"
+
+[[rules]]
+ruleset = "docs"
+code = "DOC001"
+name = "readme-owns-its-level"
+path = ".agents/wio/rules/docs/DOC001-readme-owns-its-level.md"
+sha256 = "5398cc0460eb7976d5965ad9de459a954d60f1f51cc8148cdc91803cd8e4c2af"
+
+[[rules]]
+ruleset = "docs"
+code = "DOC002"
+name = "describe-the-current-state"
+path = ".agents/wio/rules/docs/DOC002-describe-the-current-state.md"
+sha256 = "7108eb26760495f6208cd1f977c768cecd48fc99b34b1823285edc83b060851d"
+
+[[rules]]
+ruleset = "docs"
+code = "DOC003"
+name = "terms-at-the-owning-level"
+path = ".agents/wio/rules/docs/DOC003-terms-at-the-owning-level.md"
+sha256 = "ac33561e3f3cf4e2d7add636a44da035bd793bed92c91f49877acaa76787cbee"
+
+[[rules]]
+ruleset = "docs"
+code = "DOC004"
+name = "dont-restate-the-source"
+path = ".agents/wio/rules/docs/DOC004-dont-restate-the-source.md"
+sha256 = "bf97d1c87eb97df15c74198e4c3d1ac795842f3a82648e95fb3412394ed34c76"
+
+[[rules]]
+ruleset = "python"
+code = "PYT001"
+name = "given-when-then-tests"
+path = ".agents/wio/rules/python/PYT001-given-when-then-tests.md"
+sha256 = "37f5537d7fc5834aff0924f533941043dbba0563d4843598a1143783818ef53d"
+
+[[rules]]
+ruleset = "python"
+code = "PYT002"
+name = "docstring-contract-not-walkthrough"
+path = ".agents/wio/rules/python/PYT002-docstring-contract-not-walkthrough.md"
+sha256 = "f62583df3dd651e440ea9ebf8af7bdfc57cee218a7be55f343f0970f0886f434"
+
+[[rules]]
+ruleset = "python"
+code = "PYT003"
+name = "stubs-state-guarantees"
+path = ".agents/wio/rules/python/PYT003-stubs-state-guarantees.md"
+sha256 = "c69de81a187df1d21c51d4e379e0a157701723fd87f93aef686bae37566c304b"
+
+[[rules]]
+ruleset = "python"
+code = "PYT004"
+name = "prefer-match-and-adts"
+path = ".agents/wio/rules/python/PYT004-prefer-match-and-adts.md"
+sha256 = "6ca78623923ab240cffcfc4f2517fe02d2ad5af80bc5e88f0fec64b8c123f753"
+
+[[rules]]
+ruleset = "python"
+code = "PYT005"
+name = "fix-the-cause"
+path = ".agents/wio/rules/python/PYT005-fix-the-cause.md"
+sha256 = "c4044923f5ac5d8f8dce469ff5404227fd394bcd418ca01982dc50aca6ed92b1"
+
+[[rules]]
+ruleset = "writing"
+code = "WRT001"
+name = "link-instead-of-copying"
+path = ".agents/wio/rules/writing/WRT001-link-instead-of-copying.md"
+sha256 = "9519b67caff2b6b0e9581088ef95e9400bdb1fdec70187dc1d3533f5a90b8ad0"
+
+[[rules]]
+ruleset = "writing"
+code = "WRT002"
+name = "diagrams-from-current-source"
+path = ".agents/wio/rules/writing/WRT002-diagrams-from-current-source.md"
+sha256 = "38a1f8df7542bbf8bed5335ed8d15d53c1ceee003991b89b985cca082701a1ca"
+
+[[rules]]
+ruleset = "writing"
+code = "WRT003"
+name = "intent-not-verification"
+path = ".agents/wio/rules/writing/WRT003-intent-not-verification.md"
+sha256 = "18835356f78db8efd8e2f8197b39f645bd5dbd2e3d37572961f4e00caaef116d"

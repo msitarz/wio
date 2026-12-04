@@ -193,3 +193,23 @@ class ReviewedCommit(Protocol):
             ValueError: If the history rejects the revision.
         """
         ...
+
+class LockChecker(Protocol):
+    """Non-blocking workflow lockfile check for `wio context`."""
+
+    def check(self) -> tuple[str | None, tuple[str, ...]]:
+        """Inspect `.agents/wio/wio.lock` against the working tree.
+
+        Guarantees:
+            - Returns `(None, ())` when `.agents/wio/wio.lock` does not exist.
+            - Returns `(lock_id, ())` when the lockfile matches the working tree.
+            - Returns `(lock_id, warnings)` when the lockfile exists and differs
+              from the working tree.
+            - Returns `(None, warnings)` when the lockfile exists but is
+              malformed or unreadable.
+            - Never raises for drift or malformed lockfile content.
+
+        Returns:
+            A `(lock_id, warnings)` pair.
+        """
+        ...

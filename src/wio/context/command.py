@@ -59,6 +59,7 @@ class ContextCommand:
         """
         compiled = self._compiler(args.work, args.action, args.stage)
         stdio.stderr.writelines(f"warning: {text}\n" for text in compiled.warnings)
+        lock_id = self._check_lock(stdio)
         from wio.context.gate_start import read_gate_start
         from wio.context.size_warning import size_warning
 
@@ -100,5 +101,14 @@ class ContextCommand:
             self._services.events,
             start=gate.start,
             dirty=gate.dirty,
+            lock_id=lock_id,
         )
         return 0
+
+    def _check_lock(self, stdio: Stdio) -> str | None:
+        """Run the optional lockfile checker, emit warnings, and return `lock_id`."""
+        if self._services.lock is None:
+            return None
+        lock_id, warnings = self._services.lock.check()
+        stdio.stderr.writelines(f"warning: {text}\n" for text in warnings)
+        return lock_id

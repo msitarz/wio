@@ -28,10 +28,13 @@ evaluation ([state.py](state.py)), deterministic text and JSON rendering
   and redoing the previous stage or retrying a first-stage gate on `fail` or
   `unknown`), resets actions invalidated by direct, `@descendants:<action>`, or
   `@dependencies:<action>` records, attaches stage metadata (`gate`, `session`,
-  `judge`), and marks Works `blocked` with sorted `blocked_by` ids on
-  incomplete `depends_on` targets, dependency cycles, or incomplete children
-  when a parent enters `deliver` (verified by
-  [test_state.py](../../../tests/unit/next/test_state.py)).
+  `judge`), and marks Works `blocked` with sorted `blocked_by` ids when the
+  proposed action's `after` lists `@dependencies:<action>` or
+  `@descendants:<action>` (parsed via
+  [`after_ref.pyi`](../formats/after_ref.pyi)) whose target action is not yet
+  complete on a dependency or descendant Work, without hardcoding action names
+  (verified by [test_state.py](../../../tests/unit/next/test_state.py) and
+  [test_scoped_after.py](../../../tests/unit/next/test_scoped_after.py)).
 - **CLI, rendering, and offline discovery.** `wio next` lists all ready Works
   with stage metadata, `wio context <work> <action> <stage>`, and follow-up
   guidance (or reports none) and exits 0; `wio next <work>` inspects one Work's
