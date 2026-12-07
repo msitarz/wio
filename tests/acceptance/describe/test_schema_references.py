@@ -24,8 +24,8 @@ def test_schema_references_are_offline_and_deterministic(wio: Wio, name: str) ->
     data = [wio.run(["describe", name, "--json"]) for _ in range(2)]
     # Then both formats succeed and have stable, newline-terminated output
     for runs in (text, data):
-        assert all(run.exit_code == 0 for run in runs)
-        assert runs[0].stdout == runs[1].stdout
+        assert runs[0].exit_code == 0
+        assert runs[0] == runs[1]
         assert runs[0].stdout.endswith("\n")
         assert not runs[0].stdout.endswith("\n\n")
     assert len(data[0].stdout.splitlines()) == 1
@@ -33,6 +33,12 @@ def test_schema_references_are_offline_and_deterministic(wio: Wio, name: str) ->
     assert description["name"] == name
     references = description["references"]
     assert references
+    text_lines = set(text[0].lines)
     for table in references:
         assert table["entries"]
-        assert f"{table['title']}:" in text[0].lines
+        expected_lines = {f"{table['title']}:"}
+        expected_lines.update(
+            f"  {entry['key']} ({entry['value']}): {entry['description']}"
+            for entry in table["entries"]
+        )
+        assert expected_lines <= text_lines
