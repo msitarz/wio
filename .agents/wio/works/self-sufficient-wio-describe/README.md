@@ -87,11 +87,11 @@ layout inside `src/wio/describe/` is provisional.
 
 ## Constraints
 
-- `wio.describe` must remain offline and config-free, performing no filesystem,
-  git, or network I/O and requiring neither a git repository nor
-  `.agents/wio/config.toml`; verified at the Work level by unit tests in
-  `tests/unit/describe/` and at the system level by acceptance tests in
-  `tests/acceptance/`.
+- **C-1** `wio.describe` must remain offline and config-free. Its only
+  filesystem input is the installed distribution metadata used for the engine
+  version. It performs no Git or network I/O and requires neither a Git
+  repository nor `.agents/wio/config.toml`. Unit tests in `tests/unit/describe/`
+  and system-level acceptance tests in `tests/acceptance/` verify this boundary.
 - `wio.describe` text and single-line JSON output must remain deterministic
   with sorted command lists, no timestamps, and a single trailing newline;
   verified at the Work level by unit tests in `tests/unit/describe/` and at
