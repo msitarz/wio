@@ -1,0 +1,175 @@
+<!-- wio
+id = "16qthq"
+template = "feature.leaf"
+roots = ["wio"]
+depends_on = []
+-->
+
+# Code-derived schema and file-format reference tables
+
+## Purpose
+
+`wio describe` currently attaches code-derived reference tables only to
+`config` (where non-dataclass open tables display as opaque `table` and special
+tokens are omitted) and `templates` (directives only, without metadata keys),
+leaving agents unable to author valid `config.toml`, template, ruleset, rule,
+contract, or trailer files from scratch without external docs.
+
+## Goals
+
+- `wio describe config` displays concrete value types for every open table and
+  documents config binding rules, special tokens, human-gate constraints,
+  automatic skill directories, and built-in harnesses.
+- `wio describe` exposes code-derived `ReferenceTable`s for `contracts`,
+  `templates`, `rules`, and `trailers` covering on-disk layouts, metadata block
+  syntax, allowed keys, reference grammar, and trailer keys.
+- Shared schema constants reside in `wio.formats` or `wio.models` so
+  `wio.describe` derives its reference tables without importing sibling
+  components.
+
+## Non-Goals
+
+- Fixing CLI flag synopses or parser-backed anti-drift tests (owned by
+  [fzzxm7](../cli-form-parity-and-anti-drift/README.md)).
+- Changing the top-level `wio describe` overview workflow section or
+  command-level behavioral invariants (owned by
+  [y89xkf](../overview-workflow-and-command-semantics/README.md)).
+- Changing any validation rule in `wio.config`, `wio.contracts`,
+  `wio.templates`, `wio.rules`, or `wio.trailers`.
+
+## Assumptions
+
+- **A-1**: Moving or exposing shared immutable format constants (such as
+  metadata key tuples, exempt commit prefixes, and default skill or rules
+  directories) in `wio.formats` or `wio.models` preserves every existing
+  component's behavior while preventing literal duplication in `wio.describe`.
+
+## Mechanisms
+
+- `src/wio/describe/registry.py`
+  ([registry.py](../../../../../src/wio/describe/registry.py), which builds
+  `ReferenceTable`s in `_config_reference` and `_directives_reference`):
+  extends `_open_table_entries` to format non-dataclass open-table value types
+  and wires code-derived `ReferenceTable`s into `describe_command` for
+  `config`, `contracts`, `templates`, `rules`, and `trailers`.
+- `src/wio/formats/`
+  ([src/wio/formats/README.md](../../../../../src/wio/formats/README.md), which
+  holds shared codecs and format grammar): provides shared constants
+  (including `wio.formats.rendering.KEYS`, `wio.formats.directives`, metadata
+  block delimiters, and any shared key or prefix tuples) imported by both
+  components and `wio.describe`.
+- `src/wio/models/config.py`
+  ([config.py](../../../../../src/wio/models/config.py), which defines the
+  `Config` dataclass tree): supplies config field annotations, descriptions,
+  and built-in defaults (including `Log().harnesses`).
+
+Formatting concrete open-table value types, attaching reference tables to all
+five schema-bearing commands (`config`, `contracts`, `templates`, `rules`,
+`trailers`), and sourcing shared constants exclusively from `wio.models` and
+`wio.formats` are required; exact `ReferenceTable.title` wording and internal
+helper decomposition in `registry.py` are provisional.
+
+## Constraints
+
+- Every schema constant shared between a component and `wio.describe` must live
+  in `wio.models` or `wio.formats` so `wio.describe` imports no sibling
+  component; verified at the Work level by `tach check` and unit tests in
+  `tests/unit/describe/`.
+
+## Acceptance criteria
+
+### **AC-1** `wio describe config` formats open-table types and special tokens
+
+`describe_command("config")` prints concrete value types for non-dataclass open
+tables in `Config schema keys` and attaches a reference table covering config
+syntax rules, special tokens, and built-in defaults.
+
+- `_open_table_entries` renders concrete `table[str, <value>]` types for
+  non-dataclass `frozendict` fields of `Config`:
+  - `works.defaults.actions` → `table[str, str | list[str]]`
+  - `templates.kinds` → `table[str, str]`
+  - `stage_presets` → `table[str, list[str]]`
+- Dataclass-valued open tables (`actions`, `roots`, `stages`, `rule_presets`,
+  `rulesets`, `log.harnesses`) preserve their `<path>.<name>.<field>` entries.
+- A reference table on `config` documents:
+  - `[stages.<name>]` is top-level (not nested under `[actions.<name>]`) and
+    binds to actions via `works.defaults.actions`, template `[actions]`, or
+    contract `[actions]`.
+  - `judge = "human"` forbids `goal`, `skill`, and `session = "fresh"`;
+    omitting `judge` yields an agent-judged gate; non-human stages require
+    exactly one of `goal` or `skill`.
+  - `@work` in `stages.<name>.roots`; `@dependencies:<action>` and
+    `@descendants:<action>` in `actions.<name>.after` and `invalidated_by`.
+  - Automatic skill lookup directories (`.agents/skills` and `.claude/skills`,
+    searched after `skills.paths` for `<skill>/SKILL.md`).
+  - Built-in log harnesses derived from `Log().harnesses` (`claude-code`,
+    `codex`).
+
+### **AC-2** `wio describe contracts` documents metadata, layout, and item ids
+
+`describe_command("contracts")` returns `ReferenceTable` entry data sufficient
+to write and organize valid Work contracts without external docs.
+
+- Covers metadata block forms starting on line 1 (`<!-- wio\n...\n-->` or
+  `+++\nwio = 1\n...\n+++`).
+- Lists allowed contract metadata keys (`id`, `template`, `roots` including
+  `@descendants`, `depends_on`, `[actions]`, `tracks`, `[x]`) and states that
+  `id = "none"` is reserved.
+- Documents `flat` versus `nesting` directory layout rules (under `nesting`, a
+  marked file cannot sit directly in `[works] dir` and each directory holds at
+  most one Work; `wio contracts new` defaults to
+  `<works.dir>/<slug>/README.md`).
+- Explains item and item-id extraction (headings one level below a section, or
+  top-level list items when there are none, matching the section's `pattern`).
+
+### **AC-3** `wio describe templates` documents metadata and heading rules
+
+`describe_command("templates")` preserves its code-derived
+`Template directives` table and adds a `ReferenceTable` describing template
+file structure.
+
+- Covers metadata block syntax (`<!-- wio` or `+++` with `wio = 1` on line 1).
+- Lists allowed template metadata keys (`kind` [required], `shape` [`leaf` or
+  `parent`], `description`, `[actions]`, `[contract]`) and states that `name`
+  is forbidden because the filename without `.md` is the template name.
+- States that heading directives are read on level-2 (`##`) headings only.
+
+### **AC-4** `wio describe rules` documents layout, schemas, and precedence
+
+`describe_command("rules")` returns `ReferenceTable` entry data sufficient to
+create a ruleset, add rules, and reference them from `config.toml` and
+`ruleset.toml`.
+
+- Documents the hardcoded ruleset location `.agents/wio/rules/<ruleset>/` and
+  required `ruleset.toml` keys (`description`, `[families]` mapping uppercase
+  family prefixes to topics, and optional `[rule_presets.<name>]` with
+  `rules_include` and `rules_exclude`).
+- Documents rule `.md` metadata block syntax (`<!-- wio` or `+++` with
+  `wio = 1` on line 1) and keys (`code` uppercase letters + digits, `name`
+  lowercase hyphenated, optional single-line `description`).
+- Documents rule reference syntax in `config.toml` (`<ruleset>.<CODE>`,
+  `<ruleset>.<FAMILY>`, `<ruleset>.all`, `<ruleset>.<preset>`, bare
+  `<config_preset>`, and ruleset aliases) versus `ruleset.toml` (unqualified
+  own items only).
+- Documents the four-layer selection precedence (`roots` presets → `stage`
+  includes/excludes → `rules_always_include` → `rules_always_exclude`).
+
+### **AC-5** `wio describe trailers` documents keys, citations, and exemptions
+
+`describe_command("trailers")` returns a `ReferenceTable` derived from
+`wio.formats.rendering.KEYS` and shared trailer constants.
+
+- Lists all six `Wio-*` keys in exact `wio.formats.rendering.KEYS` order
+  (`Wio-Work`, `Wio-Action`, `Wio-Stage`, `Wio-Items`, `Wio-Result`,
+  `Wio-Judge`) with their value formats, noting that `Wio-Work: none` allows no
+  other key.
+- Documents `--cite KEY=RESULT` (where `KEY` is an item id or `<ruleset>.<CODE>`
+  and `RESULT` is in `gates.results`) and the exempt git commit subject
+  prefixes (`Merge `, `Revert `, `Reapply `, `fixup! `, `squash! `).
+- A unit test verifies that the rendered trailer key entries stay synchronized
+  with `wio.formats.rendering.KEYS` in order.
+
+## Additional context
+
+- Parent contract [7hhak8](../README.md) defines the inherited offline,
+  determinism, and `tach.toml` constraints.
