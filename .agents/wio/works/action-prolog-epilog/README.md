@@ -36,8 +36,7 @@ On baseline `5c137a9`, `wio next` proposes a ready stage with a `wio context`
 command and generic follow-up advice, or reports the Work's state.
 
 With action guidance, a ready stage also carries its action's prolog, and a
-completed action can surface its epilog alongside the next stage or the Work's
-done state.
+completed action can surface its epilog alongside the Work's current status.
 
 ## Acceptance criteria
 
@@ -57,22 +56,49 @@ after a failed gate.
 
 ### **AC-3** Action completion surfaces the epilog
 
-`wio next` identifies the action and shows its epilog after the action's
-pipeline completes under the existing record and gate rules. The handoff can
-appear alongside a subsequent stage before the subsequent action starts, or
-alongside the done state for a terminal action whose contract is still active.
-When `wio next` proposes the last stage needed for completion, it also previews
-the epilog as follow-up guidance to carry out after successful completion.
-This applies when `WIO_AUTO` bypasses the final human gate as well. A failed
-gate leaves the epilog unavailable.
+Both forms of `wio next` identify the action and show its epilog when the
+driver can act on it or needs to see it before the final commit.
+
+#### Completed handoff
+
+For an active Work, consider the action named by its latest effective,
+non-stale record for a stage in a current pipeline, using the existing record
+order. Both forms show that action's epilog as available when its latest run
+is complete under the existing stage and gate rules. A record for a different
+action supersedes the earlier handoff when it becomes the latest such record.
+A failed, reverted, or invalidated run ceases to qualify once the existing
+rules no longer count it as complete. A run with zero records supplies no
+completed handoff.
+
+`wio next <work>` shows the available handoff with the Work's existing `ready`,
+`blocked`, or `done` status. `wio next` lists all ready Works and also includes
+blocked or done Works with an available handoff. A Work whose contract has
+been removed is omitted from the aggregate output and still produces the
+unknown-Work error when requested by id.
+
+#### Preview before completion
+
+Both forms show an epilog preview with a ready stage when recording that stage
+successfully would complete its action. This includes the stage before a final
+human gate when `WIO_AUTO` bypasses the gate. When a preview and an available
+handoff both apply, both forms show them together. The preview tells the
+driver to act after successful completion.
 
 ### **AC-4** JSON callers receive the same guidance
 
-Both forms of `wio next --json` expose the applicable guidance as structured
-data. The prolog is a string. Epilog data identifies the action by name and
-provides the instruction as a string and its availability as a boolean so
-callers can distinguish a preview from a completed action's handoff. For
-actions without guidance, the existing text and JSON output is preserved.
+Both forms of `wio next --json` add the following optional guidance keys to
+each Work object.
+
+- `prolog` is the proposed ready action's configured instruction as a string.
+- `epilogs` is an array of one or two objects, each with `action` (the action
+  name as a string), `instruction` (the configured instruction as a string),
+  and `available` (`true` for a completed handoff and `false` for a preview).
+  When both entries apply, the available handoff comes first.
+
+Each key is omitted when its guidance is absent. An available handoff is
+included even if the successor has no guidance configured. Existing fields
+retain their names, values, and types. When no guidance applies to a Work, its
+text and JSON output match the existing format.
 
 ### **AC-5** Guidance preserves stage and record semantics
 
@@ -85,5 +111,6 @@ same inputs produces the same advice without writing state.
 The repository's `define` and `deliver` prologs direct agents to create or
 reuse a dedicated worktree under `.claude/worktrees/`. Their epilogs direct
 agents to open or update the appropriate PR. Delivery guidance places approved
-contract retirement in the final recorded delivery commit, so the agent sees
-the PR handoff even if that commit removes the contract.
+contract retirement in the final recorded delivery commit. The epilog preview
+puts the PR instruction in front of the agent before that commit removes the
+contract.
