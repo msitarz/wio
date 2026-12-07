@@ -13,6 +13,14 @@ rules; the registry derives config field types and template directives from
 their shared definitions. These references let an agent author the formats
 without consulting external documentation.
 
+The [registry](registry.py) owns the workflow overview and per-command
+invariants: together they explain bootstrap, stage progression, state
+boundaries, and gate and review behavior without loading a project. The
+overview's frozen, tuple-backed workflow entries are rendered in both text and
+the additive JSON `workflow` field.
+[Workflow tests](../../../tests/unit/describe/test_workflow.py) keep those
+descriptions aligned with the supported workflow semantics.
+
 ## Guarantees
 
 - **Offline and config-free.** Building and rendering engine or command
