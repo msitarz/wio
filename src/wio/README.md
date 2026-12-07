@@ -157,6 +157,10 @@ implementation of its own.
 ## The outside world
 
 Components reach the filesystem, the standard streams and the repository only
-through the ports of `wio.io`, and the environment variables, the working
-directory, the clock, randomness and the well-known directories only through
-those of `wio.env`, so a test can fix every input a component sees.
+through the ports of `wio.io`. The only exception is the installed version
+lookup for the [`wio describe` overview](describe/README.md#guarantees), which
+uses Python's distribution metadata API.
+
+Components reach environment variables, the working directory, the clock,
+randomness and the well-known directories only through the ports of `wio.env`,
+so a test can fix those inputs.
