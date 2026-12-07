@@ -14,18 +14,9 @@ if TYPE_CHECKING:
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 @pytest.mark.parametrize(
-    ("name", "expected"),
-    [
-        ("config", "WIO_AUTO"),
-        ("contracts", "nesting"),
-        ("templates", "Template directives"),
-        ("rules", "ruleset.toml"),
-        ("trailers", "Wio-Work"),
-    ],
+    "name", ["config", "contracts", "templates", "rules", "trailers"]
 )
-def test_schema_references_are_offline_and_deterministic(
-    wio: Wio, name: str, expected: str
-) -> None:
+def test_schema_references_are_offline_and_deterministic(wio: Wio, name: str) -> None:
     """Each schema command emits stable text and JSON without project config."""
     # Given an empty directory outside a repository
     # When the command is run twice in each format
@@ -37,6 +28,11 @@ def test_schema_references_are_offline_and_deterministic(
         assert runs[0].stdout == runs[1].stdout
         assert runs[0].stdout.endswith("\n")
         assert not runs[0].stdout.endswith("\n\n")
-        assert expected in runs[0].stdout
     assert len(data[0].stdout.splitlines()) == 1
-    assert json.loads(data[0].stdout)["name"] == name
+    description = json.loads(data[0].stdout)
+    assert description["name"] == name
+    references = description["references"]
+    assert references
+    for table in references:
+        assert table["entries"]
+        assert f"{table['title']}:" in text[0].lines

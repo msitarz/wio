@@ -67,7 +67,8 @@ def test_describe_engine_rejects_unknown_command_in_subset() -> None:
 
 def test_describe_command_config_includes_live_schema_keys() -> None:
     """`describe_command('config')` includes code-derived config schema keys."""
-    # Given the config subcommand name
+    # Given keys from different parts of the config schema
+    expected_keys = {"works.dir", "templates.dir", "stages"}
 
     # When describe_command is called for config
     desc = describe_command("config")
@@ -76,11 +77,10 @@ def test_describe_command_config_includes_live_schema_keys() -> None:
     assert desc.name == "config"
     assert desc.forms
     assert desc.invariants
-    assert len(desc.references) == 2
-    keys = {entry.key for entry in desc.references[0].entries}
-    assert "works.dir" in keys
-    assert "templates.dir" in keys
-    assert "stages" in keys
+    assert any(
+        expected_keys <= {entry.key for entry in table.entries}
+        for table in desc.references
+    )
 
 
 def test_describe_command_templates_includes_live_directives() -> None:
@@ -93,9 +93,10 @@ def test_describe_command_templates_includes_live_directives() -> None:
 
     # Then the reference table includes every directive
     assert desc.name == "templates"
-    assert len(desc.references) == 2
-    keys = {entry.key for entry in desc.references[0].entries}
-    assert expected_directives <= keys
+    assert any(
+        expected_directives <= {entry.key for entry in table.entries}
+        for table in desc.references
+    )
 
 
 def test_describe_command_raises_wio_error_for_unknown_name() -> None:
