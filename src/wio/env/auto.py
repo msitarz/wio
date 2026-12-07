@@ -24,5 +24,6 @@ def auto_mode(environment: Environment) -> bool:
         WioError: If `WIO_AUTO` holds any value outside the accepted set; the
             message names `WIO_AUTO` and lists the accepted values.
     """
-    del environment
+    if environment.get("WIO_AUTO") is None:
+        return False
     raise NotImplementedError

@@ -4,6 +4,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
+from wio.env import auto_mode
 from wio.errors import WioError
 from wio.next.history import read_effective_records
 from wio.next.render import render_step, render_steps
@@ -59,11 +60,13 @@ class NextCommand:
             Exit code `0` on success.
 
         Raises:
-            WioError: If `args.work` names an unknown Work id.
+            WioError: If `args.work` names an unknown Work id, or if
+                `WIO_AUTO` is set to an invalid value.
         """
+        auto = auto_mode(self.environment) if self.environment is not None else False
         config = self.settings.load()
         records = read_effective_records(self.history, config.trailers.reader)
-        steps = evaluate_next(self.works.load(), records, config)
+        steps = evaluate_next(self.works.load(), records, config, auto=auto)
         work_id: str | None = args.work
         as_json: bool = args.json
         if work_id is None:

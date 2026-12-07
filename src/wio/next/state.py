@@ -125,14 +125,15 @@ def evaluate_next(
         One `NextStep` per Work in `works`, sorted deterministically by
         `work_id`.
     """
-    del auto
     if not works:
         return ()
     ordered = tuple(sorted(works, key=lambda w: w.id))
     children_by_parent = _children_map(ordered)
     descendants_by_work = _descendants_map(ordered, children_by_parent)
     raw_by_id = {
-        work.id: _evaluate_work(work, records, config, descendants_by_work[work.id])
+        work.id: _evaluate_work(
+            work, records, config, descendants_by_work[work.id], auto=auto
+        )
         for work in ordered
     }
     return tuple(
@@ -195,6 +196,8 @@ def _evaluate_work(
     records: Sequence[EffectiveRecord],
     config: Config,
     descendants: frozenset[str],
+    *,
+    auto: bool = False,
 ) -> _RawWorkState:
     """Evaluate one Work's action pipelines, gates, and staleness.
 
@@ -203,17 +206,19 @@ def _evaluate_work(
         records: All effective records in oldest-to-newest order.
         config: Project configuration.
         descendants: Transitive descendant Work ids of `work`.
+        auto: Whether unconfirmed `judge = "human"` gates are bypassed.
 
     Returns:
         The Work's raw state before dependency and child blocking.
     """
-    on_demand_next = _pending_on_demand(work, records, config, descendants)
+    on_demand_next = _pending_on_demand(work, records, config, descendants, auto=auto)
     regular_actions = _order_actions(_regular_actions(work, config), config)
     outcomes = {
         name: _evaluate_action(
             work.pipelines[name],
             _fresh_records(work, name, records, config, descendants),
             config,
+            auto=auto,
         )
         for name in regular_actions
     }
@@ -274,13 +279,15 @@ def _pending_on_demand(
     records: Sequence[EffectiveRecord],
     config: Config,
     descendants: frozenset[str],
+    *,
+    auto: bool = False,
 ) -> tuple[str, str, str] | None:
     """Return `(action, stage, reason)` for the first unfinished on-demand action."""
     for name in _on_demand_names(work, config):
         stages = work.pipelines[name]
         fresh = _fresh_records(work, name, records, config, descendants)
         cycle = _latest_cycle(fresh, stages)
-        pending = _evaluate_action(stages, cycle, config) if cycle else None
+        pending = _evaluate_action(stages, cycle, config, auto=auto) if cycle else None
         if pending is not None:
             return (name, pending[0], pending[1])
     return None
@@ -385,12 +392,14 @@ def _evaluate_action(
     stages: Sequence[str],
     action_records: Sequence[EffectiveRecord],
     config: Config,
+    *,
+    auto: bool = False,
 ) -> tuple[str, str] | None:
     """Walk `stages` against `action_records`, returning `(stage, reason)` or `None`."""
     cursor = 0
     for idx in range(len(stages)):
         next_cursor, pending = _evaluate_stage(
-            stages, idx, action_records, cursor, config
+            stages, idx, action_records, cursor, config, auto=auto
         )
         if pending is not None:
             return pending
@@ -404,17 +413,18 @@ def _evaluate_stage(
     action_records: Sequence[EffectiveRecord],
     cursor: int,
     config: Config,
+    *,
+    auto: bool = False,
 ) -> tuple[int, tuple[str, str] | None]:
     """Evaluate one stage at `idx`, returning `(next_cursor, pending)`."""
     stage_name = stages[idx]
     pos = _latest_stage_index(action_records, stage_name, cursor)
     stage_cfg = config.stages.get(stage_name)
     if stage_cfg is not None and stage_cfg.gate:
-        pending = _check_gate(stages, idx, stage_cfg, action_records, pos)
+        pending = _check_gate(stages, idx, stage_cfg, action_records, pos, auto=auto)
         if pending is not None:
             return (cursor, pending)
-        assert pos is not None
-        return (pos + 1, None)
+        return (pos + 1 if pos is not None else cursor, None)
     if pos is None:
         return (cursor, (stage_name, f"Stage `{stage_name}` not yet recorded."))
     return (pos + 1, None)
@@ -440,8 +450,11 @@ def _check_gate(
     stage_cfg: Stage,
     action_records: Sequence[EffectiveRecord],
     pos: int | None,
+    *,
+    auto: bool = False,
 ) -> tuple[str, str] | None:
     """Evaluate one gate stage, returning `(stage, reason)` when not yet passed."""
+    del auto
     stage_name = stages[idx]
     if pos is None:
         return (stage_name, f"Gate `{stage_name}` awaiting review.")

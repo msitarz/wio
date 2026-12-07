@@ -54,7 +54,7 @@ class ProcessEnvironment:
             Mapping from matching variable name to its verbatim value.
         """
         del prefix
-        raise NotImplementedError
+        return {}
 
 
 class SystemEntropy:

@@ -258,6 +258,7 @@ def _context() -> Command:
         settings,
         repository,
         files,
+        contracts.environment,
     )
     directories = env.ProcessDirectories(contracts.environment)
     events = _ContextEventSink(
@@ -431,6 +432,7 @@ def _next() -> Command:
         _NextWorkSource(
             contracts.settings, contracts.repository, contracts.files, lookup
         ),
+        contracts.environment,
     )
 
 

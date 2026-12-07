@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from tests.fakes import FakeEnvironment
 from tests.unit.context.fakes import (
     ContractStub,
     RuleFiles,
@@ -68,6 +69,7 @@ def _wire(
     *,
     skills: SkillsFake | None = None,
     files: RuleFiles | None = None,
+    environment: FakeEnvironment | None = None,
 ) -> Composer:
     """Connect composition to in-memory services for a review stage.
 
@@ -76,6 +78,7 @@ def _wire(
         stage: The requested stage's settings.
         skills: An optional prepared lookup.
         files: Optional file contents and failures.
+        environment: Optional fake environment port.
 
     Returns:
         A composer for the prepared Work and stage.
@@ -91,6 +94,7 @@ def _wire(
         settings,
         FakeRepository(),
         files if files is not None else _rule_files(),
+        environment,
     )
 
 
@@ -340,3 +344,16 @@ def test_unavailable_skill_names_the_skill_in_the_refusal(
 
     # Then the refusal names the missing skill
     assert "demo" in str(error.value)
+
+
+def test_composition_reads_wio_auto_from_wired_environment() -> None:
+    """`Composition.compose` reads `WIO_AUTO` through its wired `Environment`."""
+    # Given a Composition wired with an Environment where WIO_AUTO is unset
+    environment = FakeEnvironment(Path(), {})
+    composer = _wire(SelectionFake({}), environment=environment)
+
+    # When the bundle is composed
+    composer.compose("k3m9xq", "deliver", "review")
+
+    # Then WIO_AUTO was read from the environment port
+    assert environment.reads == ["WIO_AUTO"]
