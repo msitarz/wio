@@ -105,6 +105,13 @@ sha256 = "d5980fce6a9900f3f276611d4cbc7c0a2932a546cab5936bdc7e7230196f017f"
 
 [[rules]]
 ruleset = "contracts"
+code = "ACC011"
+name = "name-each-scenario"
+path = ".agents/wio/rules/contracts/ACC011-name-each-scenario.md"
+sha256 = "5e48e89f95cfda3078b679eb369d9897d9b1b4e8a6f5ec068905394b9f8b0d3f"
+
+[[rules]]
+ruleset = "contracts"
 code = "CON001"
 name = "purpose-says-why"
 path = ".agents/wio/rules/contracts/CON001-purpose-says-why.md"
