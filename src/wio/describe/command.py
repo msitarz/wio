@@ -18,7 +18,11 @@ if TYPE_CHECKING:
 
 
 class DescribeCommand:
-    """Run `wio describe [<command>] [--json]` offline without I/O."""
+    """Run `wio describe [<command>] [--json]` offline.
+
+    The engine overview uses installed distribution metadata for its
+    version. Descriptions are independent of project files and Git.
+    """
 
     def run(self, args: Namespace, stdio: Stdio) -> int:
         """Render the engine overview or one subcommand to `stdio.stdout`.
