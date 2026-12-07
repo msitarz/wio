@@ -68,7 +68,9 @@ class NextStep:
         blocked_by: Sorted tuple of blocking Work ids when `status == "blocked"`,
             empty otherwise.
         prolog: Configured setup instruction for the ready action, if any.
-        epilogs: Available handoff followed by a preview, when applicable.
+        epilogs: Up to two handoffs. An available handoff for the latest
+            effective action comes first, followed by a preview for a ready
+            stage that would finish its action upon success.
     """
 
     work_id: str
