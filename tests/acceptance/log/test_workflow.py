@@ -202,10 +202,13 @@ def test_unconfigured_environment_values_stay_out_of_the_log(
     # When the review is recorded.
     outcome = wio.run([*_TRAILERS, "pass"])
 
-    # Then only the harness variable is recorded, and no file has the sentinel.
+    # Then only the harness and WIO_* variables are recorded without the sentinel.
     assert (outcome.exit_code, outcome.stderr) == (0, "")
     (line,) = _events_path(log_home).read_bytes().splitlines()
-    assert json.loads(line)["ids"] == {"CLAUDE_CODE_SESSION_ID": "c1"}
+    assert json.loads(line)["ids"] == {
+        "CLAUDE_CODE_SESSION_ID": "c1",
+        "WIO_HOME": str(log_home),
+    }
     assert all(
         unrelated_value.encode() not in path.read_bytes()
         for path in log_home.rglob("*")

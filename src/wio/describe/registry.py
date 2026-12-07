@@ -109,6 +109,10 @@ _COMMANDS: dict[str, CommandDescription] = {
             "Resolves inherited sections from ancestor contracts automatically.",
             "Selects rulesets matching the Work's roots and the stage's rule filter.",
             (
+                'When `WIO_AUTO` is enabled, `judge = "human"` stage guidance '
+                "reflects active bypass; invalid `WIO_AUTO` values fail with exit 2."
+            ),
+            (
                 "Records a context event to the clone log when writable; never "
                 "fails on log errors."
             ),
@@ -226,6 +230,10 @@ _COMMANDS: dict[str, CommandDescription] = {
         ),
         invariants=(
             "Events are stored per clone outside the working tree.",
+            (
+                "Set `WIO_*` environment variables are always recorded in event "
+                "envelopes regardless of `log.record_env_vars`."
+            ),
             "`review` validates the work, action, stage and result before recording.",
         ),
     ),
@@ -247,6 +255,10 @@ _COMMANDS: dict[str, CommandDescription] = {
             (
                 "Ignores `Wio-*` records from reverted commits "
                 "(restoring revert-of-revert)."
+            ),
+            (
+                'Setting `WIO_AUTO` bypasses unconfirmed `judge = "human"` gates '
+                "without bypassing agent-judged gates or explicit non-`pass` records."
             ),
             "Deterministic text and single-line JSON output with no timestamps.",
         ),

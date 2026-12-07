@@ -53,8 +53,7 @@ class ProcessEnvironment:
         Returns:
             Mapping from matching variable name to its verbatim value.
         """
-        del prefix
-        return {}
+        return {k: v for k, v in os.environ.items() if k.startswith(prefix)}
 
 
 class SystemEntropy:

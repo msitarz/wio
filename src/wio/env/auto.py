@@ -3,8 +3,14 @@
 
 from typing import TYPE_CHECKING
 
+from wio.errors import WioError
+
 if TYPE_CHECKING:
     from wio.env.ports import Environment
+
+_ASCII_WHITESPACE = " \t\n\r\f\v"
+_DISABLED_VALUES = frozenset({"", "0", "false", "no", "off"})
+_ENABLED_VALUES = frozenset({"1", "true", "yes", "on"})
 
 
 def auto_mode(environment: Environment) -> bool:
@@ -24,6 +30,18 @@ def auto_mode(environment: Environment) -> bool:
         WioError: If `WIO_AUTO` holds any value outside the accepted set; the
             message names `WIO_AUTO` and lists the accepted values.
     """
-    if environment.get("WIO_AUTO") is None:
+    raw = environment.get("WIO_AUTO")
+    if raw is None:
         return False
-    raise NotImplementedError
+    normalized = raw.strip(_ASCII_WHITESPACE).lower()
+    match normalized:
+        case value if value in _DISABLED_VALUES:
+            return False
+        case value if value in _ENABLED_VALUES:
+            return True
+        case _:
+            message = (
+                f"Invalid WIO_AUTO value {raw!r}; expected one of "
+                "1, true, yes, on (enabled) or empty, 0, false, no, off (disabled)."
+            )
+            raise WioError(message)

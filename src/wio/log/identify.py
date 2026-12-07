@@ -77,7 +77,7 @@ def identify(log: Log, environment: Environment, stdio: Stdio) -> SessionIdentit
 def _read_ids(
     log: Log, environment: Environment, override: str | None
 ) -> dict[str, str]:
-    """Read each configured id variable once, retaining set values in order."""
+    """Read configured id variables and all set `WIO_*` variables in order."""
     mapped = chain.from_iterable(
         harness.session + harness.parent for harness in log.harnesses.values()
     )
@@ -87,7 +87,8 @@ def _read_ids(
         value = override if name == _PREFERENCE_VARIABLE else environment.get(name)
         if value is not None:
             ids[name] = value
-    environment.with_prefix("WIO_")
+    for name, value in sorted(environment.with_prefix("WIO_").items()):
+        ids.setdefault(name, value)
     return ids
 
 

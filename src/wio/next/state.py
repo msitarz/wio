@@ -454,21 +454,33 @@ def _check_gate(
     auto: bool = False,
 ) -> tuple[str, str] | None:
     """Evaluate one gate stage, returning `(stage, reason)` when not yet passed."""
-    del auto
     stage_name = stages[idx]
+    human_gate = stage_cfg.judge == "human"
     if pos is None:
+        if auto and human_gate:
+            return None
         return (stage_name, f"Gate `{stage_name}` awaiting review.")
     rec = action_records[pos]
-    if rec.result == "pass":
-        if stage_cfg.judge == "human" and rec.judge != "human":
-            return (stage_name, f"Gate `{stage_name}` requires human confirmation.")
-        return None
+    if rec.result != "pass":
+        return _gate_back_edge(stages, idx, rec.result)
+    if human_gate and rec.judge != "human" and not auto:
+        return (stage_name, f"Gate `{stage_name}` requires human confirmation.")
+    return None
+
+
+def _gate_back_edge(
+    stages: Sequence[str],
+    idx: int,
+    result: str | None,
+) -> tuple[str, str]:
+    """Return the back-edge stage and reason for a non-`pass` gate record."""
+    stage_name = stages[idx]
     if idx > 0:
         prev = stages[idx - 1]
-        return (prev, f"Gate `{stage_name}` reported `{rec.result}`; redo `{prev}`.")
+        return (prev, f"Gate `{stage_name}` reported `{result}`; redo `{prev}`.")
     return (
         stage_name,
-        f"Gate `{stage_name}` reported `{rec.result}`; retry `{stage_name}`.",
+        f"Gate `{stage_name}` reported `{result}`; retry `{stage_name}`.",
     )
 
 

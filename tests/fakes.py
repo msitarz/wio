@@ -65,11 +65,11 @@ class FakeEnvironment:
             Mapping from matching variable name to its value.
         """
         self.prefix_reads.append(prefix)
-        return {
-            key: value
-            for key, value in self.variables.items()
-            if key.startswith(prefix)
-        }
+        matched: dict[str, str] = {}
+        for name in sorted(self.variables):
+            if name.startswith(prefix):
+                matched[name] = self.variables[name]
+        return matched
 
     def _record_read(self, name: str | None) -> None:
         """Record a query and raise any configured error.

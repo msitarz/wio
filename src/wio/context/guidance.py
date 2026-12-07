@@ -59,11 +59,15 @@ def stage_guidance(
         KeyError: The config does not declare the stage.
         ValueError: A stage without a goal lacks a skill name or lookup result.
     """
-    del auto
     stage = settings.load().stages[stage_name]
     if stage.goal is not None:
         return stage.goal
     if stage.judge == "human":
+        if auto:
+            return (
+                "Human approval gate. `WIO_AUTO` is active and bypasses human "
+                "confirmation; no human gate record is needed."
+            )
         return (
             "Human approval gate. Ask the driver to confirm and record the "
             "result with `wio trailers --result --judge human`."
