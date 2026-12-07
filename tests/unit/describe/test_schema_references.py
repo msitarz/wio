@@ -137,6 +137,7 @@ def test_reference_list_matches_schema(
             (repr(schema.RESERVED_WORK_ID), schema.DESCENDANTS_ROOT_TOKEN),
         ),
         ("contracts", "layout", (schema.DEFAULT_CONTRACT_FILENAME,)),
+        ("contracts", "items and item ids", ("pattern",)),
         ("rules", "manifest keys", schema.RULESET_PRESET_KEYS),
         ("rules", "selection precedence", ("rules_always_exclude",)),
         ("trailers", "--cite", ("gates.results",)),
@@ -156,7 +157,7 @@ def test_reference_row_includes_schema_tokens(
 
 @pytest.mark.parametrize("name", ["contracts", "templates", "rules"])
 def test_metadata_reference_matches_schema(name: str) -> None:
-    """Metadata guidance presents both block forms and their current marker."""
+    """Metadata guidance gives the placement and markers for both block forms."""
     # Given the metadata block syntax accepted by the format reader
     tokens = (
         schema.METADATA_COMMENT_OPEN,
@@ -166,10 +167,11 @@ def test_metadata_reference_matches_schema(name: str) -> None:
     )
 
     # When the metadata row is read
-    description = _reference_rows(name)["metadata block"].description
+    row = _reference_rows(name)["metadata block"]
 
-    # Then it includes both forms and the shared marker
-    assert all(token in description for token in tokens)
+    # Then it locates both forms on the first line and includes the shared markers
+    assert row.value.casefold() in {"line 1", "first line"}
+    assert all(token in row.description for token in tokens)
 
 
 @pytest.mark.parametrize(
@@ -186,7 +188,6 @@ def test_metadata_reference_matches_schema(name: str) -> None:
                 "WIO_*",
             },
         ),
-        ("contracts", {"items and item ids"}),
         (
             "rules",
             {
