@@ -196,6 +196,13 @@ sha256 = "9de155d4eadf97e66f5f36f66c2c28d3bd85d87772f50bb8069f9649fb53db93"
 
 [[rules]]
 ruleset = "contracts"
+code = "CON014"
+name = "no-contract-links-or-prose-dependencies"
+path = ".agents/wio/rules/contracts/CON014-no-contract-links-or-prose-dependencies.md"
+sha256 = "3068b2cf865a8bb7ecf247ae9a76c49fe22ac317f1b47ac8af62d5f78d885264"
+
+[[rules]]
+ruleset = "contracts"
 code = "CST001"
 name = "inherited-constraints-stay-as-they-are"
 path = ".agents/wio/rules/contracts/CST001-inherited-constraints-stay-as-they-are.md"
