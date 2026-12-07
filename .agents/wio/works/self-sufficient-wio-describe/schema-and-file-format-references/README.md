@@ -2,7 +2,7 @@
 id = "16qthq"
 template = "feature.leaf"
 roots = ["wio"]
-depends_on = []
+depends_on = ["kj04wz"]
 -->
 
 # Code-derived schema and file-format reference tables
@@ -11,15 +11,17 @@ depends_on = []
 
 `wio describe` currently attaches code-derived reference tables only to
 `config` (where non-dataclass open tables display as opaque `table` and special
-tokens are omitted) and `templates` (directives only, without metadata keys),
-leaving agents unable to author valid `config.toml`, template, ruleset, rule,
-contract, or trailer files from scratch without external docs.
+tokens and `WIO_*` environment controls are omitted) and `templates`
+(directives only, without metadata keys), leaving agents unable to author or
+extend valid `config.toml`, template, ruleset, rule, contract, or trailer files
+from scratch without external docs.
 
 ## Goals
 
 - `wio describe config` displays concrete value types for every open table and
   documents config binding rules, special tokens, human-gate constraints,
-  automatic skill directories, and built-in harnesses.
+  automatic skill directories, built-in harnesses, and `WIO_*` environment
+  controls.
 - `wio describe` exposes code-derived `ReferenceTable`s for `contracts`,
   `templates`, `rules`, and `trailers` covering on-disk layouts, metadata block
   syntax, allowed keys, reference grammar, and trailer keys.
@@ -71,12 +73,13 @@ helper decomposition in `registry.py` are provisional.
 
 ## Acceptance criteria
 
-### **AC-1** `wio describe config` formats open-table types and special tokens
+### **AC-1** `wio describe config` formats open-table types, tokens, and env vars
 
 `describe_command("config")` (signature `describe_command(name: str) ->
 CommandDescription`) emits concrete value types for non-dataclass open tables
-in its `Config schema keys` `ReferenceTable` and attaches a `ReferenceTable`
-covering config syntax rules, special tokens, and built-in defaults.
+in its `Config schema keys` `ReferenceTable` and attaches reference table(s)
+covering config syntax rules, special tokens, built-in defaults, and `WIO_*`
+environment controls.
 
 - Non-dataclass `frozendict` entries in `Config schema keys` carry concrete
   `ReferenceEntry.value` strings:
@@ -85,7 +88,7 @@ covering config syntax rules, special tokens, and built-in defaults.
   - `stage_presets` → `table[str, list[str]]`
 - Dataclass-valued open tables (`actions`, `roots`, `stages`, `rule_presets`,
   `rulesets`, `log.harnesses`) preserve their `<path>.<name>.<field>` entries.
-- A `ReferenceTable` on `config` documents:
+- Reference table(s) on `config` document:
   - `[stages.<name>]` is top-level (not nested under `[actions.<name>]`) and
     binds to actions via `works.defaults.actions`, template `[actions]`, or
     contract `[actions]`.
@@ -99,6 +102,12 @@ covering config syntax rules, special tokens, and built-in defaults.
     searched after `skills.paths` for `<skill>/SKILL.md`).
   - Built-in log harnesses derived from `Log().harnesses` (`claude-code`,
     `codex`).
+  - `WIO_*` control environment variables: `WIO_AUTO` (`1`/`true`/`yes`/`on` vs
+    unset/empty/`0`/`false`/`no`/`off`; invalid values exit `2`), `WIO_HOME`
+    (absolute path, defaulting to `~/.agents/wio`), `WIO_LOG` (`off` disables
+    event logging), and `WIO_PREFER_HARNESS` (harness preference override or
+    `none`), noting that set `WIO_*` variables are always recorded in event
+    envelopes regardless of `log.record_env_vars`.
 
 ### **AC-2** `wio describe contracts` documents metadata, layout, and item ids
 
@@ -196,3 +205,6 @@ and `wio.describe` rather than duplicated as literals in
 
 - Parent contract [7hhak8](../README.md) defines the inherited offline,
   determinism, and `tach.toml` constraints.
+- Prerequisite Work [kj04wz](../../human-gate-bypass-wio-auto/README.md)
+  introduces `WIO_AUTO` and unconditional `WIO_*` event-log recording before
+  `16qthq` is delivered.

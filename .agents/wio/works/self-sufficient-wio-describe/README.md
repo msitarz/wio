@@ -2,7 +2,7 @@
 id = "7hhak8"
 template = "feature.parent"
 roots = ["@descendants"]
-depends_on = []
+depends_on = ["qpwkxp", "kj04wz"]
 -->
 
 # Self-sufficient wio describe for agents
@@ -19,13 +19,14 @@ driving a `wio` project.
 - Every CLI invocation form reported by `wio describe <command>` matches the
   live argument parsers of `wio`, with automated tooling verification
   preventing future drift.
-- The top-level `wio describe` overview and command invariants convey the
-  end-to-end workflow loop, state boundaries, gate rules, and command
-  distinctions accurately without external documentation.
+- The top-level `wio describe` overview and command invariants convey project
+  bootstrap (`wio init`), the end-to-end workflow loop, state boundaries, gate
+  and `WIO_AUTO` rules, and command distinctions accurately without external
+  documentation.
 - Every schema-bearing `wio describe <command>` exposes code-derived reference
-  tables for its file layout, metadata keys, open-table value types, and
-  special reference tokens so an agent can author valid project files from
-  scratch.
+  tables for its file layout, metadata keys, open-table value types, special
+  reference tokens, and `WIO_*` environment controls so an agent can author and
+  extend valid project files from scratch.
 
 ## Glossary
 
@@ -35,9 +36,8 @@ driving a `wio` project.
 
 ## Non-Goals
 
-- Adding a `wio init` scaffolding command or changing any CLI command's
-  argument parser or runtime behavior outside `wio.describe` and its shared
-  metadata constants.
+- Changing any CLI command's argument parser or runtime behavior outside
+  `wio.describe` and its shared metadata constants.
 - Introducing network fetches, filesystem inspection, or project-specific
   config reads into `wio describe`.
 - Embedding long-form prose tutorials or repository-specific workflow policies
@@ -55,6 +55,10 @@ driving a `wio` project.
 - **A-3**: Integrated self-sufficiency of `wio describe` is verified in CI by
   deterministic offline tests exercising the described forms and schemas
   against real `wio` commands rather than live LLM calls.
+- **A-4**: Prerequisites `qpwkxp` (`wio init`) and `kj04wz` (`WIO_AUTO`
+  human-gate bypass and unconditional `WIO_*` event-log recording) are
+  delivered and merged into `main` before `7hhak8` or its children are
+  delivered.
 
 ## Mechanisms
 
@@ -103,11 +107,11 @@ layout inside `src/wio/describe/` is provisional.
 
 ## Visuals
 
-Checked against `1be7443`. Only affected packages and tooling tests are shown;
+Checked against `26faea1`. Only affected packages and tooling tests are shown;
 proposed modifications are marked `(changed)` and the optional tooling edge for
 direct parser inspection is dashed.
 
-### Before (`1be7443`)
+### Before (`26faea1`)
 
 ```mermaid
 flowchart LR
@@ -162,11 +166,12 @@ flowchart LR
 
 When the child Works ([fzzxm7](cli-form-parity-and-anti-drift/README.md),
 [y89xkf](overview-workflow-and-command-semantics/README.md), and
-[16qthq](schema-and-file-format-references/README.md)) are integrated, `wio
-describe` and `wio describe <command>` together expose consistent workflow
-guidance, behavioral invariants, and file-format references that validate
-end-to-end against real `wio` commands (building on the CLI form parity owned
-by [fzzxm7](cli-form-parity-and-anti-drift/README.md)).
+[16qthq](schema-and-file-format-references/README.md)) are integrated after
+`qpwkxp` and `kj04wz` are delivered, `wio describe` and `wio describe
+<command>` together expose consistent bootstrap guidance, workflow semantics,
+behavioral invariants, and file-format references that validate end-to-end
+against real `wio` commands (building on the CLI form parity owned by
+[fzzxm7](cli-form-parity-and-anti-drift/README.md)).
 
 #### Fresh repository self-sufficiency and determinism
 
@@ -174,12 +179,14 @@ by [fzzxm7](cli-form-parity-and-anti-drift/README.md)).
 - **When** `wio describe` and `wio describe <command>` run in both text and
   `--json` modes for every registered command.
 - **Then** the overview concepts and workflow steps agree with every
-  per-command form, invariant, and reference table (including gate
-  session/judge constraints and `log review` versus `trailers --result`).
-- **And** a minimal project instantiated strictly from the file layouts,
-  metadata keys, and special tokens documented by `wio describe config`,
-  `contracts`, `templates`, `rules`, and `trailers` passes `wio config check`,
-  `wio rules check`, `wio templates check`, `wio contracts check`, and
+  per-command form, invariant, and reference table (including `wio init`
+  bootstrap, gate session/judge constraints, `WIO_AUTO` human-gate bypass,
+  unconditional `WIO_*` event-log recording, and `log review` versus
+  `trailers --result`).
+- **And** a project bootstrapped with `wio init` and extended strictly from the
+  file layouts, metadata keys, and special tokens documented by `wio describe
+  config`, `contracts`, `templates`, `rules`, and `trailers` passes `wio config
+  check`, `wio rules check`, `wio templates check`, `wio contracts check`, and
   `wio lock` / `wio lock check` with exit code `0`, and a commit message built
   from `wio trailers` using the described forms passes
   `wio trailers check --require` with exit code `0`.
@@ -200,3 +207,8 @@ future CLI or schema changes preserve parity.
 - Existing `wio` terminology is defined in
   [GLOSSARY.md](../../../../GLOSSARY.md), which establishes canonical names
   shared across code, docs, and contracts.
+- Prerequisite Work
+  [qpwkxp](../minimal-project-initialization-wio-init/README.md) defines
+  `wio init` and registers it in `wio.describe`, and prerequisite Work
+  [kj04wz](../human-gate-bypass-wio-auto/README.md) defines `WIO_AUTO`
+  human-gate bypass and unconditional `WIO_*` event-log recording.
