@@ -249,13 +249,13 @@ same inputs produces the same advice without writing state.
 
 #### Editing guidance changes advice only
 
-- **Given** a Work at a ready gate and a snapshot of its next step and
-  `Wio-*` records.
-- **When** only its action's prolog or epilog string changes and
+- **Given** an action at its ready final gate with both guidance keys set,
+  and a snapshot of its next step and `Wio-*` records.
+- **When** either guidance string is replaced with distinct text and
   `wio next <work>` runs twice.
-- **Then** the stage, readiness, gate metadata, and `Wio-*` records match the
-  snapshot, both runs give identical advice, and neither run writes to the
-  working tree, git history, or event log.
+- **Then** both runs show the replacement text and give identical output.
+  The stage, readiness, gate metadata, and `Wio-*` records match the snapshot,
+  and neither run writes to the working tree, git history, or event log.
 
 ### **AC-6** wio's workflow uses action guidance
 
@@ -267,9 +267,10 @@ PR handoff guidance.
 - **Given** the repository's workflow config.
 - **When** `wio config show actions.define` and
   `wio config show actions.deliver` run.
-- **Then** both show instructions to create or reuse an action worktree under
-  `.claude/worktrees/`. The `define` epilog says to open or update the
-  contract PR, and the `deliver` epilog says to open or update the delivery PR.
+- **Then** each action's `prolog` directs the agent to create or reuse a
+  dedicated worktree under `.claude/worktrees/`. The `define` epilog says to
+  open or update the contract PR, and the `deliver` epilog says to open or
+  update the delivery PR.
 
 ### **AC-7** Delivery shows the PR handoff before retirement
 
@@ -284,8 +285,8 @@ retirement boundary.
 
 - **Given** either delivery pipeline has passed `docs-review`, and `confirm`
   is required and awaiting a result.
-- **When** `wio next` is run before and after the driver records a `confirm`
-  pass that retires the selected contracts.
+- **When** the driver follows the configured delivery guidance and records a
+  `confirm` pass, with `wio next` run on each side of the commit.
 - **Then** the contracts are present at `confirm`, and the first call
   previews the PR handoff. The `confirm` commit removes the contracts, and
   the second call omits the retired Work. A targeted call for the retired Work
@@ -295,7 +296,8 @@ retirement boundary.
 
 - **Given** `docs-review` is ready in either delivery pipeline and `WIO_AUTO`
   bypasses the final `confirm` gate under the existing gate rules.
-- **When** `wio next` is run and the reviewer records a `docs-review` pass.
+- **When** `wio next` is run and the reviewer follows the configured delivery
+  guidance to record a `docs-review` pass.
 - **Then** the output at `docs-review` previews the PR handoff, and the pass
   commit retires the selected contracts without a `confirm` record.
 
@@ -303,5 +305,6 @@ retirement boundary.
 
 - **Given** `docs-review` is ready and the selected contracts are present.
 - **When** the reviewer records `fail`, even with `WIO_AUTO` enabled.
-- **Then** the contracts remain present, `wio next` proposes `promote-docs`
-  again, and the delivery epilog is unavailable.
+- **Then** the contracts remain present, and `wio next` proposes
+  `promote-docs` again and omits both the delivery epilog preview and the
+  available delivery handoff.
