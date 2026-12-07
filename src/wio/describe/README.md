@@ -6,6 +6,13 @@
 text and JSON renderers ([render.py](render.py)), and the CLI command handler
 ([command.py](command.py)).
 
+The five schema-bearing commands (`config`, `contracts`, `templates`, `rules`,
+and `trailers`) expose authoring references alongside their command forms. The
+[schema references](schema_references.py) describe file formats and binding
+rules; the registry derives config field types and template directives from
+their shared definitions. These references let an agent author the formats
+without consulting external documentation.
+
 ## Guarantees
 
 - **Offline and config-free.** Building and rendering engine or command
@@ -19,9 +26,10 @@ text and JSON renderers ([render.py](render.py)), and the CLI command handler
   subcommands pay no startup cost.
 - **No sibling or CLI imports.** To keep the [component dependency
   direction](../README.md#dependency-direction) acyclic, `wio.describe` derives
-  live reference data from shared packages (`wio.models.config` for config
-  schema keys and `wio.formats.directives` for template directives) rather than
-  importing `wio.config` or `wio.cli`.
+  live reference data from `wio.models` and `wio.formats`, without importing
+  sibling components or `wio.cli`. Shared schema vocabulary belongs to its
+  [format owner](../formats/schema.py) so the component and the reference use
+  the same constants.
 - **Anti-drift sync.**
   [test_describe_sync.py](../../../tests/tooling/test_describe_sync.py) enforces
   that the descriptor registry stays one-to-one with `wio.cli.table.Component`
