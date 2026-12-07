@@ -2,7 +2,7 @@
 id = "fzzxm7"
 template = "feature.leaf"
 roots = ["wio"]
-depends_on = ["qpwkxp"]
+depends_on = []
 -->
 
 # CLI form parity and parser-backed anti-drift checks

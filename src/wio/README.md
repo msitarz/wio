@@ -32,6 +32,9 @@ flowchart LR
         config
         contracts
         describe
+        init
+        lock
+        next
         templates
         rules
         trailers
