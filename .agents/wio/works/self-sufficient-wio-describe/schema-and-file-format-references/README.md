@@ -31,11 +31,9 @@ from scratch without external docs.
 
 ## Non-Goals
 
-- Fixing CLI flag synopses or parser-backed anti-drift tests (owned by
-  [fzzxm7](../cli-form-parity-and-anti-drift/README.md)).
+- Fixing CLI flag synopses or parser-backed anti-drift tests.
 - Changing the top-level `wio describe` overview workflow section or
-  command-level behavioral invariants (owned by
-  [y89xkf](../overview-workflow-and-command-semantics/README.md)).
+  command-level behavioral invariants.
 - Changing any validation rule in `wio.config`, `wio.contracts`,
   `wio.templates`, `wio.rules`, or `wio.trailers`.
 
@@ -200,11 +198,3 @@ and `wio.describe` rather than duplicated as literals in
 - Unit tests in `tests/unit/describe/` verify that `wio.describe` reference
   table entries derive from those shared constants and stay synchronized with
   them, and `tach check` confirms `wio.describe` imports no sibling component.
-
-## Additional context
-
-- Parent contract [7hhak8](../README.md) defines the inherited offline,
-  determinism, and `tach.toml` constraints.
-- Prerequisite Work [kj04wz](../../human-gate-bypass-wio-auto/README.md)
-  introduces `WIO_AUTO` and unconditional `WIO_*` event-log recording before
-  `16qthq` is delivered.

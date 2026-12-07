@@ -28,10 +28,8 @@ code `2`) or miss supported capabilities.
 - Changing any CLI subcommand's actual argparse flags, positional arguments, or
   runtime behavior.
 - Updating engine overview concepts, workflow steps, or non-CLI behavioral
-  invariants (owned by
-  [y89xkf](../overview-workflow-and-command-semantics/README.md)).
-- Adding file-format or config-schema `ReferenceTable`s (owned by
-  [16qthq](../schema-and-file-format-references/README.md)).
+  invariants.
+- Adding file-format or config-schema `ReferenceTable`s.
 
 ## Assumptions
 
@@ -46,8 +44,7 @@ code `2`) or miss supported capabilities.
 - `src/wio/describe/registry.py`
   ([registry.py](../../../../../src/wio/describe/registry.py), which defines
   `_COMMANDS`): updates every drifted or incomplete `CommandForm` synopsis and
-  summary across all 11 registered commands (including `init` delivered by
-  `qpwkxp`).
+  summary across all 11 registered commands (including `init`).
 - `tests/tooling/test_describe_sync.py`
   ([test_describe_sync.py](../../../../../tests/tooling/test_describe_sync.py),
   which enforces descriptor-to-CLI synchronization): parses every
@@ -177,10 +174,3 @@ nonexistent options or subcommands.
 - **Given** the updated registry of `AC-1` and `AC-2`.
 - **When** `pytest tests/tooling/test_describe_sync.py` runs.
 - **Then** all sync checks pass with exit code `0`.
-
-## Additional context
-
-- Parent contract [7hhak8](../README.md) defines the inherited offline,
-  determinism, and `tach.toml` constraints.
-- Retired prerequisite Work `qpwkxp` introduced `wio init` before `fzzxm7` is
-  delivered.
