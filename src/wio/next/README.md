@@ -45,13 +45,28 @@ evaluation ([state.py](state.py)), deterministic text and JSON rendering
   gate without falsifying the audit trail, while explicit non-`pass` records
   (`fail` or `unknown`) and agent-judged gates remain enforced (verified by
   [test_auto.py](../../../tests/unit/next/test_auto.py)).
+- **Action guidance.** An action's optional `prolog` and `epilog` settings
+  accept TOML strings, including multiline instructions. Both forms of
+  `wio next` show the ready action's prolog before the context command. The
+  latest effective, non-stale record in a current pipeline selects the action
+  whose completed run can offer an available epilog. Starting a successor
+  supersedes that handoff, and failures, reverts, and invalidation affect it
+  through the same pipeline rules as readiness. A ready stage also previews its
+  action's epilog if recording success would complete the action, including when
+  automatic mode bypasses a later human gate. The available handoff comes first
+  when both apply. In JSON, the optional `prolog` string and `epilogs` array are
+  omitted when absent. Each epilog has `action` and `instruction` strings and an
+  `available` boolean. See
+  [the guidance scenarios](../../../tests/acceptance/next/test_action_guidance.py).
 - **CLI, rendering, and offline discovery.** `wio next` lists all ready Works
-  with stage metadata, `wio context <work> <action> <stage>`, and follow-up
-  guidance (or reports none) and exits 0; `wio next <work>` inspects one Work's
-  ready, blocked, or done state and exits 2 on an unknown Work; `--json` emits
-  single-line JSON via `wio.formats.encode_json`; `wio.cli.table` loads
-  `NextCommand` lazily and `wio.describe.registry` keeps `next` synchronized
-  (verified by [test_render.py](../../../tests/unit/next/test_render.py),
+  and active Works with an available epilog, including blocked and done Works.
+  Ready Works carry stage metadata, `wio context <work> <action> <stage>`, and
+  follow-up guidance. The command reports when nothing is ready or available.
+  `wio next <work>` inspects one Work's ready, blocked, or done state and exits
+  2 on an unknown Work; `--json` emits single-line JSON via
+  `wio.formats.encode_json`; `wio.cli.table` loads `NextCommand` lazily and
+  `wio.describe.registry` keeps `next` synchronized (verified by
+  [test_render.py](../../../tests/unit/next/test_render.py),
   [test_command.py](../../../tests/unit/next/test_command.py),
   [test_next.py](../../../tests/acceptance/next/test_next.py), and
   [test_system.py](../../../tests/acceptance/next/test_system.py)).

@@ -266,9 +266,9 @@ _COMMANDS: dict[str, CommandDescription] = {
             CommandForm(
                 "wio next [<work>] [--json]",
                 (
-                    "List all ready Works (or inspect one Work's ready, blocked, "
-                    "or done state) with stage metadata, context command, and "
-                    "follow-up guidance."
+                    "List ready Works and available action epilogs, or inspect one "
+                    "Work's ready, blocked, or done state. Ready stages include "
+                    "a context command and applicable action guidance."
                 ),
             ),
         ),

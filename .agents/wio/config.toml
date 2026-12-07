@@ -37,7 +37,10 @@ in the leaf or parent template, split it into child Works when it holds \
 several outcomes, and review it."""
 
 [actions.deliver]
-prolog = "Create or reuse a dedicated worktree under .claude/worktrees/ for this Work."
+prolog = """
+Create or reuse a dedicated worktree under .claude/worktrees/ for this Work.
+Follow the contract retirement procedure in docs/workflow.md when delivery completes.
+"""
 epilog = "Open or update the delivery PR."
 # Proposed once the Work is defined. Redefining or amending it, or delivering
 # one of its children again, makes its delivery stale.

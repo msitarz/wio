@@ -19,7 +19,10 @@ flowchart LR
     RC -->|pass| DEL[deliver]
     RC -->|fail| D
     DEL --> PD[promote-docs] --> DR{docs-review}
-    DR -->|pass & retire| END[Retired]
+    DR -->|fail| PD
+    DR -->|pass, confirm required| C{confirm}
+    DR -->|pass, confirm bypassed| END[Retired]
+    C -->|pass| END
 ```
 
 ## 2. What a contract states
@@ -63,9 +66,22 @@ catching boundary mistakes before implementation starts. A parent runs
 ### Retiring a contract
 
 `promote-docs` carries lasting rules, reasons, and diagrams into the touched
-`README.md` and `GLOSSARY.md` files without deleting contracts. Once
-`docs-review` passes and the driver confirms the contracts are spent, the gate
-commit deletes the retired contracts.
+`README.md` and `GLOSSARY.md` files. Keep the selected contracts available for
+`docs-review`. On failure, keep them and redo `promote-docs`.
+
+With human confirmation required, record a `docs-review` pass and keep the
+contracts until the commit that records a `confirm` pass. When `WIO_AUTO`
+bypasses `confirm`, retire the contracts in the commit that records a
+`docs-review` pass. Generate the final commit trailers while the contracts
+still exist, then delete the contracts in that commit. Run `wio next` before
+committing to see the delivery PR handoff.
+
+### Action guidance
+
+`wio next` shows the `define` and `deliver` prologs before their ready stages'
+context commands. Both prologs direct agents to a dedicated worktree under
+`.claude/worktrees/`. After successful completion, open or update the contract
+PR for `define` or the delivery PR for `deliver`.
 
 ## 5. Changing a contract
 
@@ -77,9 +93,10 @@ commit deletes the retired contracts.
 ## 6. Gates
 
 Every review stage is a gate (`gate = true`, `session = "fresh"`) so the
-reviewer judges the artifact without the author's context. Human-judged gates
-(`review-contract`, `review-amendment`, `docs-review`) require driver
-confirmation before recording `Wio-Result: pass` with `Wio-Judge: human`.
+reviewer judges the artifact without the author's context. The separate
+`confirm` gate requires driver confirmation before recording
+`Wio-Result: pass` with `Wio-Judge: human`. `WIO_AUTO` bypasses an unconfirmed
+human gate under the usual gate rules and leaves agent reviews in the pipeline.
 
 ## 7. Checking the config, the templates and the contracts after every edit
 
