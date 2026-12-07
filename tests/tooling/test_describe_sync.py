@@ -2,6 +2,7 @@
 """Anti-drift tests keeping `wio.describe` in sync with `wio.cli` parsers."""
 
 import argparse
+import dataclasses
 import typing
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -192,7 +193,59 @@ def find_command_drift(
         Human-readable drift messages naming `command` and each mismatched
         subcommand or flag; empty when synchronized.
     """
-    raise NotImplementedError
+    problems: list[str] = []
+    seen: set[tuple[str, ...]] = set()
+    for form in description.forms:
+        usage = extract_usage_surface(form.usage, command)
+        problems.extend(_form_drift(command, parser_surface, usage, seen))
+    problems.extend(_missing_subcommands(command, parser_surface, seen))
+    return problems
+
+
+def _form_drift(
+    command: str,
+    surface: ParserSurface,
+    usage: UsageSurface,
+    seen: set[tuple[str, ...]],
+) -> list[str]:
+    """Report mismatches for one form and mark its known subcommand paths."""
+    path: tuple[str, ...] = ()
+    for part in usage.subcommands:
+        if part not in surface.subcommands:
+            return [f"{command}: unknown subcommand {' '.join((*path, part))}"]
+        path = (*path, part)
+        seen.add(path)
+        surface = surface.subcommands[part]
+    label = " ".join((command, *path))
+    problems: list[str] = []
+    if surface.subcommands_required:
+        problems.append(f"{label}: required subcommand missing in {usage.usage}")
+    problems.extend(
+        f"{label}: unknown flag {flag}" for flag in sorted(usage.flags - surface.flags)
+    )
+    problems.extend(
+        f"{label}: undocumented flag {flag}"
+        for flag in sorted(surface.flags - usage.flags)
+    )
+    return problems
+
+
+def _missing_subcommands(
+    command: str,
+    surface: ParserSurface,
+    seen: set[tuple[str, ...]],
+    path: tuple[str, ...] = (),
+) -> list[str]:
+    """Report parser subcommands absent from the described form paths."""
+    problems: list[str] = []
+    for name, child in surface.subcommands.items():
+        child_path = (*path, name)
+        if child_path not in seen:
+            problems.append(
+                f"{command}: undocumented subcommand {' '.join(child_path)}"
+            )
+        problems.extend(_missing_subcommands(command, child, seen, child_path))
+    return problems
 
 
 def test_every_registered_cli_command_has_a_descriptor() -> None:
@@ -256,3 +309,55 @@ def test_parser_inspection_covers_all_commands_and_trailers_forms() -> None:
     assert set(trailers.subcommands["fold"].subcommands) == {"block", "body"}
     assert len(parsed_usages) >= len(names)
     assert callable(find_command_drift)
+
+
+def test_described_forms_match_live_parsers() -> None:
+    """Every documented form and parser subcommand has matching flags."""
+    # Given the live parser surfaces and registered descriptions
+    surfaces = collect_cli_surfaces()
+
+    # When each form is compared against its command's parser
+    problems = [
+        problem
+        for name, surface in surfaces.items()
+        for problem in find_command_drift(name, surface, describe_command(name))
+    ]
+
+    # Then neither side has undocumented or nonexistent options and subcommands
+    assert not problems, "\n".join(problems)
+
+
+def test_parser_sync_reports_drift_in_both_directions() -> None:
+    """Parser sync detects missing and nonexistent flags and subcommands."""
+    # Given a parser with a required subcommand and one option
+    leaf = ParserSurface(flags=frozenset({"--real"}), subcommands={})
+    surface = ParserSurface(
+        flags=frozenset(), subcommands={"real": leaf}, subcommands_required=True
+    )
+    original = describe_command("init")
+    form = original.forms[0]
+    description = dataclasses.replace(
+        original,
+        forms=(
+            dataclasses.replace(form, usage="wio init real --fake"),
+            dataclasses.replace(form, usage="wio init ghost"),
+            dataclasses.replace(form, usage="wio init"),
+        ),
+    )
+
+    # When its altered forms are compared to the parser
+    problems = find_command_drift("init", surface, description)
+    missing = find_command_drift(
+        "init",
+        surface,
+        dataclasses.replace(
+            original, forms=(dataclasses.replace(form, usage="wio init"),)
+        ),
+    )
+
+    # Then both flag directions, unknown and missing subcommands are reported
+    assert any("unknown flag --fake" in problem for problem in problems)
+    assert any("undocumented flag --real" in problem for problem in problems)
+    assert any("unknown subcommand ghost" in problem for problem in problems)
+    assert any("required subcommand missing" in problem for problem in problems)
+    assert any("undocumented subcommand real" in problem for problem in missing)
