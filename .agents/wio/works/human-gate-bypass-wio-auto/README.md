@@ -163,15 +163,23 @@ bool`, function name provisional) reads `environment.get("WIO_AUTO")` and
 deterministically classifies enabled, disabled, and invalid values on every
 `wio next` and `wio context` run.
 
+#### Disabled values
+
 - **Given** `WIO_AUTO` is unset (`None`), empty (`""`), whitespace-only, or
   case-insensitively `"0"`, `"false"`, `"no"`, or `"off"` (ignoring surrounding
   ASCII whitespace).
 - **When** the helper evaluates `environment`.
 - **Then** it returns `False`.
+
+#### Enabled values
+
 - **Given** `WIO_AUTO` is case-insensitively `"1"`, `"true"`, `"yes"`, or
   `"on"` (ignoring surrounding ASCII whitespace).
 - **When** the helper evaluates `environment`.
 - **Then** it returns `True`.
+
+#### Invalid values
+
 - **Given** `WIO_AUTO` is set to any other value (such as `"maybe"` or `"2"`).
 - **When** `wio next` runs, or `wio context` composes any valid
   `(work, action, stage)` request (whether or not the stage has
@@ -186,6 +194,8 @@ config: Config, *, auto: bool = False) -> tuple[NextStep, ...]` and
 `NextCommand(settings, history, works, environment: Environment | None = None)`
 bypass unconfirmed `judge = "human"` gates when `auto=True` while preserving
 all other readiness, dependency, staleness, and gate rules.
+
+#### Unconfirmed human gate bypassed when enabled and resurfaced when unset
 
 - **Given** a Work whose next pending stage is a `judge = "human"` gate with no
   record in git history (or with a `pass` record judged by `agent`).
@@ -202,20 +212,26 @@ all other readiness, dependency, staleness, and gate rules.
   another Work's `after` references via `@dependencies:<action>` or
   `@descendants:<action>`, that action counts as complete while `auto=True` so
   dependent or parent Works unblock accordingly.
-- **Given** the same Work with a non-`pass` record (`fail` or `unknown`) as the
-  latest record on a `judge = "human"` gate.
+- **When** `WIO_AUTO` is later unset on the same git history (with no
+  `Wio-Judge: human` record committed for the bypassed gate).
+- **Then** `wio next` again surfaces the unconfirmed `judge = "human"` gate.
+
+#### Explicit non-pass record on a human gate still triggers back-edge
+
+- **Given** a Work with a non-`pass` record (`fail` or `unknown`) as the latest
+  record on a `judge = "human"` gate.
 - **When** `wio next` runs with `WIO_AUTO` enabled (`auto=True`).
 - **Then** the gate is not bypassed and `wio next` triggers the normal
   back-edge (proposing the preceding stage when one exists, or retrying the
   gate when it is the first stage).
+
+#### Agent-judged gates remain enforced
+
 - **Given** a Work whose next pending stage is an agent-judged gate
   (`gate = true`, `judge = None`).
 - **When** `wio next` runs with `WIO_AUTO` enabled (`auto=True`).
 - **Then** the agent-judged gate is not bypassed and `wio next` still proposes
   it for review.
-- **When** `WIO_AUTO` is later unset on the same git history (with no
-  `Wio-Judge: human` record committed for the bypassed gate).
-- **Then** `wio next` again surfaces the unconfirmed `judge = "human"` gate.
 
 ### **AC-3** `wio context` reflects `WIO_AUTO` on human-gate guidance
 
@@ -226,16 +242,24 @@ flag into `stage_guidance(settings: Settings, stage_name: str, skill:
 FoundSkill | None, *, auto: bool = False) -> str` so human-gate guidance
 reflects active `WIO_AUTO` bypass.
 
+#### Human gate with `WIO_AUTO` enabled
+
 - **Given** a `judge = "human"` stage and `WIO_AUTO` enabled.
 - **When** `wio context <work> <action> <stage>` runs.
 - **Then** the command exits `0`, its compiled stage guidance notes that
   `WIO_AUTO` is active and bypasses human confirmation (without instructing the
   session to record `--judge human`), and `CompiledBundle.size` and
   `CompiledBundle.id` reflect the composed bundle text.
+
+#### Human gate with `WIO_AUTO` disabled
+
 - **Given** a `judge = "human"` stage and `WIO_AUTO` disabled (or
   `Composition.environment is None`).
 - **When** `wio context <work> <action> <stage>` runs.
 - **Then** existing human-approval guidance is preserved unchanged.
+
+#### Non-human stage with `WIO_AUTO` enabled
+
 - **Given** a non-human stage (`goal` or `skill`) and `WIO_AUTO` enabled.
 - **When** `wio context <work> <action> <stage>` runs.
 - **Then** its stage guidance is unchanged.
@@ -246,15 +270,23 @@ reflects active `WIO_AUTO` bypass.
 `describe_command("log")` (in both text and `--json` output) document
 `WIO_AUTO` and automatic `WIO_*` event logging offline.
 
+#### `wio describe next`
+
 - **Given** `wio describe next` (text and `--json`).
 - **When** invoked offline.
 - **Then** its invariants state that setting `WIO_AUTO` bypasses unconfirmed
   `judge = "human"` gates without bypassing agent-judged gates or explicit
   non-`pass` records.
+
+#### `wio describe context`
+
 - **Given** `wio describe context` (text and `--json`).
 - **When** invoked offline.
 - **Then** its invariants state that `WIO_AUTO` adjusts `judge = "human"` stage
   guidance to reflect active bypass.
+
+#### `wio describe log`
+
 - **Given** `wio describe log` (text and `--json`).
 - **When** invoked offline.
 - **Then** its invariants state that set `WIO_*` environment variables are
@@ -269,6 +301,8 @@ environment: Environment, stdio: Stdio) -> SessionIdentity` always merges every
 set `WIO_*` variable into `SessionIdentity.ids` (and thus `Envelope.ids`)
 regardless of `log.record_env_vars`.
 
+#### Set `WIO_*` variables recorded even with empty `log.record_env_vars`
+
 - **Given** `log.record_env_vars = ()` (empty) and `WIO_AUTO="1"`,
   `WIO_HOME="/tmp/wio"`, and `SECRET_TOKEN="hunter2"` in the environment.
 - **When** `identify` runs (during `wio context`, `wio trailers --result`, or
@@ -277,15 +311,24 @@ regardless of `log.record_env_vars`.
   `WIO_AUTO="1"` and `WIO_HOME="/tmp/wio"` in deterministic sorted key order
   after any configured harness or `log.record_env_vars` entries, and does not
   contain `SECRET_TOKEN`.
+
+#### Configured `WIO_*` variable is not duplicated
+
 - **Given** a `WIO_*` variable (such as `WIO_PREFER_HARNESS`) is already listed
   in `log.harnesses` or `log.record_env_vars`.
 - **When** `identify` runs.
 - **Then** it appears once in its first-occurrence position without
   duplication.
+
+#### No `WIO_*` variable set
+
 - **Given** no `WIO_*` variable is set in the environment.
 - **When** `identify` runs.
 - **Then** no `WIO_*` key is added to `SessionIdentity.ids` and existing
   harness and `log.record_env_vars` ordering is preserved.
+
+#### `WIO_LOG="off"` still short-circuits recording
+
 - **Given** `WIO_LOG="off"`.
 - **When** `LogSink.write` runs.
 - **Then** recording still short-circuits before calling `identify` and writes
