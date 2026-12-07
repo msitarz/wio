@@ -44,8 +44,8 @@ class ParserSurface:
     Attributes:
         options: Option flags and their shapes, excluding help.
         subcommands: Mapping from each subcommand name to its nested surface.
-        subcommands_required: Whether choosing a subcommand is mandatory on
-            this parser.
+        subcommands_required: Whether a subcommand is needed to do more than
+            print help.
         positionals: Positional arguments of this form in parser order.
         exclusive_groups: Mutually exclusive option flags and their requirements.
     """
@@ -77,10 +77,9 @@ class UsageSurface:
 
 
 _HELP_FLAGS = frozenset({"-h", "--help"})
-_OPTION = re.compile(r"(?<![^\s\[(])(--?[\w-]+)(?: (\[<[^>]+>\]|<[^>]+>))?")
+_OPTION = re.compile(r"(?<![^\s\[(])(--?[\w-]+)(?: (\[<[^>]+>\]|<[^>]+>))?(\]?\.\.\.)?")
 _POSITIONAL = re.compile(r"(?P<bracket>\[)?<([^>]+)>( \.\.\.)?(?(bracket)\])")
 _EXCLUSIVE_GROUP = re.compile(r"([\[(])([^\[\]()]*\|[^\[\]()]*)[\])]")
-_REPEAT = re.compile(r"\]?\.\.\.")
 _POSITIONAL_LABELS: dict[tuple[str, tuple[str, ...], str], str] = {
     ("contracts", ("show",), "id-or-path"): "work",
     ("rules", ("show",), "rule-id"): "reference",
@@ -104,6 +103,9 @@ def extract_parser_surface(parser: argparse.ArgumentParser) -> ParserSurface:
         if isinstance(action, argparse._SubParsersAction):  # noqa: SLF001
             subcommands_required = subcommands_required or action.required
             subcommands.update(_subcommand_surfaces(action))
+    # A group's default help is implicit, just like its help flags.
+    if subcommands and parser.format_help in parser._defaults.values():  # noqa: SLF001
+        subcommands_required = True
     return ParserSurface(
         options={
             flag: _parser_option(action)
@@ -177,28 +179,26 @@ def _usage_options(arguments: str) -> dict[str, OptionShape]:
     """Read the option value, optional brackets, and repetition marker."""
     options: dict[str, OptionShape] = {}
     for item in _OPTION.finditer(arguments):
-        flag, value = item.groups()
+        flag, value, repeated = item.groups()
         prefix = arguments[: item.start()]
         required = prefix.count("[") == prefix.count("]") and prefix.count(
             "("
         ) == prefix.count(")")
         nargs = 0 if value is None else "?" if value.startswith("[") else 1
-        options[flag] = OptionShape(
-            nargs, required, _REPEAT.match(arguments, item.end()) is not None
-        )
+        options[flag] = OptionShape(nargs, required, bool(repeated))
     return options
 
 
 def _usage_positionals(
     arguments: str, command: str, subcommands: tuple[str, ...]
 ) -> Positionals:
-    """Read positional names and counts after removing flag values."""
+    """Read positional names and counts from a synopsis with its flags removed."""
     return tuple(
         (
             _POSITIONAL_LABELS.get((command, subcommands, name), name),
             _positional_count(bool(bracket), bool(repeated)),
         )
-        for bracket, name, repeated in _POSITIONAL.findall(_OPTION.sub("", arguments))
+        for bracket, name, repeated in _POSITIONAL.findall(arguments)
     )
 
 
@@ -234,7 +234,7 @@ def extract_usage_surface(usage: str, command: str) -> UsageSurface:
         The parsed `UsageSurface`.
 
     Raises:
-        ValueError: If `usage` does not begin with `wio <command>`.
+        ValueError: If the synopsis starts with another command or has unparsed text.
     """
     tokens = usage.split()
     if len(tokens) < 2 or tokens[0] != "wio" or tokens[1] != command:
@@ -248,11 +248,15 @@ def extract_usage_surface(usage: str, command: str) -> UsageSurface:
         subcommands.append(token)
     path = tuple(subcommands)
     arguments = " ".join(rest[len(path) :])
+    positionals = _OPTION.sub("", arguments)
+    if unparsed := _POSITIONAL.sub("", positionals).strip(" []()|"):
+        msg = f"{usage!r} contains unexpected syntax: {unparsed!r}"
+        raise ValueError(msg)
     return UsageSurface(
         usage=usage,
         subcommands=path,
         options=_usage_options(arguments),
-        positionals=_usage_positionals(arguments, command, path),
+        positionals=_usage_positionals(positionals, command, path),
         exclusive_groups=_usage_exclusive_groups(arguments),
     )
 
@@ -313,7 +317,11 @@ def find_command_drift(
     problems: list[str] = []
     seen: dict[tuple[str, ...], set[Positionals]] = {}
     for form in description.forms:
-        usage = extract_usage_surface(form.usage, command)
+        try:
+            usage = extract_usage_surface(form.usage, command)
+        except ValueError as error:
+            problems.append(f"{command}: {error}")
+            continue
         problems.extend(_form_drift(command, parser_surface, usage, seen))
     problems.extend(_form_coverage(command, parser_surface, seen))
     return problems
@@ -387,20 +395,31 @@ def _form_coverage(
     path: tuple[str, ...] = (),
 ) -> list[str]:
     """Report missing subcommands or missing and extra positional variants."""
-    problems: list[str] = []
-    if (actual := seen.get(path)) and actual != _positional_variants(
-        surface.positionals
-    ):
-        label = " ".join((command, *path))
-        problems.append(f"{label}: positional arguments differ from the parser")
+    problems = _default_form_drift(" ".join((command, *path)), surface, seen.get(path))
     for name, child in surface.subcommands.items():
         child_path = (*path, name)
         if child_path not in seen:
             problems.append(
                 f"{command}: undocumented subcommand {' '.join(child_path)}"
             )
-        problems.extend(_form_coverage(command, child, seen, child_path))
+        else:
+            problems.extend(_form_coverage(command, child, seen, child_path))
     return problems
+
+
+def _default_form_drift(
+    label: str, surface: ParserSurface, actual: set[Positionals] | None
+) -> list[str]:
+    """Compare the forms without a following subcommand at this parser level."""
+    if not actual:
+        return (
+            []
+            if surface.subcommands_required
+            else [f"{label}: undocumented invocation form"]
+        )
+    if actual != _positional_variants(surface.positionals):
+        return [f"{label}: positional arguments differ from the parser"]
+    return []
 
 
 def test_every_registered_cli_command_has_a_descriptor() -> None:
@@ -566,4 +585,36 @@ def test_parser_sync_reports_argument_shape_drift(
     # Then the mismatch is reported for the relevant invocation
     assert any(
         problem.startswith(command) and diagnostic in problem for problem in problems
+    )
+
+
+@pytest.mark.parametrize("command", ["lock", "trailers"])
+def test_parser_sync_reports_omitted_default_form(command: str) -> None:
+    """A command's default form must be documented along with its subcommands."""
+    # Given the installed command with its default invocation omitted from the synopsis
+    baseline = describe_command(command)
+    description = dataclasses.replace(baseline, forms=baseline.forms[1:])
+
+    # When the remaining forms are compared to the same live parser
+    problems = find_command_drift(command, collect_cli_surfaces()[command], description)
+
+    # Then the missing default invocation is reported
+    assert f"{command}: undocumented invocation form" in problems
+
+
+def test_parser_sync_reports_stray_syntax() -> None:
+    """A synopsis with stray text cannot match the parser's arguments."""
+    # Given the next synopsis with an unexpected trailing word
+    baseline = describe_command("next")
+    (form,) = baseline.forms
+    changed = dataclasses.replace(form, usage=f"{form.usage} extra")
+    description = dataclasses.replace(baseline, forms=(changed,))
+
+    # When the changed form is compared to the same live parser
+    problems = find_command_drift("next", collect_cli_surfaces()["next"], description)
+
+    # Then the error names the stray word and its command
+    assert any(
+        "next:" in problem and "unexpected syntax: 'extra'" in problem
+        for problem in problems
     )
