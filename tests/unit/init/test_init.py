@@ -1,14 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for `wio.init` CLI spec, minimal config, and `InitCommand`."""
 
-from argparse import ArgumentParser
+import io
+from argparse import ArgumentParser, Namespace
+from typing import TYPE_CHECKING
 
 import pytest
 
+from tests.unit.config.fakes import load_text
+from tests.unit.fakes import ROOT, FakeRepository, FakeStdio, MemoryFileSystem
 from wio.cli.table import COMMANDS
 from wio.describe import describe_command
-from wio.init import InitCommand, InitSpec, describe
+from wio.errors import WioError
+from wio.formats import decode_toml
+from wio.init import CONFIG_PATH, InitCommand, InitSpec, describe, minimal_config
 from wio.io.adapters import GitRepository, LocalFileSystem
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_describe_returns_init_spec_with_no_flags() -> None:
@@ -24,9 +33,10 @@ def test_describe_returns_init_spec_with_no_flags() -> None:
     assert isinstance(spec, InitSpec)
     assert spec.name == "init"
     assert spec.help
-    with pytest.raises(SystemExit) as exit_info:
-        parser.parse_args(["--force"])
-    assert exit_info.value.code == 2
+    for flag in ("--migrate", "--force", "--json"):
+        with pytest.raises(SystemExit) as exit_info:
+            parser.parse_args([flag])
+        assert exit_info.value.code == 2
 
 
 def test_init_is_wired_in_cli_table_and_describe_registry() -> None:
@@ -49,46 +59,121 @@ def test_init_is_wired_in_cli_table_and_describe_registry() -> None:
     assert any("Never overwrites" in inv for inv in description.invariants)
 
 
-@pytest.mark.skip(reason="Pending implementation stage")
 def test_minimal_config_is_deterministic_with_lf_and_single_newline() -> None:
     """AC-1: `minimal_config()` is deterministic with LF and one trailing newline."""
-    # Given repeated calls to minimal_config
-    # When minimal_config is called twice
-    # Then both outputs are byte-identical, use LF, and end in one newline
-    raise NotImplementedError
+    # Given repeated calls to `minimal_config`
+
+    # When `minimal_config` runs twice and is decoded as TOML
+    first = minimal_config()
+    second = minimal_config()
+    parsed = decode_toml(first)
+
+    # Then both outputs are byte-identical UTF-8, LF-only, ending in one newline
+    assert first == second
+    assert first.encode("utf-8") == second.encode("utf-8")
+    assert "\r" not in first
+    assert first.endswith("\n")
+    assert not first.endswith("\n\n")
+    assert sorted(parsed) == ["actions", "stages", "works"]
+    assert parsed["works"] == {
+        "defaults": {"actions": {"deliver": ["implement", "review"]}}
+    }
 
 
-@pytest.mark.skip(reason="Pending implementation stage")
 def test_minimal_config_passes_config_check_with_zero_diagnostics() -> None:
     """AC-1: generated config passes `load_config` with zero diagnostics."""
-    # Given minimal_config text in a memory repository
-    # When load_config checks the generated config
-    # Then loaded.config is present and diagnostics are empty
-    raise NotImplementedError
+    # Given `minimal_config()` text in an in-memory repository
+    text = minimal_config()
+
+    # When `load_config` checks the generated config with all default checks
+    loaded = load_text(text)
+
+    # Then it loads cleanly with zero diagnostics and declares A-1 workflow items
+    assert loaded.diagnostics == ()
+    assert loaded.config is not None
+    assert "deliver" in loaded.config.actions
+    assert loaded.config.actions["deliver"].description
+    implement = loaded.config.stages["implement"]
+    review = loaded.config.stages["review"]
+    assert implement.goal
+    assert review.gate is True
+    assert review.session == "fresh"
+    assert review.goal
+    assert loaded.config.works.defaults.actions["deliver"] == ("implement", "review")
 
 
-@pytest.mark.skip(reason="Pending implementation stage")
 def test_init_command_writes_minimal_config_and_prints_confirmation() -> None:
     """AC-1: `InitCommand` writes `.agents/wio/config.toml` and prints confirmation."""
     # Given an initialized repository with no `.agents/wio/config.toml`
-    # When InitCommand runs
-    # Then it writes minimal_config, prints one confirmation line, and returns 0
-    raise NotImplementedError
+    files = MemoryFileSystem()
+    out, err = io.StringIO(), io.StringIO()
+    stdio = FakeStdio(stdout=out, stderr=err)
+    command = InitCommand(FakeRepository(), files)
+
+    # When `InitCommand.run` executes
+    code = command.run(Namespace(), stdio)
+
+    # Then it returns 0, writes minimal_config, and prints one line naming the path
+    assert code == 0
+    assert files.files[ROOT / CONFIG_PATH] == minimal_config()
+    stdout = out.getvalue()
+    assert CONFIG_PATH in stdout
+    assert stdout.endswith("\n")
+    assert stdout.count("\n") == 1
+    assert err.getvalue() == ""
 
 
-@pytest.mark.skip(reason="Pending implementation stage")
-def test_init_command_refuses_existing_file_dir_or_symlink() -> None:
+@pytest.mark.parametrize(
+    ("existing_files", "existing_links"),
+    [
+        pytest.param({ROOT / CONFIG_PATH: "# existing\n"}, set(), id="regular-file"),
+        pytest.param(
+            {ROOT / CONFIG_PATH / "nested.toml": "x\n"}, set(), id="directory"
+        ),
+        pytest.param(
+            {ROOT / CONFIG_PATH: "# linked\n"},
+            {ROOT / CONFIG_PATH},
+            id="valid-symlink",
+        ),
+        pytest.param({}, {ROOT / CONFIG_PATH}, id="broken-symlink"),
+    ],
+)
+def test_init_command_refuses_existing_file_dir_or_symlink(
+    existing_files: dict[Path, str], existing_links: set[Path]
+) -> None:
     """AC-2: `InitCommand` raises `WioError` when `.agents/wio/config.toml` exists."""
-    # Given `.agents/wio/config.toml` as file, dir, valid symlink, or broken symlink
-    # When InitCommand runs
-    # Then it raises WioError naming `.agents/wio/config.toml` without modifying files
-    raise NotImplementedError
+    # Given `.agents/wio/config.toml` already present as file, dir, or symlink
+    snapshot = dict(existing_files)
+    files = MemoryFileSystem(files=dict(existing_files), links=set(existing_links))
+    out = io.StringIO()
+    stdio = FakeStdio(stdout=out)
+    command = InitCommand(FakeRepository(), files)
+
+    # When `InitCommand.run` executes
+    with pytest.raises(WioError, match=r"\.agents/wio/config\.toml"):
+        command.run(Namespace(), stdio)
+
+    # Then it leaves existing paths untouched and writes nothing to stdout
+    assert files.files == snapshot
+    assert files.links == existing_links
+    assert out.getvalue() == ""
 
 
-@pytest.mark.skip(reason="Pending implementation stage")
 def test_init_command_refuses_outside_git_repository() -> None:
     """AC-2: `InitCommand` raises `WioError` outside a git repository."""
     # Given a Repository whose root() raises RuntimeError
-    # When InitCommand runs
-    # Then it raises WioError without writing files or stdout
-    raise NotImplementedError
+    files = MemoryFileSystem()
+    out = io.StringIO()
+    stdio = FakeStdio(stdout=out)
+    command = InitCommand(
+        FakeRepository(top=None, message="not inside a git repository: /tmp/other"),
+        files,
+    )
+
+    # When `InitCommand.run` executes
+    with pytest.raises(WioError, match="not inside a git repository"):
+        command.run(Namespace(), stdio)
+
+    # Then it writes no files and produces no stdout
+    assert files.files == {}
+    assert out.getvalue() == ""
