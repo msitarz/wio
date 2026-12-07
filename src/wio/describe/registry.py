@@ -18,6 +18,7 @@ from wio.describe.models import (
     ExitCode,
     ReferenceEntry,
     ReferenceTable,
+    WorkflowStep,
 )
 from wio.describe.schema_references import schema_references
 from wio.errors import WioError
@@ -66,6 +67,15 @@ _CONCEPTS: tuple[Concept, ...] = (
         "Trailer",
         "`Wio-*` git commit trailer recording work, stage and gate results.",
     ),
+)
+
+_WORKFLOW: tuple[WorkflowStep, ...] = (
+    WorkflowStep("Bootstrap", "Initialize project workflow configuration."),
+    WorkflowStep("Runtime loop", "Advance Works stage by stage with trailers."),
+    WorkflowStep(
+        "State boundaries", "Separate static contracts, git trailers, and logs."
+    ),
+    WorkflowStep("Gates and reviews", "Record gate outcomes and review events."),
 )
 
 _COMMANDS: dict[str, CommandDescription] = {
@@ -434,6 +444,7 @@ def describe_engine(commands: Sequence[str] | None = None) -> EngineDescription:
         exit_codes=_EXIT_CODES,
         concepts=_CONCEPTS,
         commands=summaries,
+        workflow=_WORKFLOW,
     )
 
 

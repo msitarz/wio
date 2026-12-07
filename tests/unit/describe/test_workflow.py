@@ -10,11 +10,18 @@ from wio.describe import EngineDescription, WorkflowStep, describe_engine
 
 def test_engine_description_workflow_defaults_to_empty_and_is_frozen() -> None:
     """`EngineDescription.workflow` defaults to `()` and holds frozen steps."""
-    # Given the live engine description and an explicit WorkflowStep
+    # Given a custom WorkflowStep and the live engine description
     engine = describe_engine()
     step = WorkflowStep(name="Bootstrap", summary="Initialize config with wio init.")
 
-    # When constructing an EngineDescription with workflow steps
+    # When constructing an EngineDescription with default and explicit workflow
+    with_default = EngineDescription(
+        version=engine.version,
+        summary=engine.summary,
+        exit_codes=engine.exit_codes,
+        concepts=engine.concepts,
+        commands=engine.commands,
+    )
     with_workflow = EngineDescription(
         version=engine.version,
         summary=engine.summary,
@@ -24,8 +31,9 @@ def test_engine_description_workflow_defaults_to_empty_and_is_frozen() -> None:
         workflow=(step,),
     )
 
-    # Then workflow defaults to () and is immutable and serializable via asdict
-    assert engine.workflow == ()
+    # Then default is (), registry populates workflow, and steps are frozen
+    assert with_default.workflow == ()
+    assert engine.workflow
     assert with_workflow.workflow == (step,)
     assert asdict(with_workflow)["workflow"] == (
         {"name": "Bootstrap", "summary": "Initialize config with wio init."},
