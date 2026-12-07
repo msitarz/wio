@@ -43,16 +43,16 @@ approval gates without forging `Wio-Judge: human` trailers in git history.
 - **A-2**: `WIO_AUTO` accepts case-insensitive values (after stripping ASCII
   whitespace): `1`, `true`, `yes`, `on` enable bypass; unset, empty, `0`,
   `false`, `no`, `off` disable bypass; any other value raises `WioError`
-  (exit `2`) on every `wio next` or `wio context` invocation so typos fail
-  loudly even before reaching a human gate.
+  (exit `2`) during `wio next` or during bundle composition in `wio context` so
+  typos fail loudly even before reaching a human gate.
 - **A-3**: An explicit non-`pass` record (`fail` or `unknown`) on a
   `judge = "human"` gate in git history is not bypassed by `WIO_AUTO`, so an
   explicit rejection still triggers the normal back-edge.
 
 ## Mechanisms
 
-- `wio.env` ([src/wio/env/ports.pyi](../../../../src/wio/env/ports.pyi), which
-  declares the `Environment` port): provides a pure helper reading and
+- `wio.env` ([ports.pyi](../../../../src/wio/env/ports.pyi), which declares
+  the `Environment` port): provides a runtime pure helper reading and
   validating `WIO_AUTO` from `Environment.get("WIO_AUTO")` and raising
   `WioError` on invalid values.
 - `wio.next` ([state.py](../../../../src/wio/next/state.py) and
@@ -94,9 +94,10 @@ port-only environment access are required; the exact helper function name in
 
 ## Visuals
 
-Checked against `1be7443`. Only the affected wiring paths in `wio.cli`,
-`wio.next`, `wio.context`, `wio.env`, and `wio.describe` are shown; proposed
-modifications are marked `(changed)` and new wiring edges are labeled.
+Checked against `1be7443`. Only the affected packages and dependency edges
+across `wio.cli`, `wio.next`, `wio.context`, `wio.env`, and `wio.describe` are
+shown; proposed modifications are marked `(changed)` and new or updated edges
+are labeled.
 
 ### Before (`1be7443`)
 
@@ -104,13 +105,14 @@ modifications are marked `(changed)` and new wiring edges are labeled.
 flowchart LR
     cli["wio.cli (table)"]
     next["wio.next (NextCommand, evaluate_next)"]
-    ctx["wio.context (Composition, stage_guidance)"]
-    env["wio.env (Environment)"]
+    ctx["wio.context (Services, Composition, stage_guidance)"]
+    env["wio.env (ports)"]
     desc["wio.describe (registry)"]
     cli --> next
     cli --> ctx
     cli --> desc
     cli --> env
+    ctx -- "ports (Services, delivery)" --> env
 ```
 
 ### After (proposed)
@@ -119,15 +121,15 @@ flowchart LR
 flowchart LR
     cli["wio.cli (table, changed)"]
     next["wio.next (NextCommand, evaluate_next, changed)"]
-    ctx["wio.context (Composition, stage_guidance, changed)"]
-    env["wio.env (Environment, auto helper, changed)"]
+    ctx["wio.context (Services, Composition, stage_guidance, changed)"]
+    env["wio.env (ports, auto helper, changed)"]
     desc["wio.describe (registry, changed)"]
     cli --> next
     cli --> ctx
     cli --> desc
     cli --> env
-    next -- "ports (new)" --> env
-    ctx -- "ports (new)" --> env
+    next -- "ports & auto helper (new)" --> env
+    ctx -- "ports & auto helper (changed)" --> env
 ```
 
 ## Acceptance criteria
@@ -149,8 +151,9 @@ deterministically classifies enabled, disabled, and invalid values on every
 - **When** the helper evaluates `environment`.
 - **Then** it returns `True`.
 - **Given** `WIO_AUTO` is set to any other value (such as `"maybe"` or `"2"`).
-- **When** `wio next` or `wio context` runs (for any stage, whether or not it
-  has `judge = "human"`).
+- **When** `wio next` runs, or `wio context` composes any valid
+  `(work, action, stage)` request (whether or not the stage has
+  `judge = "human"`).
 - **Then** the helper raises `WioError` naming `WIO_AUTO` and the accepted
   values, causing the CLI to exit `2` with empty stdout.
 
@@ -194,31 +197,41 @@ all other readiness, dependency, staleness, and gate rules.
 
 ### **AC-3** `wio context` reflects `WIO_AUTO` on human-gate guidance
 
-`Composition` (wired with `Environment` in `wio.cli.table._context()`) passes
-the validated `auto: bool` flag into `stage_guidance(settings: Settings,
-stage_name: str, skill: FoundSkill | None, *, auto: bool = False) -> str` so
-human-gate guidance reflects active `WIO_AUTO` bypass.
+`Composition` adds `environment: Environment | None = None` (wired with
+`ProcessEnvironment` in `wio.cli.table._context()`, preserving existing
+7-argument construction when omitted) and passes the validated `auto: bool`
+flag into `stage_guidance(settings: Settings, stage_name: str, skill:
+FoundSkill | None, *, auto: bool = False) -> str` so human-gate guidance
+reflects active `WIO_AUTO` bypass.
 
 - **Given** a `judge = "human"` stage and `WIO_AUTO` enabled.
 - **When** `wio context <work> <action> <stage>` runs.
 - **Then** the command exits `0`, its compiled stage guidance notes that
   `WIO_AUTO` is active and bypasses human confirmation (without instructing the
-  session to record `--judge human`), and `body_size` / `bundle_id` reflect the
-  composed bundle text.
-- **Given** a `judge = "human"` stage and `WIO_AUTO` disabled.
+  session to record `--judge human`), and `CompiledBundle.size` and
+  `CompiledBundle.id` reflect the composed bundle text.
+- **Given** a `judge = "human"` stage and `WIO_AUTO` disabled (or
+  `Composition.environment is None`).
 - **When** `wio context <work> <action> <stage>` runs.
 - **Then** existing human-approval guidance is preserved unchanged.
+- **Given** a non-human stage (`goal` or `skill`) and `WIO_AUTO` enabled.
+- **When** `wio context <work> <action> <stage>` runs.
+- **Then** its stage guidance is unchanged.
 
 ### **AC-4** `wio describe` documents `WIO_AUTO` on `next` and `context`
 
 `describe_command("next")` and `describe_command("context")` (in both text and
 `--json` output) document `WIO_AUTO` accurately offline.
 
-- **Given** `wio describe next` and `wio describe context` (text and `--json`).
+- **Given** `wio describe next` (text and `--json`).
 - **When** invoked offline.
-- **Then** their invariants state that setting `WIO_AUTO` bypasses unconfirmed
+- **Then** its invariants state that setting `WIO_AUTO` bypasses unconfirmed
   `judge = "human"` gates without bypassing agent-judged gates or explicit
   non-`pass` records.
+- **Given** `wio describe context` (text and `--json`).
+- **When** invoked offline.
+- **Then** its invariants state that `WIO_AUTO` adjusts `judge = "human"` stage
+  guidance to reflect active bypass.
 
 ## Additional context
 
