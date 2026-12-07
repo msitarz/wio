@@ -103,8 +103,9 @@ layout inside `src/wio/describe/` is provisional.
 
 ## Visuals
 
-Checked against `1be7443`. Only affected packages and test suites are shown;
-modified packages are marked `(changed)`.
+Checked against `1be7443`. Only affected packages and tooling tests are shown;
+proposed modifications are marked `(changed)` and the optional tooling edge for
+direct parser inspection is dashed.
 
 ### Before (`1be7443`)
 
@@ -112,16 +113,22 @@ modified packages are marked `(changed)`.
 flowchart LR
     cli["wio.cli"]
     describe["wio.describe"]
+    trailers["wio.trailers"]
+    others["wio.config, contracts, templates, rules"]
     formats["wio.formats"]
     models["wio.models"]
     tooling["tests.tooling"]
-    acceptance["tests.acceptance"]
     cli --> describe
+    cli --> trailers
+    cli --> others
     describe --> formats
     describe --> models
+    trailers --> formats
+    trailers --> models
+    others --> formats
+    others --> models
     tooling --> cli
     tooling --> describe
-    acceptance --> cli
 ```
 
 ### After (proposed)
@@ -130,16 +137,23 @@ flowchart LR
 flowchart LR
     cli["wio.cli"]
     describe["wio.describe (changed)"]
+    trailers["wio.trailers (changed)"]
+    others["wio.config, contracts, templates, rules (changed)"]
     formats["wio.formats (changed)"]
     models["wio.models (changed)"]
     tooling["tests.tooling (changed)"]
-    acceptance["tests.acceptance (changed)"]
     cli --> describe
+    cli --> trailers
+    cli --> others
     describe --> formats
     describe --> models
+    trailers --> formats
+    trailers --> models
+    others --> formats
+    others --> models
     tooling --> cli
     tooling --> describe
-    acceptance --> cli
+    tooling -. "new (if direct)" .-> trailers
 ```
 
 ## Acceptance criteria
@@ -149,25 +163,24 @@ flowchart LR
 When the child Works ([fzzxm7](cli-form-parity-and-anti-drift/README.md),
 [y89xkf](overview-workflow-and-command-semantics/README.md), and
 [16qthq](schema-and-file-format-references/README.md)) are integrated, `wio
-describe` and `wio describe <command>` together expose consistent CLI forms,
-workflow guidance, behavioral invariants, and file-format references that
-validate end-to-end against real `wio` commands.
+describe` and `wio describe <command>` together expose consistent workflow
+guidance, behavioral invariants, and file-format references that validate
+end-to-end against real `wio` commands (building on the CLI form parity owned
+by [fzzxm7](cli-form-parity-and-anti-drift/README.md)).
 
 - **Given** a fresh repository with no pre-existing `.agents/wio/` files.
 - **When** `wio describe` and `wio describe <command>` run in both text and
   `--json` modes for every registered command.
-- **Then** every command form documented across the 10 subcommands parses
-  against the live CLI with zero unrecognized options or missing required
-  subcommands, and no live CLI flag or subcommand is omitted.
-- **And** the overview concepts and workflow steps agree with every per-command
-  invariant (including gate session/judge constraints and `log review` versus
-  `trailers --result`).
+- **Then** the overview concepts and workflow steps agree with every
+  per-command form, invariant, and reference table (including gate
+  session/judge constraints and `log review` versus `trailers --result`).
 - **And** a minimal project instantiated strictly from the file layouts,
   metadata keys, and special tokens documented by `wio describe config`,
   `contracts`, `templates`, `rules`, and `trailers` passes `wio config check`,
-  `wio rules check`, `wio templates check`, `wio contracts check`,
-  `wio trailers check --require`, and `wio lock` / `wio lock check` with exit
-  code `0`.
+  `wio rules check`, `wio templates check`, `wio contracts check`, and
+  `wio lock` / `wio lock check` with exit code `0`, and a commit message built
+  from `wio trailers` using the described forms passes
+  `wio trailers check --require` with exit code `0`.
 - **And** repeated invocations produce byte-for-byte identical text and
   single-line JSON output outside any git repository.
 
