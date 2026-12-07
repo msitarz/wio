@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Deterministic text and JSON renderers for `wio next`."""
 
+from dataclasses import asdict
+from textwrap import indent
 from typing import TYPE_CHECKING
 
 from wio.formats import encode_json
@@ -12,7 +14,7 @@ if TYPE_CHECKING:
 
 
 def render_steps(steps: Sequence[NextStep], *, as_json: bool = False) -> str:
-    """Render all ready `NextStep` items as deterministic text or JSON.
+    """Render the supplied `NextStep` items as deterministic text or JSON.
 
     In text mode, prints each ready Work's id, title, action, stage,
     fresh-session and human-judged indicators, `wio context <work> <action>
@@ -23,7 +25,7 @@ def render_steps(steps: Sequence[NextStep], *, as_json: bool = False) -> str:
     `command`, and `follow_up` (`[]` when empty).
 
     Args:
-        steps: Ready `NextStep` items in deterministic order.
+        steps: Visible `NextStep` items in deterministic order.
         as_json: When true, render as single-line JSON; otherwise render text.
 
     Returns:
@@ -86,7 +88,7 @@ def _follow_up(step: NextStep) -> str | None:
 
 def _step_dict(step: NextStep) -> dict[str, object]:
     """Convert a `NextStep` into its contract JSON dictionary."""
-    return {
+    result: dict[str, object] = {
         "work_id": step.work_id,
         "title": step.title,
         "status": step.status,
@@ -100,6 +102,11 @@ def _step_dict(step: NextStep) -> dict[str, object]:
         "command": _command(step),
         "follow_up": _follow_up(step),
     }
+    if step.prolog is not None:
+        result["prolog"] = step.prolog
+    if step.epilogs:
+        result["epilogs"] = [asdict(epilog) for epilog in step.epilogs]
+    return result
 
 
 def _stage_tags(step: NextStep) -> str:
@@ -116,6 +123,22 @@ def _stage_tags(step: NextStep) -> str:
 
 def _format_step_lines(step: NextStep) -> list[str]:
     """Render one `NextStep` as indented text lines."""
+    lines = _status_lines(step)
+    for epilog in step.epilogs:
+        timing = "available" if epilog.available else "after successful completion"
+        lines.append(
+            _guidance_line(f"epilog ({epilog.action}, {timing})", epilog.instruction)
+        )
+    return lines
+
+
+def _guidance_line(label: str, instruction: str) -> str:
+    """Label an instruction and align any continuation lines below it."""
+    return f"  {label}: {indent(instruction, '    ').removeprefix('    ')}"
+
+
+def _status_lines(step: NextStep) -> list[str]:
+    """Format the status and any instructions for the proposed stage."""
     header = f"{step.work_id}  {step.title}" if step.title else step.work_id
     match step.status:
         case "ready":
@@ -123,6 +146,11 @@ def _format_step_lines(step: NextStep) -> list[str]:
                 header,
                 f"  stage: {step.action} / {step.stage}{_stage_tags(step)}",
                 f"  reason: {step.reason}",
+                *(
+                    [_guidance_line("prolog", step.prolog)]
+                    if step.prolog is not None
+                    else []
+                ),
                 f"  command: {_command(step)}",
                 f"  follow-up: {_follow_up(step)}",
             ]

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
     from wio.env.ports import Environment
     from wio.io.ports import History, Stdio
-    from wio.next.state import WorkSummary
+    from wio.next.state import NextStep, WorkSummary
     from wio.ports import Settings
 
 
@@ -49,7 +49,7 @@ class NextCommand:
     environment: Environment | None = None
 
     def run(self, args: Namespace, stdio: Stdio) -> int:
-        """Evaluate and print ready Works or one requested Work's status.
+        """Print ready Works and available handoffs, or one requested Work.
 
         Args:
             args: Parsed arguments carrying `work` (`str | None`) and `json`
@@ -70,8 +70,7 @@ class NextCommand:
         work_id: str | None = args.work
         as_json: bool = args.json
         if work_id is None:
-            ready = tuple(step for step in steps if step.status == "ready")
-            stdio.stdout.write(render_steps(ready, as_json=as_json))
+            stdio.stdout.write(render_steps(_visible_steps(steps), as_json=as_json))
             return 0
         by_id = {step.work_id: step for step in steps}
         if work_id not in by_id:
@@ -79,3 +78,8 @@ class NextCommand:
             raise WioError(msg)
         stdio.stdout.write(render_step(by_id[work_id], as_json=as_json))
         return 0
+
+
+def _visible_steps(steps: Sequence[NextStep]) -> tuple[NextStep, ...]:
+    """Collect ready Works and other Works with an available handoff."""
+    return tuple(step for step in steps if step.status == "ready" or step.epilogs)

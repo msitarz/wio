@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Evaluate Work state, gate passes, staleness, and readiness for `wio next`."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
 from wio.formats.after_ref import ScopedRef, parse_after_ref
@@ -151,10 +151,40 @@ def evaluate_next(
         )
         for work in ordered
     }
-    return tuple(
+    steps = tuple(
         _build_next_step(raw_by_id[work.id], raw_by_id, descendants_by_work, config)
         for work in ordered
     )
+    if not any(action.epilog is not None for action in config.actions.values()):
+        return steps
+    return tuple(
+        replace(
+            step,
+            epilogs=_epilogs(
+                step,
+                raw_by_id[step.work_id],
+                records,
+                config,
+                descendants_by_work[step.work_id],
+                auto=auto,
+            ),
+        )
+        for step in steps
+    )
+
+
+def _epilogs(
+    step: NextStep,
+    raw: _RawWorkState,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool,
+) -> tuple[ActionEpilog, ...]:
+    """Return an available handoff before any preview for the proposed stage."""
+    del step, raw, records, config, descendants, auto
+    return ()
 
 
 def _children_map(works: Sequence[WorkSummary]) -> dict[str, tuple[str, ...]]:
@@ -544,6 +574,7 @@ def _build_next_step(
             reason=f"Blocked by {', '.join(blockers)}.",
             blocked_by=blockers,
         )
+    action = config.actions.get(raw.action) if raw.action is not None else None
     return NextStep(
         work_id=raw.work.id,
         title=raw.work.title,
@@ -555,6 +586,7 @@ def _build_next_step(
         judge=judge,
         reason=raw.reason,
         blocked_by=(),
+        prolog=action.prolog if action is not None else None,
     )
 
 
