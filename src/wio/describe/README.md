@@ -25,4 +25,8 @@ text and JSON renderers ([render.py](render.py)), and the CLI command handler
 - **Anti-drift sync.**
   [test_describe_sync.py](../../../tests/tooling/test_describe_sync.py) enforces
   that the descriptor registry stays one-to-one with `wio.cli.table.Component`
-  and covers every entry in `wio.cli.table.COMMANDS`.
+  and covers every entry in `wio.cli.table.COMMANDS`. It compares described
+  subcommands and flags in both directions with the live CLI parsers, including
+  the separately dispatched trailer form parsers. Synopses also describe the
+  positional arguments, repeatable options and JSON support of each form so
+  agents can use them to construct valid commands.
