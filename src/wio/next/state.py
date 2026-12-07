@@ -36,6 +36,15 @@ class WorkSummary:
 
 
 @dataclass(frozen=True)
+class ActionEpilog:
+    """Handoff instruction for a completed action or a preview before completion."""
+
+    action: str
+    instruction: str
+    available: bool
+
+
+@dataclass(frozen=True)
 class NextStep:
     """Evaluated next-step advice for one active Work.
 
@@ -58,6 +67,8 @@ class NextStep:
             completion was chosen.
         blocked_by: Sorted tuple of blocking Work ids when `status == "blocked"`,
             empty otherwise.
+        prolog: Configured setup instruction for the ready action, if any.
+        epilogs: Available handoff followed by a preview, when applicable.
     """
 
     work_id: str
@@ -70,6 +81,8 @@ class NextStep:
     judge: Literal["agent", "human"] | None
     reason: str
     blocked_by: tuple[str, ...]
+    prolog: str | None = None
+    epilogs: tuple[ActionEpilog, ...] = ()
 
 
 @dataclass(frozen=True)
