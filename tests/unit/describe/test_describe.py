@@ -76,7 +76,7 @@ def test_describe_command_config_includes_live_schema_keys() -> None:
     assert desc.name == "config"
     assert desc.forms
     assert desc.invariants
-    assert len(desc.references) == 1
+    assert len(desc.references) == 2
     keys = {entry.key for entry in desc.references[0].entries}
     assert "works.dir" in keys
     assert "templates.dir" in keys
@@ -93,7 +93,7 @@ def test_describe_command_templates_includes_live_directives() -> None:
 
     # Then the reference table includes every directive
     assert desc.name == "templates"
-    assert len(desc.references) == 1
+    assert len(desc.references) == 2
     keys = {entry.key for entry in desc.references[0].entries}
     assert expected_directives <= keys
 

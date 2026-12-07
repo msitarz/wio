@@ -58,3 +58,25 @@ def test_reference_tables_derive_from_shared_schema_constants() -> None:
     # Given shared schema constants in wio.formats and wio.models
     # When describe_command builds reference tables for the five commands
     # Then reference entries match the shared constants without duplication
+
+
+@pytest.mark.parametrize(
+    ("name", "title"),
+    [
+        ("config", "Config authoring"),
+        ("contracts", "Contract file format"),
+        ("templates", "Template file format"),
+        ("rules", "Rules file format"),
+        ("trailers", "Trailer format"),
+    ],
+)
+def test_schema_reference_wiring(name: str, title: str) -> None:
+    """Each schema-bearing command exposes its file-format table boundary."""
+    from wio.describe.registry import describe_command
+
+    # Given a schema-bearing command
+    # When its description is built
+    description = describe_command(name)
+
+    # Then its file-format reference table is attached
+    assert title in {table.title for table in description.references}

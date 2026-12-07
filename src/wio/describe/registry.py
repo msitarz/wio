@@ -19,6 +19,7 @@ from wio.describe.models import (
     ReferenceEntry,
     ReferenceTable,
 )
+from wio.describe.schema_references import schema_references
 from wio.errors import WioError
 from wio.formats.directives import COMBINING, DIRECTIVES
 from wio.models.config import Config
@@ -455,9 +456,15 @@ def describe_command(name: str) -> CommandDescription:
     base = _lookup(name)
     match name:
         case "config":
-            return dataclasses.replace(base, references=(_config_reference(),))
+            return dataclasses.replace(
+                base, references=(_config_reference(), *schema_references(name))
+            )
         case "templates":
-            return dataclasses.replace(base, references=(_directives_reference(),))
+            return dataclasses.replace(
+                base, references=(_directives_reference(), *schema_references(name))
+            )
+        case "contracts" | "rules" | "trailers":
+            return dataclasses.replace(base, references=schema_references(name))
         case _:
             return base
 
