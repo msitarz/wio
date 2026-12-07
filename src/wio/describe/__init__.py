@@ -13,6 +13,7 @@ lazy from wio.describe.models import (
     ExitCode,
     ReferenceEntry,
     ReferenceTable,
+    WorkflowStep,
 )
 lazy from wio.describe.registry import (
     describe_command,
@@ -76,6 +77,7 @@ __all__ = [
     "ExitCode",
     "ReferenceEntry",
     "ReferenceTable",
+    "WorkflowStep",
     "describe",
     "describe_command",
     "describe_engine",
