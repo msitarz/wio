@@ -8,10 +8,12 @@ text and JSON renderers ([render.py](render.py)), and the CLI command handler
 
 The five schema-bearing commands (`config`, `contracts`, `templates`, `rules`,
 and `trailers`) expose authoring references alongside their command forms. The
-[schema references](schema_references.py) describe file formats and binding
-rules; the registry derives config field types and template directives from
-their shared definitions. These references let an agent author the formats
-without consulting external documentation.
+[config model](../models/config.py) supplies field descriptions, open-table
+value types, and built-in harnesses. The [shared formats](../formats/README.md)
+supply the metadata keys, special tokens, template directives, and trailer keys
+used by their owning components. The [schema references](schema_references.py)
+add the binding rules and environment controls an agent needs to author and
+extend a project using the command output.
 
 The [registry](registry.py) owns the workflow overview and per-command
 invariants: together they explain bootstrap, stage progression, state
@@ -46,9 +48,10 @@ overview.
 
 ## Guarantees
 
-- **Offline and config-free.** Building and rendering engine or command
-  descriptions performs no filesystem, git, or network I/O and requires neither
-  a git repository nor `.agents/wio/config.toml`.
+- **Offline and config-free.** The engine version comes from the installed
+  distribution metadata. Building and rendering descriptions otherwise use
+  the bundled definitions, so the command runs without access to project
+  files, git, or the network.
 - **Deterministic output.** Descriptions are frozen dataclasses with sorted
   command lists and no timestamps; text and single-line JSON (via
   `wio.formats.encode_json`) end in a single newline and are byte-for-byte
@@ -67,14 +70,18 @@ overview.
   format changes reach the authoring references.
 - **Anti-drift sync.**
   [test_describe_sync.py](../../../tests/tooling/test_describe_sync.py) enforces
-  that the descriptor registry stays one-to-one with `wio.cli.table.Component`
-  and covers every entry in `wio.cli.table.COMMANDS`. It compares described
-  subcommands and flags in both directions with the live CLI parsers, including
-  the separately dispatched trailer form parsers. Synopses also describe the
-  positional arguments, repeatable options and JSON support of each form so
-  agents can use them to construct valid commands.
+  that the descriptor registry and the wired CLI commands match one-to-one.
+  It compares each synopsis with the live parsers in both directions,
+  including the separately dispatched trailer forms. The comparison covers
+  subcommands and default invocations, positional order and arity, and option
+  presence, value counts, repetition, and mutual exclusion. CLI changes that
+  affect these forms require corresponding descriptor changes.
 
-The [describe acceptance tests](../../../tests/acceptance/describe/) exercise
-offline and deterministic output through the CLI; the
-[unit tests](../../../tests/unit/describe/) cover the same guarantees at the
-component boundary.
+[The CLI authoring test](../../../tests/acceptance/describe/test_authoring.py)
+starts with a fresh repository and uses the five references to extend the
+project initialized by `wio init`. The real project validators, lockfile
+commands, and commit message check keep the references usable together. The
+[determinism scenario](../../../tests/acceptance/describe/test_describe.py)
+compares repeated text and single-line JSON output for the overview and every
+command outside a repository. The [unit tests](../../../tests/unit/describe/)
+cover rendering and reference synchronization at the component boundary.
