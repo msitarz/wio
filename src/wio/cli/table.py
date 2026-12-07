@@ -60,6 +60,7 @@ type Component = Literal[
     "config",
     "contracts",
     "describe",
+    "init",
     "lock",
     "next",
     "templates",
