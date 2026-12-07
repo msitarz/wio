@@ -29,6 +29,7 @@ lazy from wio.contracts.discovery import discover_works
 lazy from wio.contracts.hierarchy import build_hierarchy
 lazy from wio.describe import DescribeCommand
 lazy from wio.env import adapters as env
+lazy from wio.init import InitCommand
 lazy from wio.io import adapters as io
 lazy from wio.io import views
 lazy from wio.lock import LockCommand
@@ -382,6 +383,11 @@ def _describe() -> Command:
     return DescribeCommand()
 
 
+def _init() -> Command:
+    """Wire `wio init` to the local git repository and filesystem."""
+    return InitCommand(io.GitRepository(env.ProcessEnvironment()), io.LocalFileSystem())
+
+
 @dataclass(frozen=True)
 class _NextWorkSource:
     """Adapt `wio.contracts` discovery and lookup to `wio.next.WorkSource`."""
@@ -440,6 +446,7 @@ COMMANDS: Final[Sequence[Entry]] = (
     component_entry("context", _context),
     component_entry("contracts", _contracts),
     component_entry("describe", _describe),
+    component_entry("init", _init),
     component_entry("lock", _lock),
     component_entry("log", _log),
     component_entry("next", _next),

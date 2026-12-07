@@ -5,7 +5,10 @@ from argparse import ArgumentParser
 
 import pytest
 
-from wio.init import InitSpec, describe
+from wio.cli.table import COMMANDS
+from wio.describe import describe_command
+from wio.init import InitCommand, InitSpec, describe
+from wio.io.adapters import GitRepository, LocalFileSystem
 
 
 def test_describe_returns_init_spec_with_no_flags() -> None:
@@ -24,6 +27,26 @@ def test_describe_returns_init_spec_with_no_flags() -> None:
     with pytest.raises(SystemExit) as exit_info:
         parser.parse_args(["--force"])
     assert exit_info.value.code == 2
+
+
+def test_init_is_wired_in_cli_table_and_describe_registry() -> None:
+    """AC-3: `init` entry in `COMMANDS` wires `InitCommand` and is described."""
+    # Given the CLI command table entry for `init`
+    (entry,) = (item for item in COMMANDS if item.package == "init")
+
+    # When its spec is described, its command is wired, and `describe_command` runs
+    spec = entry.describe()
+    command = entry.wire()
+    description = describe_command("init")
+
+    # Then the spec, wired `InitCommand`, and offline description match AC-3
+    assert isinstance(spec, InitSpec)
+    assert isinstance(command, InitCommand)
+    assert isinstance(command.repository, GitRepository)
+    assert isinstance(command.files, LocalFileSystem)
+    assert description.name == "init"
+    assert any(form.usage == "wio init" for form in description.forms)
+    assert any("Never overwrites" in inv for inv in description.invariants)
 
 
 @pytest.mark.skip(reason="Pending implementation stage")
