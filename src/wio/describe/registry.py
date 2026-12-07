@@ -59,8 +59,18 @@ _CONCEPTS: tuple[Concept, ...] = (
         "Template",
         "Markdown blueprint with `<!-- wio: ... -->` section directives.",
     ),
-    Concept("Action", "Lifecycle operation (`define`, `deliver`, `amend`, `ratify`)."),
-    Concept("Stage", "One step in an action pipeline; gates require a fresh session."),
+    Concept(
+        "Action",
+        "A project-configured lifecycle operation in `[actions]`; "
+        "no actions are built in.",
+    ),
+    Concept(
+        "Stage",
+        "A step in an action pipeline. Gates (`gate = true`) record a "
+        'result and may require `session = "fresh"`. A `judge = "human"` gate '
+        'disallows `goal`, `skill`, and `session = "fresh"`; an unconfirmed '
+        "human gate may be bypassed with `WIO_AUTO`.",
+    ),
     Concept("Root", "Named repository area that selects applicable rulesets."),
     Concept("Rule", "Scoped coding or writing guideline delivered with stage context."),
     Concept(
@@ -70,12 +80,39 @@ _CONCEPTS: tuple[Concept, ...] = (
 )
 
 _WORKFLOW: tuple[WorkflowStep, ...] = (
-    WorkflowStep("Bootstrap", "Initialize project workflow configuration."),
-    WorkflowStep("Runtime loop", "Advance Works stage by stage with trailers."),
     WorkflowStep(
-        "State boundaries", "Separate static contracts, git trailers, and logs."
+        "Bootstrap",
+        "`wio init` writes minimal valid `.agents/wio/config.toml` "
+        "with `[works.defaults.actions]`, allowing template-less Works via "
+        "`wio contracts new`. Add templates, rulesets, roots, and "
+        "`.agents/wio/wio.lock` with `wio lock` incrementally.",
     ),
-    WorkflowStep("Gates and reviews", "Record gate outcomes and review events."),
+    WorkflowStep(
+        "Runtime loop",
+        "Run `wio next`, then `wio context <work> <action> "
+        "<stage>`, perform the work, run `wio trailers <work> <action> <stage> "
+        "...`, commit with those trailers, and run `wio next` again. Use "
+        "`wio trailers none` outside a Work and `wio trailers fold` for "
+        "squash-merge pull requests.",
+    ),
+    WorkflowStep(
+        "State boundaries",
+        "Work contracts are static specs in git; progress "
+        "is in `Wio-*` git commit trailers read by `wio next`. The per-clone "
+        "JSONL event log is outside the repo under `$WIO_HOME/log/` "
+        "(`~/.agents/wio/log/` by default) and always records set `WIO_*` "
+        "environment variables.",
+    ),
+    WorkflowStep(
+        "Gates and reviews",
+        "`wio trailers <work> <action> <stage> --result "
+        "<r>` prints commit trailers and records a clone log review event; "
+        "once committed it advances `wio next`. `wio log review` only records "
+        "a clone log event: it prints no trailers and does not advance `wio next`. "
+        '`WIO_AUTO` bypasses unconfirmed `judge = "human"` gates without forging '
+        "`Wio-Judge: human` commits; agent-judged gates and explicit non-`pass` "
+        "records remain enforced.",
+    ),
 )
 
 _COMMANDS: dict[str, CommandDescription] = {
@@ -121,6 +158,14 @@ _COMMANDS: dict[str, CommandDescription] = {
             "This command has no `--json` flag.",
             "Resolves inherited sections from ancestor contracts automatically.",
             "Selects rulesets matching the Work's roots and the stage's rule filter.",
+            (
+                "Delivers stage `goal` text, `SKILL.md` guidance for `skill` stages, "
+                'or human-approval guidance for `judge = "human"` stages.'
+            ),
+            (
+                "Checks `.agents/wio/wio.lock` non-blockingly: drift warnings go to "
+                "stderr and do not prevent exit 0."
+            ),
             (
                 'When `WIO_AUTO` is enabled, `judge = "human"` stage guidance '
                 "reflects active bypass; invalid `WIO_AUTO` values fail with exit 2."
@@ -225,6 +270,10 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "(file, directory, or symbolic link) and fails with exit 2."
             ),
             "This command has no `--json` flag.",
+            (
+                "Writes a minimal valid `.agents/wio/config.toml` with "
+                "`[works.defaults.actions]`."
+            ),
             "Deterministic UTF-8 TOML with LF line endings and no timestamps.",
             "Exits 2 without creating `.agents/wio/` outside a git repository.",
         ),
@@ -252,6 +301,11 @@ _COMMANDS: dict[str, CommandDescription] = {
             "This command has no `--json` flag.",
             "Deterministic version-1 TOML with sorted entries and LF line endings.",
             "`wio lock` never writes `.agents/wio/wio.lock` when config is invalid.",
+            (
+                "`wio lock check` exits 1 on drift or a missing or malformed lockfile, "
+                "and 2 on invalid config; `wio context` checks the lockfile "
+                "non-blockingly."
+            ),
         ),
     ),
     "log": CommandDescription(
@@ -271,12 +325,19 @@ _COMMANDS: dict[str, CommandDescription] = {
             ),
         ),
         invariants=(
-            "Events are stored per clone outside the working tree.",
+            (
+                "Events are stored per clone outside the repo under `$WIO_HOME/log/` "
+                "(`~/.agents/wio/log/` by default)."
+            ),
             (
                 "Set `WIO_*` environment variables are always recorded in event "
                 "envelopes regardless of `log.record_env_vars`."
             ),
             "`review` validates the work, action, stage and result before recording.",
+            (
+                "`log review` auto-resolves the reviewed commit from git history; it "
+                "prints no commit trailers and does not advance `wio next`."
+            ),
         ),
     ),
     "next": CommandDescription(
@@ -294,6 +355,19 @@ _COMMANDS: dict[str, CommandDescription] = {
         ),
         invariants=(
             "Read-only: never writes to the working tree, git repository, or log.",
+            (
+                "Reads progress only from git commit `Wio-*` trailers, never the "
+                "working tree or event log."
+            ),
+            (
+                "A non-`pass` gate result proposes redoing the preceding stage, or "
+                "retrying the gate itself if it is the first stage."
+            ),
+            (
+                'A `judge = "human"` gate requires `Wio-Judge: human` with '
+                "`Wio-Result: pass` to advance unless bypassed while unconfirmed."
+            ),
+            "Skips `on_demand` actions unless already started in git history.",
             (
                 "Ignores `Wio-*` records from reverted commits "
                 "(restoring revert-of-revert)."
@@ -404,7 +478,17 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "outside a Work)."
             ),
             "This command has no `--json` flag.",
-            "Gate commits record `Wio-Result` and `Wio-Judge`.",
+            (
+                "`--result` is required on gates and forbidden on non-gates. "
+                "`--judge` accepts `human` or `agent`, defaults to `agent` with "
+                "`--result`, and is refused without `--result`."
+            ),
+            "`--result` or `--cite` also writes a review event to the clone log.",
+            (
+                "`check --require` exempts git-generated subjects beginning `Merge `, "
+                "`Revert `, `Reapply `, `fixup! `, or `squash! `; `check` without "
+                "`--require` checks pull request bodies or ranges leniently."
+            ),
         ),
     ),
 }

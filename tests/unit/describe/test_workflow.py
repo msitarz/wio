@@ -5,7 +5,12 @@ from dataclasses import FrozenInstanceError, asdict
 
 import pytest
 
-from wio.describe import EngineDescription, WorkflowStep, describe_engine
+from wio.describe import (
+    EngineDescription,
+    WorkflowStep,
+    describe_command,
+    describe_engine,
+)
 
 
 def test_engine_description_workflow_defaults_to_empty_and_is_frozen() -> None:
@@ -42,25 +47,128 @@ def test_engine_description_workflow_defaults_to_empty_and_is_frozen() -> None:
         step.name = "Mutated"  # type: ignore[misc]
 
 
-@pytest.mark.skip(reason="Stub for y89xkf AC-1 implementation")
 def test_describe_engine_concepts_define_action_and_stage_accurately() -> None:
-    """AC-1: Action and Stage concepts match config and next-state semantics."""
-    # Given the live engine description
-    # When inspecting concepts for Action and Stage
-    # Then Action states actions are project-configured and Stage covers gate rules
+    """Action and Stage describe project configuration and gate constraints."""
+    # Given the engine overview
+    engine = describe_engine()
+    # When looking up its action and stage concepts
+    concepts = {item.name: item.summary for item in engine.concepts}
+    # Then they describe configuration and the different gate requirements
+    assert "[actions]" in concepts["Action"]
+    assert "no actions are built in" in concepts["Action"]
+    for term in (
+        "gate = true",
+        "result",
+        'session = "fresh"',
+        'judge = "human"',
+        "goal",
+        "skill",
+        "WIO_AUTO",
+    ):
+        assert term in concepts["Stage"]
 
 
-@pytest.mark.skip(reason="Stub for y89xkf AC-2 implementation")
 def test_describe_engine_workflow_covers_bootstrap_loop_boundaries_and_gates() -> None:
-    """AC-2: Engine overview workflow covers bootstrap, loop, boundaries, and gates."""
-    # Given the live engine description
-    # When inspecting engine.workflow
-    # Then it covers bootstrap, runtime loop, state boundaries, and gates/reviews
+    """The workflow covers setup, progression, state, and review semantics."""
+    # Given the engine overview
+    engine = describe_engine()
+    # When looking up workflow sections
+    steps = {step.name: step.summary for step in engine.workflow}
+    # Then each section explains the relevant operations and state
+    for term in (
+        "wio init",
+        "[works.defaults.actions]",
+        "wio contracts new",
+        "templates",
+        "rulesets",
+        "roots",
+        "wio lock",
+    ):
+        assert term in steps["Bootstrap"]
+    for term in (
+        "wio next",
+        "wio context",
+        "wio trailers",
+        "commit",
+        "wio trailers none",
+        "wio trailers fold",
+    ):
+        assert term in steps["Runtime loop"]
+    for term in (
+        "static",
+        "git commit trailers",
+        "$WIO_HOME/log/",
+        "~/.agents/wio/log/",
+        "WIO_*",
+    ):
+        assert term in steps["State boundaries"]
+    for term in (
+        "--result",
+        "wio log review",
+        "does not advance",
+        "WIO_AUTO",
+        "Wio-Judge: human",
+        "agent-judged",
+        "non-`pass`",
+    ):
+        assert term in steps["Gates and reviews"]
 
 
-@pytest.mark.skip(reason="Stub for y89xkf AC-3 implementation")
 def test_describe_command_invariants_cover_workflow_commands() -> None:
-    """AC-3: Command invariants cover init, next, context, log, trailers, and lock."""
-    # Given the command descriptor registry
-    # When describing init, next, context, log, trailers, and lock
-    # Then each command's invariants match live behavioral semantics
+    """Workflow commands expose their key operational guarantees."""
+    # Given the workflow commands and their required semantics
+    expected = {
+        "init": ("[works.defaults.actions]", "overwrites", "outside a git"),
+        "next": (
+            "git commit `Wio-*`",
+            "working tree or event log",
+            "preceding",
+            "first stage",
+            "Wio-Judge: human",
+            "Wio-Result: pass",
+            "WIO_AUTO",
+            "non-`pass`",
+            "on_demand",
+        ),
+        "context": (
+            "wio.lock",
+            "non-blockingly",
+            "stderr",
+            "exit 0",
+            "goal",
+            "SKILL.md",
+            "human",
+            "WIO_AUTO",
+        ),
+        "log": (
+            "$WIO_HOME/log/",
+            "~/.agents/wio/log/",
+            "WIO_*",
+            "log.record_env_vars",
+            "git history",
+            "does not advance",
+        ),
+        "trailers": (
+            "required on gates",
+            "forbidden on non-gates",
+            "--judge",
+            "defaults to `agent`",
+            "--cite",
+            "review event",
+            "--require",
+            "Merge ",
+            "Revert ",
+            "Reapply ",
+            "fixup! ",
+            "squash! ",
+        ),
+        "lock": ("exits 1", "malformed", "2 on invalid config", "non-blockingly"),
+    }
+    # When describing each command
+    descriptions = {
+        name: " ".join(describe_command(name).invariants) for name in expected
+    }
+    # Then every required behavioral distinction is exposed
+    for name, terms in expected.items():
+        for term in terms:
+            assert term in descriptions[name], (name, term)
