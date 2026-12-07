@@ -125,9 +125,10 @@ adds a `ReferenceTable` describing template file structure.
 
 - Covers metadata block forms starting on line 1 (`<!-- wio\n...\n-->` or
   `+++\nwio = 1\n...\n+++`).
-- Lists allowed template metadata keys (`kind` [required], `shape` [`leaf` or
-  `parent`], `description`, `[actions]`, `[contract]`) and states that `name`
-  is forbidden because the filename without `.md` is the template name.
+- Lists allowed template metadata keys (`kind` [required], `shape` [free string,
+  such as `leaf` or `parent`], `description`, `[actions]`, `[contract]`) and
+  states that `name` is forbidden because the filename without `.md` is the
+  template name.
 - States that heading directives are read on level-2 (`##`) headings only.
 
 ### **AC-4** `wio describe rules` documents layout, schemas, and precedence
@@ -167,6 +168,29 @@ derived from `wio.formats.rendering.KEYS` and shared trailer constants.
   prefixes (`Merge `, `Revert `, `Reapply `, `fixup! `, `squash! `).
 - A unit test verifies that the rendered trailer key entries stay synchronized
   with `wio.formats.rendering.KEYS` in order.
+
+### **AC-6** Shared schema constants live in `wio.formats` and `wio.models`
+
+Every schema constant referenced by `wio.describe` reference tables is defined
+once in `wio.formats` or `wio.models` and imported by both its owning component
+and `wio.describe` rather than duplicated as literals in
+`src/wio/describe/registry.py`.
+
+- Shared constants moved or exposed in `wio.formats` or `wio.models` cover:
+  - automatic skill directories (`.agents/skills`, `.claude/skills`) and
+    special reference tokens (`@work`, `@dependencies:`, `@descendants:`,
+    `@descendants`, shared with `wio.config`, `wio.contracts`, and `wio.next`),
+  - contract metadata keys and reserved id `none` (shared with `wio.contracts`),
+  - template metadata keys (shared with `wio.templates`),
+  - default rules directory `.agents/wio/rules`, `ruleset.toml` manifest keys,
+    and rule metadata keys (shared with `wio.rules`),
+  - `wio.formats.rendering.KEYS` and exempt git commit subject prefixes (shared
+    with `wio.trailers`),
+  - built-in log harnesses from `wio.models.config.Log` (shared with
+    `wio.config`).
+- Unit tests in `tests/unit/describe/` verify that `wio.describe` reference
+  table entries derive from those shared constants and stay synchronized with
+  them, and `tach check` confirms `wio.describe` imports no sibling component.
 
 ## Additional context
 
