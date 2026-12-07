@@ -38,6 +38,29 @@ command and generic follow-up advice, or reports the Work's state.
 With action guidance, a ready stage also carries its action's prolog, and a
 completed action can surface its epilog alongside the Work's current status.
 
+The successful delivery paths below show where the retirement instruction and
+the configured pipeline diverge today, and where the proposed epilog preview
+fits before retirement.
+
+```mermaid
+flowchart TD
+    subgraph baseline["Baseline at 5c137a9"]
+        B["docs-review pass"]
+        B --> BR["Stage guidance retires contracts"]
+        B --> BC["Both delivery presets still list confirm next"]
+    end
+    subgraph proposed["Proposed successful delivery"]
+        P{"Is confirm required?"}
+        P -->|Yes| D["Record docs-review pass and keep contracts"]
+        D --> CP["Preview epilog at confirm"]
+        CP --> CR["Record confirm pass and retire contracts"]
+        P -->|WIO_AUTO bypasses confirm| DP["Preview epilog at docs-review"]
+        DP --> DR["Record docs-review pass and retire contracts"]
+        CR --> PR["Open or update the delivery PR"]
+        DR --> PR
+    end
+```
+
 ## Acceptance criteria
 
 ### **AC-1** Actions accept optional guidance
