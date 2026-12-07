@@ -128,6 +128,8 @@ Running `wio init` (via `describe() -> InitSpec` and
 repository without `.agents/wio/config.toml` creates the minimal config file
 (creating `.agents/wio/` as needed) and exits `0`.
 
+#### Initialize a fresh git repository
+
 - **Given** a git repository with no `.agents/wio/config.toml`.
 - **When** `wio init` runs.
 - **Then** `.agents/wio/config.toml` is written with LF line endings and
@@ -148,16 +150,24 @@ repository without `.agents/wio/config.toml` creates the minimal config file
 `wio init` never overwrites an existing configuration and fails cleanly with
 exit code `2` and empty stdout whenever preconditions are not met.
 
+#### Existing config file, directory, or symlink
+
 - **Given** `.agents/wio/config.toml` already exists (as a regular file,
   directory, or symbolic link).
 - **When** `wio init` runs.
 - **Then** `InitCommand` raises `WioError` (exiting `2`), prints an error
   naming `.agents/wio/config.toml` on stderr, writes nothing to stdout, and
   leaves the existing path untouched.
+
+#### Outside a git repository
+
 - **Given** the working directory is outside any git repository.
 - **When** `wio init` runs.
 - **Then** it exits `2` with a repository error on stderr, writes nothing to
   stdout, and creates no `.agents/wio/` directory.
+
+#### Unsupported CLI flags
+
 - **Given** an unsupported option such as `--migrate`, `--force`, or `--json`.
 - **When** `wio init` runs.
 - **Then** argument parsing rejects the flag and exits `2`.
