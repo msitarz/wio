@@ -2,7 +2,7 @@
 id = "y89xkf"
 template = "feature.leaf"
 roots = ["wio"]
-depends_on = ["qpwkxp", "kj04wz"]
+depends_on = ["qpwkxp"]
 -->
 
 # Engine overview workflow model and command semantics
@@ -136,7 +136,7 @@ introduced by `qpwkxp` and `kj04wz`).
   a git repository.
 - **`next`** ([next/state.py](../../../../../src/wio/next/state.py), which
   evaluates Work readiness, and
-  [kj04wz](../../human-gate-bypass-wio-auto/README.md), which specifies
+  [next/README.md](../../../../../src/wio/next/README.md), which documents
   `WIO_AUTO` bypass): invariants state that `wio next` reads progress only from
   git commit `Wio-*` trailers (never the working tree or event log), that a
   gate result other than `pass` proposes redoing the preceding stage when a
@@ -181,7 +181,7 @@ introduced by `qpwkxp` and `kj04wz`).
 
 - Parent contract [7hhak8](../README.md) defines the inherited offline,
   determinism, and `tach.toml` constraints.
-- Prerequisite Works
-  [qpwkxp](../../minimal-project-initialization-wio-init/README.md) and
-  [kj04wz](../../human-gate-bypass-wio-auto/README.md) establish `wio init`
-  and `WIO_AUTO` / `WIO_*` logging before `y89xkf` is delivered.
+- Prerequisite Work
+  [qpwkxp](../../minimal-project-initialization-wio-init/README.md) and retired
+  Work `kj04wz` establish `wio init` and `WIO_AUTO` / `WIO_*` logging before
+  `y89xkf` is delivered.

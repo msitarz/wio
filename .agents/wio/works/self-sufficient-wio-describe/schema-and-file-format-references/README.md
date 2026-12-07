@@ -2,7 +2,7 @@
 id = "16qthq"
 template = "feature.leaf"
 roots = ["wio"]
-depends_on = ["kj04wz"]
+depends_on = []
 -->
 
 # Code-derived schema and file-format reference tables
@@ -205,6 +205,5 @@ and `wio.describe` rather than duplicated as literals in
 
 - Parent contract [7hhak8](../README.md) defines the inherited offline,
   determinism, and `tach.toml` constraints.
-- Prerequisite Work [kj04wz](../../human-gate-bypass-wio-auto/README.md)
-  introduces `WIO_AUTO` and unconditional `WIO_*` event-log recording before
-  `16qthq` is delivered.
+- Retired prerequisite Work `kj04wz` introduced `WIO_AUTO` and unconditional
+  `WIO_*` event-log recording before `16qthq` is delivered.
