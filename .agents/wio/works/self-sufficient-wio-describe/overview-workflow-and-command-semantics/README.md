@@ -2,7 +2,7 @@
 id = "y89xkf"
 template = "feature.leaf"
 roots = ["wio"]
-depends_on = ["qpwkxp", "kj04wz"]
+depends_on = ["kj04wz"]
 -->
 
 # Engine overview workflow model and command semantics
@@ -128,9 +128,8 @@ invariants for `init`, `next`, `context`, `log`, `trailers`, and `lock`
 matching the live component logic (preserving and aligning with the invariants
 introduced by `qpwkxp` and `kj04wz`).
 
-- **`init`**
-  ([qpwkxp](../../minimal-project-initialization-wio-init/README.md), which
-  specifies `wio init`): invariants state that `wio init` writes a minimal
+- **`init`** ([init/README.md](../../../../../src/wio/init/README.md), which
+  documents `wio init`): invariants state that `wio init` writes a minimal
   valid `.agents/wio/config.toml` with `[works.defaults.actions]` and refuses
   without overwriting when `.agents/wio/config.toml` already exists or outside
   a git repository.
@@ -181,7 +180,6 @@ introduced by `qpwkxp` and `kj04wz`).
 
 - Parent contract [7hhak8](../README.md) defines the inherited offline,
   determinism, and `tach.toml` constraints.
-- Prerequisite Works
-  [qpwkxp](../../minimal-project-initialization-wio-init/README.md) and
+- Retired prerequisite Work `qpwkxp` and prerequisite Work
   [kj04wz](../../human-gate-bypass-wio-auto/README.md) establish `wio init`
   and `WIO_AUTO` / `WIO_*` logging before `y89xkf` is delivered.

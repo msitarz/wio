@@ -2,7 +2,7 @@
 id = "7hhak8"
 template = "feature.parent"
 roots = ["@descendants"]
-depends_on = ["qpwkxp", "kj04wz"]
+depends_on = ["kj04wz"]
 -->
 
 # Self-sufficient wio describe for agents
@@ -207,8 +207,7 @@ future CLI or schema changes preserve parity.
 - Existing `wio` terminology is defined in
   [GLOSSARY.md](../../../../GLOSSARY.md), which establishes canonical names
   shared across code, docs, and contracts.
-- Prerequisite Work
-  [qpwkxp](../minimal-project-initialization-wio-init/README.md) defines
-  `wio init` and registers it in `wio.describe`, and prerequisite Work
+- Retired prerequisite Work `qpwkxp` defined `wio init` and registered it in
+  `wio.describe`, and prerequisite Work
   [kj04wz](../human-gate-bypass-wio-auto/README.md) defines `WIO_AUTO`
   human-gate bypass and unconditional `WIO_*` event-log recording.

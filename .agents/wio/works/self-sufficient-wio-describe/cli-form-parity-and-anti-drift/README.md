@@ -2,7 +2,7 @@
 id = "fzzxm7"
 template = "feature.leaf"
 roots = ["wio"]
-depends_on = ["qpwkxp"]
+depends_on = []
 -->
 
 # CLI form parity and parser-backed anti-drift checks
@@ -182,6 +182,5 @@ nonexistent options or subcommands.
 
 - Parent contract [7hhak8](../README.md) defines the inherited offline,
   determinism, and `tach.toml` constraints.
-- Prerequisite Work
-  [qpwkxp](../../minimal-project-initialization-wio-init/README.md) introduces
-  `wio init` before `fzzxm7` is delivered.
+- Retired prerequisite Work `qpwkxp` introduced `wio init` before `fzzxm7` is
+  delivered.
