@@ -10,9 +10,9 @@ depends_on = []
 ## Purpose
 
 Starting a `wio` project currently requires hand-authoring
-`.agents/wio/config.toml` before any command can run, so `wio init` writes a
-minimal, valid configuration with `[works.defaults.actions]` so users and
-agents can begin creating and advancing Works in one command.
+`.agents/wio/config.toml` before any project command can run, so `wio init`
+writes a minimal, valid configuration with `[works.defaults.actions]` so users
+and agents can begin creating and advancing Works in one command.
 
 ## Goals
 
@@ -31,7 +31,8 @@ agents can begin creating and advancing Works in one command.
   adopting existing specification files.
 - Scaffolding starter templates, rulesets, skills, Work contracts, or
   `.agents/wio/wio.lock`.
-- Providing a `--force` flag to overwrite an existing `.agents/wio/config.toml`.
+- Providing a `--force` flag to overwrite an existing `.agents/wio/config.toml`
+  or a `--json` flag (the created path is always fixed, matching `wio lock`).
 
 ## Assumptions
 
@@ -41,15 +42,13 @@ agents can begin creating and advancing Works in one command.
   "review"]`), requiring no templates, rulesets, or skills.
 - **A-2**: `wio init` is strictly non-destructive and provides no `--force`
   overwrite flag, matching `wio contracts new` and `wio rules new`.
-- **A-3**: `wio init` accepts an optional `--json` flag that writes a
-  single-line JSON object `{"path":".agents/wio/config.toml"}` to stdout.
 
 ## Mechanisms
 
 - `wio.init` (new component under `src/wio/init/`, registered in
   [tach.toml](../../../../tach.toml), which enforces package boundaries):
   provides `InitSpec`, `InitCommand`, and deterministic minimal config text
-  generation using only `wio.io` ports, `wio.formats`, and `wio.errors`.
+  generation using only `wio.io` ports and `wio.errors`.
 - `wio.cli.table` ([table.py](../../../../src/wio/cli/table.py), which wires
   CLI subcommands lazily): adds `"init"` to `Component` and `COMMANDS`,
   connecting `InitCommand` to `GitRepository` and `LocalFileSystem`.
@@ -60,11 +59,11 @@ agents can begin creating and advancing Works in one command.
   [test_describe_sync.py](../../../../tests/tooling/test_describe_sync.py)
   (which enforces CLI-to-descriptor sync) stay aligned.
 
-The new `wio.init` component boundary in `tach.toml`, CLI invocation
-`wio init [--json]`, non-destructive refusal behavior, and valid minimal config
-output are required; internal module layout inside `src/wio/init/` and the
-exact prose wording of starter stage goals and comments in the generated TOML
-are provisional.
+The new `wio.init` component boundary in `tach.toml`, bare CLI invocation
+`wio init`, non-destructive refusal behavior, and valid minimal config output
+are required; internal module layout inside `src/wio/init/` and the exact
+prose wording of starter stage goals, comments in the generated TOML, and
+stdout confirmation line are provisional.
 
 ## Constraints
 
@@ -93,12 +92,10 @@ flowchart LR
     describe["wio.describe"]
     ioadapters["wio.io.adapters"]
     io["wio.io"]
-    formats["wio.formats"]
     errors["wio.errors"]
     cli --> describe
     cli --> ioadapters
     ioadapters --> io
-    describe --> formats
     describe --> errors
 ```
 
@@ -111,16 +108,13 @@ flowchart LR
     describe["wio.describe (changed)"]
     ioadapters["wio.io.adapters"]
     io["wio.io"]
-    formats["wio.formats"]
     errors["wio.errors"]
     cli --> init
     cli --> describe
     cli --> ioadapters
     ioadapters --> io
     init -- "ports" --> io
-    init --> formats
     init --> errors
-    describe --> formats
     describe --> errors
 ```
 
@@ -128,10 +122,11 @@ flowchart LR
 
 ### **AC-1** `wio init` writes a minimal valid config usable immediately
 
-Running `wio init [--json]` (via `describe() -> InitSpec` and
-`InitCommand.run(self, args: Namespace, stdio: Stdio) -> int` in `wio.init`)
-inside a git repository without `.agents/wio/config.toml` creates the minimal
-config file (creating `.agents/wio/` as needed) and exits `0`.
+Running `wio init` (via `describe() -> InitSpec` and
+`InitCommand(repository: Repository, files: FileSystem)` with
+`run(self, args: Namespace, stdio: Stdio) -> int` in `wio.init`) inside a git
+repository without `.agents/wio/config.toml` creates the minimal config file
+(creating `.agents/wio/` as needed) and exits `0`.
 
 - **Given** a git repository with no `.agents/wio/config.toml`.
 - **When** `wio init` runs.
@@ -145,9 +140,8 @@ config file (creating `.agents/wio/` as needed) and exits `0`.
   passes `wio contracts check` (`0`), causes `wio next` to propose
   `deliver / implement`, and allows `wio context <id> deliver implement` and
   `wio trailers <id> deliver implement` to exit `0`.
-- **And** stdout prints `Created .agents/wio/config.toml.\n` in text mode, or
-  single-line JSON `{"path":".agents/wio/config.toml"}\n` (encoded with
-  `wio.formats.encode_json`) when `--json` is passed.
+- **And** stdout prints one confirmation line naming `.agents/wio/config.toml`
+  and ending in a single newline.
 
 ### **AC-2** `wio init` refuses existing config, invalid flags, and non-repo dirs
 
@@ -156,7 +150,7 @@ exit code `2` and empty stdout whenever preconditions are not met.
 
 - **Given** `.agents/wio/config.toml` already exists (as a regular file,
   directory, or symbolic link).
-- **When** `wio init` or `wio init --json` runs.
+- **When** `wio init` runs.
 - **Then** `InitCommand` raises `WioError` (exiting `2`), prints an error
   naming `.agents/wio/config.toml` on stderr, writes nothing to stdout, and
   leaves the existing path untouched.
@@ -164,7 +158,7 @@ exit code `2` and empty stdout whenever preconditions are not met.
 - **When** `wio init` runs.
 - **Then** it exits `2` with a repository error on stderr, writes nothing to
   stdout, and creates no `.agents/wio/` directory.
-- **Given** an unsupported option such as `--migrate` or `--force`.
+- **Given** an unsupported option such as `--migrate`, `--force`, or `--json`.
 - **When** `wio init` runs.
 - **Then** argument parsing rejects the flag and exits `2`.
 
@@ -180,9 +174,9 @@ components.
   `depends_on = ["wio.models", "wio.formats", "wio.io", "wio.env", "wio.ports",
   "wio.errors"]` and adds `"wio.init"` to `wio.cli` and `tests.unit` /
   `tests.integration`.
-- `wio describe` lists `init`, `wio describe init` documents
-  `wio init [--json]` and its non-overwrite invariant, and
-  `pytest tests/tooling/test_describe_sync.py` and `tach check` exit `0`.
+- `wio describe` lists `init`, `wio describe init` documents `wio init` and its
+  non-overwrite invariant, and `pytest tests/tooling/test_describe_sync.py` and
+  `tach check` exit `0`.
 
 ## Additional context
 
