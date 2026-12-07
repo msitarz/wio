@@ -5,12 +5,12 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
 from wio.formats.after_ref import ScopedRef, parse_after_ref
+from wio.next.history import EffectiveRecord
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
     from wio.models.config import Config, Stage
-    from wio.next.history import EffectiveRecord
 
 type WorkStatus = Literal["ready", "blocked", "done"]
 """Whether a Work has a ready next step, is blocked, or has finished all actions."""
@@ -162,7 +162,7 @@ def evaluate_next(
             step,
             epilogs=_epilogs(
                 step,
-                raw_by_id[step.work_id],
+                raw_by_id[step.work_id].work,
                 records,
                 config,
                 descendants_by_work[step.work_id],
@@ -175,7 +175,7 @@ def evaluate_next(
 
 def _epilogs(
     step: NextStep,
-    raw: _RawWorkState,
+    work: WorkSummary,
     records: Sequence[EffectiveRecord],
     config: Config,
     descendants: frozenset[str],
@@ -183,8 +183,95 @@ def _epilogs(
     auto: bool,
 ) -> tuple[ActionEpilog, ...]:
     """Return an available handoff before any preview for the proposed stage."""
-    del step, raw, records, config, descendants, auto
-    return ()
+    available = _available_epilog(work, records, config, descendants, auto=auto)
+    preview = _epilog_preview(step, work, records, config, descendants, auto=auto)
+    return tuple(epilog for epilog in (available, preview) if epilog is not None)
+
+
+def _latest_fresh_action(
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> str | None:
+    """Find the action of the latest non-stale record in a current pipeline."""
+    cutoffs = {
+        action: _action_cutoff(work, action, records, config, descendants)
+        for action in work.pipelines
+    }
+    for index in range(len(records) - 1, -1, -1):
+        record = records[index]
+        if (
+            record.work == work.id
+            and record.stage in work.pipelines.get(record.action, ())
+            and index > cutoffs[record.action]
+        ):
+            return record.action
+    return None
+
+
+def _available_epilog(
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool,
+) -> ActionEpilog | None:
+    """Offer the latest effective action's epilog if its run is complete."""
+    name = _latest_fresh_action(work, records, config, descendants)
+    action = config.actions.get(name) if name is not None else None
+    if name is None or action is None or action.epilog is None:
+        return None
+    if _handoff_complete(work, name, records, config, descendants, auto=auto):
+        return ActionEpilog(name, action.epilog, available=True)
+    return None
+
+
+def _epilog_preview(
+    step: NextStep,
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool,
+) -> ActionEpilog | None:
+    """Preview handoff only if a successful record would complete the action."""
+    if step.status != "ready" or step.action is None or step.stage is None:
+        return None
+    action = config.actions.get(step.action)
+    if action is None or action.epilog is None:
+        return None
+    success = EffectiveRecord(
+        commit="",
+        work=work.id,
+        action=step.action,
+        stage=step.stage,
+        result="pass" if step.gate else None,
+        judge=step.judge,
+    )
+    if _handoff_complete(
+        work, step.action, (*records, success), config, descendants, auto=auto
+    ):
+        return ActionEpilog(step.action, action.epilog, available=False)
+    return None
+
+
+def _handoff_complete(
+    work: WorkSummary,
+    action: str,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool,
+) -> bool:
+    """Check handoff eligibility using the same stage and gate rules as readiness."""
+    stages = work.pipelines[action]
+    fresh = _fresh_records(work, action, records, config, descendants)
+    run = _latest_cycle(fresh, stages) if config.actions[action].on_demand else fresh
+    return bool(run) and _evaluate_action(stages, run, config, auto=auto) is None
 
 
 def _children_map(works: Sequence[WorkSummary]) -> dict[str, tuple[str, ...]]:
@@ -390,16 +477,27 @@ def _fresh_records(
     descendants: frozenset[str],
 ) -> tuple[EffectiveRecord, ...]:
     """Return records for `(work.id, action_name)` after any invalidating record."""
-    rules = (
-        config.actions[action_name].invalidated_by
-        if action_name in config.actions
-        else ()
-    )
-    cutoff = _invalidation_cutoff(work, rules, records, descendants)
+    cutoff = _action_cutoff(work, action_name, records, config, descendants)
     return tuple(
         rec
         for idx, rec in enumerate(records)
         if idx > cutoff and rec.work == work.id and rec.action == action_name
+    )
+
+
+def _action_cutoff(
+    work: WorkSummary,
+    action_name: str,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> int:
+    """Return the index after which this action's records count."""
+    action = config.actions.get(action_name)
+    return (
+        _invalidation_cutoff(work, action.invalidated_by, records, descendants)
+        if action and action.invalidated_by
+        else -1
     )
 
 

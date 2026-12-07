@@ -82,4 +82,8 @@ class NextCommand:
 
 def _visible_steps(steps: Sequence[NextStep]) -> tuple[NextStep, ...]:
     """Collect ready Works and other Works with an available handoff."""
-    return tuple(step for step in steps if step.status == "ready" or step.epilogs)
+    return tuple(
+        step
+        for step in steps
+        if step.status == "ready" or any(epilog.available for epilog in step.epilogs)
+    )
