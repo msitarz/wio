@@ -12,7 +12,8 @@ depends_on = []
 Autonomous or unattended agent runs currently stall at every `judge = "human"`
 gate because `wio next` requires a `Wio-Judge: human` commit record to advance,
 so the `WIO_AUTO` environment variable lets callers opt in to bypassing human
-approval gates without forging `Wio-Judge: human` trailers in git history.
+approval gates without forging `Wio-Judge: human` trailers in git history while
+always recording set `WIO_*` variables in the event log for auditability.
 
 ## Goals
 
@@ -24,7 +25,10 @@ approval gates without forging `Wio-Judge: human` trailers in git history.
   forged `Wio-Judge: human` records in git history.
 - Running `wio context` on a `judge = "human"` stage while `WIO_AUTO` is active
   reports that the human gate is bypassed instead of asking for driver
-  confirmation, and `wio describe` documents `WIO_AUTO`.
+  confirmation, and `wio describe` documents `WIO_AUTO` and `WIO_*` logging.
+- `wio.log` always records every set `WIO_*` environment variable (including
+  `WIO_AUTO`) in event envelopes regardless of `log.record_env_vars` so session
+  control state cannot be dropped by project config overrides.
 
 ## Non-Goals
 
@@ -33,6 +37,8 @@ approval gates without forging `Wio-Judge: human` trailers in git history.
   `Wio-Judge: human` records in `wio trailers` or `wio log review`.
 - Adding a persistent config setting in `.agents/wio/config.toml` or a CLI flag
   mirroring `WIO_AUTO`.
+- Recording arbitrary non-`WIO_*` environment variables outside `log.harnesses`
+  and `log.record_env_vars`.
 
 ## Assumptions
 
@@ -48,13 +54,17 @@ approval gates without forging `Wio-Judge: human` trailers in git history.
 - **A-3**: An explicit non-`pass` record (`fail` or `unknown`) on a
   `judge = "human"` gate in git history is not bypassed by `WIO_AUTO`, so an
   explicit rejection still triggers the normal back-edge.
+- **A-4**: `WIO_*` environment variables are reserved for `wio` control and
+  configuration state and never carry secrets, so unconditionally recording
+  every set `WIO_*` variable in `Envelope.ids` is safe.
 
 ## Mechanisms
 
-- `wio.env` ([ports.pyi](../../../../src/wio/env/ports.pyi), which declares
-  the `Environment` port): provides a runtime pure helper reading and
-  validating `WIO_AUTO` from `Environment.get("WIO_AUTO")` and raising
-  `WioError` on invalid values.
+- `wio.env` ([ports.pyi](../../../../src/wio/env/ports.pyi) and
+  [adapters.py](../../../../src/wio/env/adapters.py), which declare and
+  implement `Environment`): adds a prefix-scoped lookup method on `Environment`
+  for `WIO_*` variables and a runtime pure helper validating `WIO_AUTO` and
+  raising `WioError` on invalid values.
 - `wio.next` ([state.py](../../../../src/wio/next/state.py) and
   [command.py](../../../../src/wio/next/command.py), which evaluate Work
   readiness and run `wio next`): accepts `auto: bool = False` in
@@ -65,28 +75,34 @@ approval gates without forging `Wio-Judge: human` trailers in git history.
   bundles and render stage guidance): passes `Environment` into `Composition`
   so `Composition.compose` validates `WIO_AUTO` via `wio.env` and passes
   `auto: bool = False` into `stage_guidance`.
+- `wio.log` ([identify.py](../../../../src/wio/log/identify.py), which
+  collects session variables for `Envelope.ids`): merges every set `WIO_*`
+  variable from `Environment` into `SessionIdentity.ids` independent of
+  `log.record_env_vars`.
 - `wio.cli.table` ([table.py](../../../../src/wio/cli/table.py), which wires
   CLI commands): passes `ProcessEnvironment` into `NextCommand` in `_next()`
   and into `Composition` in `_context()`.
 - `wio.describe.registry`
   ([registry.py](../../../../src/wio/describe/registry.py), which documents
-  command invariants offline): updates `next` and `context` invariants to
-  document `WIO_AUTO`.
+  command invariants offline): updates `next`, `context`, and `log` invariants
+  to document `WIO_AUTO` and automatic `WIO_*` event logging.
 
 The `WIO_AUTO` value vocabulary, `evaluate_next(..., *, auto: bool = False)`
-bypass semantics, preservation of agent gates and non-`pass` records, and
-port-only environment access are required; the exact helper function name in
-`wio.env` and exact guidance prose in `wio.context` are provisional.
+bypass semantics, preservation of agent gates and non-`pass` records,
+unconditional recording of set `WIO_*` variables in `Envelope.ids`, and
+port-only environment access are required; the exact helper and prefix-method
+names in `wio.env` and exact guidance prose in `wio.context` are provisional.
 
 ## Constraints
 
-- `wio.next` and `wio.context` must read `WIO_AUTO` exclusively through the
-  `wio.env.ports.Environment` port (never `os.environ` directly) and add no new
-  cross-component dependencies in [tach.toml](../../../../tach.toml) (which
-  enforces package isolation); verified at the Work level by `tach check`,
-  unit tests injecting fake `Environment` adapters in `tests/unit/env/`,
-  `tests/unit/next/`, and `tests/unit/context/`, and review inspection of
-  `src/wio/next/` and `src/wio/context/`.
+- `wio.next`, `wio.context`, and `wio.log` must read `WIO_AUTO` and `WIO_*`
+  variables exclusively through the `wio.env.ports.Environment` port (never
+  `os.environ` directly) and add no new cross-component dependencies in
+  [tach.toml](../../../../tach.toml) (which enforces package isolation);
+  verified at the Work level by `tach check`, unit tests injecting fake
+  `Environment` adapters in `tests/unit/env/`, `tests/unit/next/`,
+  `tests/unit/context/`, and `tests/unit/log/`, and review inspection of
+  `src/wio/next/`, `src/wio/context/`, and `src/wio/log/`.
 - `wio next` must remain strictly read-only and deterministic for any fixed
   `(history, works, config, WIO_AUTO)` input, writing nothing to the working
   tree, git repository, or event log; verified at the Work level by unit tests
@@ -95,9 +111,9 @@ port-only environment access are required; the exact helper function name in
 ## Visuals
 
 Checked against `1be7443`. Only the affected packages and dependency edges
-across `wio.cli`, `wio.next`, `wio.context`, `wio.env`, and `wio.describe` are
-shown; proposed modifications are marked `(changed)` and new or updated edges
-are labeled.
+across `wio.cli`, `wio.next`, `wio.context`, `wio.log`, `wio.env`, and
+`wio.describe` are shown; proposed modifications are marked `(changed)` and
+new or updated edges are labeled.
 
 ### Before (`1be7443`)
 
@@ -106,13 +122,16 @@ flowchart LR
     cli["wio.cli (table)"]
     next["wio.next (NextCommand, evaluate_next)"]
     ctx["wio.context (Services, Composition, stage_guidance)"]
-    env["wio.env (ports)"]
+    log["wio.log (identify)"]
+    env["wio.env (ports, adapters)"]
     desc["wio.describe (registry)"]
     cli --> next
     cli --> ctx
+    cli --> log
     cli --> desc
     cli --> env
     ctx -- "ports (Services, delivery)" --> env
+    log -- "ports (identify, sink)" --> env
 ```
 
 ### After (proposed)
@@ -122,14 +141,17 @@ flowchart LR
     cli["wio.cli (table, changed)"]
     next["wio.next (NextCommand, evaluate_next, changed)"]
     ctx["wio.context (Services, Composition, stage_guidance, changed)"]
-    env["wio.env (ports, auto helper, changed)"]
+    log["wio.log (identify, changed)"]
+    env["wio.env (ports, adapters, auto helper, changed)"]
     desc["wio.describe (registry, changed)"]
     cli --> next
     cli --> ctx
+    cli --> log
     cli --> desc
     cli --> env
     next -- "ports & auto helper (new)" --> env
     ctx -- "ports & auto helper (changed)" --> env
+    log -- "ports with prefix lookup (changed)" --> env
 ```
 
 ## Acceptance criteria
@@ -218,10 +240,11 @@ reflects active `WIO_AUTO` bypass.
 - **When** `wio context <work> <action> <stage>` runs.
 - **Then** its stage guidance is unchanged.
 
-### **AC-4** `wio describe` documents `WIO_AUTO` on `next` and `context`
+### **AC-4** `wio describe` documents `WIO_AUTO` and automatic `WIO_*` logging
 
-`describe_command("next")` and `describe_command("context")` (in both text and
-`--json` output) document `WIO_AUTO` accurately offline.
+`describe_command("next")`, `describe_command("context")`, and
+`describe_command("log")` (in both text and `--json` output) document
+`WIO_AUTO` and automatic `WIO_*` event logging offline.
 
 - **Given** `wio describe next` (text and `--json`).
 - **When** invoked offline.
@@ -232,6 +255,41 @@ reflects active `WIO_AUTO` bypass.
 - **When** invoked offline.
 - **Then** its invariants state that `WIO_AUTO` adjusts `judge = "human"` stage
   guidance to reflect active bypass.
+- **Given** `wio describe log` (text and `--json`).
+- **When** invoked offline.
+- **Then** its invariants state that set `WIO_*` environment variables are
+  always recorded in event envelopes regardless of `log.record_env_vars`.
+
+### **AC-5** Event log always records set `WIO_*` variables regardless of config
+
+`wio.env.ports.Environment` adds `with_prefix(self, prefix: str) ->
+Mapping[str, str]` (method name provisional; implemented by
+`ProcessEnvironment` and test fakes), and `wio.log.identify.identify(log: Log,
+environment: Environment, stdio: Stdio) -> SessionIdentity` always merges every
+set `WIO_*` variable into `SessionIdentity.ids` (and thus `Envelope.ids`)
+regardless of `log.record_env_vars`.
+
+- **Given** `log.record_env_vars = ()` (empty) and `WIO_AUTO="1"`,
+  `WIO_HOME="/tmp/wio"`, and `SECRET_TOKEN="hunter2"` in the environment.
+- **When** `identify` runs (during `wio context`, `wio trailers --result`, or
+  `wio log review`).
+- **Then** `SessionIdentity.ids` (and the serialized event envelope) contains
+  `WIO_AUTO="1"` and `WIO_HOME="/tmp/wio"` in deterministic sorted key order
+  after any configured harness or `log.record_env_vars` entries, and does not
+  contain `SECRET_TOKEN`.
+- **Given** a `WIO_*` variable (such as `WIO_PREFER_HARNESS`) is already listed
+  in `log.harnesses` or `log.record_env_vars`.
+- **When** `identify` runs.
+- **Then** it appears once in its first-occurrence position without
+  duplication.
+- **Given** no `WIO_*` variable is set in the environment.
+- **When** `identify` runs.
+- **Then** no `WIO_*` key is added to `SessionIdentity.ids` and existing
+  harness and `log.record_env_vars` ordering is preserved.
+- **Given** `WIO_LOG="off"`.
+- **When** `LogSink.write` runs.
+- **Then** recording still short-circuits before calling `identify` and writes
+  no event.
 
 ## Additional context
 
@@ -240,3 +298,6 @@ reflects active `WIO_AUTO` bypass.
   documents `judge = "human"` gate constraints) and
   [src/wio/next/README.md](../../../../src/wio/next/README.md) (which
   documents how `wio next` evaluates gates and `Wio-Judge`).
+- Existing session identification and envelope recording rules live in
+  [src/wio/log/README.md](../../../../src/wio/log/README.md) (which documents
+  `Envelope.ids` and `log.record_env_vars`).
