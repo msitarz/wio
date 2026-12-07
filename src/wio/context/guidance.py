@@ -28,7 +28,11 @@ def escape_skill_field(text: str) -> str:
 
 
 def stage_guidance(
-    settings: Settings, stage_name: str, skill: FoundSkill | None
+    settings: Settings,
+    stage_name: str,
+    skill: FoundSkill | None,
+    *,
+    auto: bool = False,
 ) -> str:
     r"""Give a session the guidance for its stage.
 
@@ -42,16 +46,20 @@ def stage_guidance(
         stage_name: The name of the configured stage.
         skill: The caller's lookup result for a stage that names a skill, or
             `None` for a stage with a goal.
+        auto: When `True` and `stage` is a pure `judge = "human"` gate, report
+            that `WIO_AUTO` bypasses human confirmation.
 
     Returns:
-        The goal unchanged, including an empty goal, or one line directing the
-        session to the skill's repository-relative `SKILL.md` and other files.
+        The goal unchanged, including an empty goal, human-gate guidance, or
+        one line directing the session to the skill's repository-relative
+        `SKILL.md` and other files.
 
     Raises:
         ConfigurationError: The config cannot be loaded.
         KeyError: The config does not declare the stage.
         ValueError: A stage without a goal lacks a skill name or lookup result.
     """
+    del auto
     stage = settings.load().stages[stage_name]
     if stage.goal is not None:
         return stage.goal

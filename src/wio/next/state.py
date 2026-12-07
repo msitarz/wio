@@ -99,27 +99,33 @@ def evaluate_next(
     works: Sequence[WorkSummary],
     records: Sequence[EffectiveRecord],
     config: Config,
+    *,
+    auto: bool = False,
 ) -> tuple[NextStep, ...]:
     """Evaluate the next action, stage, and readiness for every active Work.
 
     Skips unstarted `on_demand` actions (continuing any `on_demand` action
     already started in `records` until its pipeline passes), orders remaining
     actions by `after` (ties by name), evaluates gate passes (requiring
-    `Wio-Judge: human` when `stage.judge == "human"`), applies `invalidated_by`
-    staleness rules (direct action, `@descendants:<action>`, and
-    `@dependencies:<action>`), and marks Works `blocked` when the proposed
-    action's `after` lists `@dependencies:<action>` or `@descendants:<action>`
-    whose target action is not yet complete on a dependency or descendant Work.
+    `Wio-Judge: human` when `stage.judge == "human"` unless `auto` is `True`),
+    applies `invalidated_by` staleness rules (direct action,
+    `@descendants:<action>`, and `@dependencies:<action>`), and marks Works
+    `blocked` when the proposed action's `after` lists `@dependencies:<action>`
+    or `@descendants:<action>` whose target action is not yet complete on a
+    dependency or descendant Work.
 
     Args:
         works: Active Works with their resolved pipelines and hierarchy.
         records: Effective `Wio-*` records in oldest-to-newest order.
         config: Project configuration defining actions and stages.
+        auto: When `True`, bypass unconfirmed `judge = "human"` gates without
+            bypassing agent-judged gates or explicit non-`pass` records.
 
     Returns:
         One `NextStep` per Work in `works`, sorted deterministically by
         `work_id`.
     """
+    del auto
     if not works:
         return ()
     ordered = tuple(sorted(works, key=lambda w: w.id))

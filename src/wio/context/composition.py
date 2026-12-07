@@ -15,6 +15,7 @@ from wio.models.bundle import CompiledBundle
 
 if TYPE_CHECKING:
     from wio.context.ports import Contracts, RuleSelection, SkillLookup, Topics
+    from wio.env.ports import Environment
     from wio.io.ports import FileSystem, Repository
     from wio.models.config import Config
     from wio.models.rules import Selection
@@ -34,6 +35,7 @@ class Composition:
         settings: Gives the config for the requested stage and rules section.
         repository: Finds the root of the repository.
         files: Reads the bytes of printed rules under that root.
+        environment: Optional environment port for `WIO_AUTO` validation.
     """
 
     contracts: Contracts
@@ -43,6 +45,7 @@ class Composition:
     settings: Settings
     repository: Repository
     files: FileSystem
+    environment: Environment | None = None
 
     def compose(self, work_id: str, action: str, stage: str) -> CompiledBundle:
         """Build the bundle and the identities needed to record it.

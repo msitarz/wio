@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from argparse import Namespace
     from collections.abc import Sequence
 
+    from wio.env.ports import Environment
     from wio.io.ports import History, Stdio
     from wio.next.state import WorkSummary
     from wio.ports import Settings
@@ -38,11 +39,13 @@ class NextCommand:
         settings: Read-only project settings port.
         history: Read-only git history port.
         works: Read-only active Works port.
+        environment: Optional environment port for `WIO_AUTO` validation.
     """
 
     settings: Settings
     history: History
     works: WorkSource
+    environment: Environment | None = None
 
     def run(self, args: Namespace, stdio: Stdio) -> int:
         """Evaluate and print ready Works or one requested Work's status.
