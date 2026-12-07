@@ -25,9 +25,6 @@ _ISOLATED_VARIABLES = frozenset(
         "GIT_CONFIG_COUNT",
         "GIT_CONFIG_PARAMETERS",
         "GIT_CONFIG_SYSTEM",
-        "WIO_HOME",
-        "WIO_LOG",
-        "WIO_PREFER_HARNESS",
         "CLAUDE_CODE_SESSION_ID",
         "CODEX_SESSION_ID",
         "CODEX_THREAD_ID",
@@ -56,7 +53,9 @@ def _inherited() -> dict[str, str]:
     return {
         key: value
         for key, value in os.environ.items()
-        if key not in _ISOLATED_VARIABLES and not key.startswith("GIT_TRACE")
+        if key not in _ISOLATED_VARIABLES
+        and not key.startswith("GIT_TRACE")
+        and not key.startswith("WIO_")
     }
 
 

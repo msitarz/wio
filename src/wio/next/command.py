@@ -4,6 +4,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
+from wio.env import auto_mode
 from wio.errors import WioError
 from wio.next.history import read_effective_records
 from wio.next.render import render_step, render_steps
@@ -13,6 +14,7 @@ if TYPE_CHECKING:
     from argparse import Namespace
     from collections.abc import Sequence
 
+    from wio.env.ports import Environment
     from wio.io.ports import History, Stdio
     from wio.next.state import WorkSummary
     from wio.ports import Settings
@@ -38,11 +40,13 @@ class NextCommand:
         settings: Read-only project settings port.
         history: Read-only git history port.
         works: Read-only active Works port.
+        environment: Optional environment port for `WIO_AUTO` validation.
     """
 
     settings: Settings
     history: History
     works: WorkSource
+    environment: Environment | None = None
 
     def run(self, args: Namespace, stdio: Stdio) -> int:
         """Evaluate and print ready Works or one requested Work's status.
@@ -56,11 +60,13 @@ class NextCommand:
             Exit code `0` on success.
 
         Raises:
-            WioError: If `args.work` names an unknown Work id.
+            WioError: If `args.work` names an unknown Work id, or if
+                `WIO_AUTO` is set to an invalid value.
         """
+        auto = auto_mode(self.environment) if self.environment is not None else False
         config = self.settings.load()
         records = read_effective_records(self.history, config.trailers.reader)
-        steps = evaluate_next(self.works.load(), records, config)
+        steps = evaluate_next(self.works.load(), records, config, auto=auto)
         work_id: str | None = args.work
         as_json: bool = args.json
         if work_id is None:

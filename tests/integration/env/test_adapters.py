@@ -108,6 +108,25 @@ def test_a_variable_is_read_as_it_is_at_the_time_of_the_call(
     assert (values, empty, again) == (["abc", None], "", "def")
 
 
+def test_with_prefix_returns_only_matching_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AC-5: `ProcessEnvironment.with_prefix` returns matching vars verbatim."""
+    # Given process variables with and without the requested prefix
+    monkeypatch.setenv("WIO_TEST_ALPHA", "1")
+    monkeypatch.setenv("WIO_TEST_EMPTY", "")
+    monkeypatch.setenv("OTHER_VAR", "ignored")
+    environment = adapters.ProcessEnvironment()
+
+    # When matching variables are queried by prefix
+    found = environment.with_prefix("WIO_TEST_")
+
+    # Then only matching names are returned with verbatim values
+    assert found["WIO_TEST_ALPHA"] == "1"
+    assert found["WIO_TEST_EMPTY"] == ""
+    assert "OTHER_VAR" not in found
+
+
 def test_the_clock_gives_seconds_since_the_epoch() -> None:
     """AC-2: a reading lies between the system's times around the call."""
     # Given the times that time.time() gives around the call

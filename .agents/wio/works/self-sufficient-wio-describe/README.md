@@ -2,7 +2,7 @@
 id = "7hhak8"
 template = "feature.parent"
 roots = ["@descendants"]
-depends_on = ["kj04wz"]
+depends_on = []
 -->
 
 # Self-sufficient wio describe for agents

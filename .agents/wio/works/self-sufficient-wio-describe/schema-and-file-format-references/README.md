@@ -2,7 +2,7 @@
 id = "16qthq"
 template = "feature.leaf"
 roots = ["wio"]
-depends_on = ["kj04wz"]
+depends_on = []
 -->
 
 # Code-derived schema and file-format reference tables

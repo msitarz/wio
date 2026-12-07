@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
 
@@ -17,6 +18,7 @@ class FakeEnvironment:
         variables: The values of set variables.
         errors: Failures keyed by variable name, with None for the directory.
         reads: Variable names queried in order, with None for a directory query.
+        prefix_reads: Prefix strings passed to `with_prefix` in call order.
     """
 
     directory: Path
@@ -24,6 +26,7 @@ class FakeEnvironment:
 
     errors: dict[str | None, Exception] = field(default_factory=dict)
     reads: list[str | None] = field(default_factory=list)
+    prefix_reads: list[str] = field(default_factory=list)
 
     def get(self, name: str) -> str | None:
         """Read a variable of the fake.
@@ -51,6 +54,22 @@ class FakeEnvironment:
         """
         self._record_read(None)
         return self.directory
+
+    def with_prefix(self, prefix: str) -> Mapping[str, str]:
+        """Return all set fake variables whose names start with `prefix`.
+
+        Args:
+            prefix: Variable name prefix to match.
+
+        Returns:
+            Mapping from matching variable name to its value.
+        """
+        self.prefix_reads.append(prefix)
+        matched: dict[str, str] = {}
+        for name in sorted(self.variables):
+            if name.startswith(prefix):
+                matched[name] = self.variables[name]
+        return matched
 
     def _record_read(self, name: str | None) -> None:
         """Record a query and raise any configured error.

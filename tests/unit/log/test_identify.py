@@ -164,7 +164,12 @@ def test_preference_resolves_nested_matches(
     identity, warnings = _identify(variables, log)
 
     # Then the preference determines the fields and unknown names are reported.
-    assert identity == SessionIdentity(*expected, ("claude-code", "codex"), _NESTED)
+    expected_ids = _NESTED | (
+        {"WIO_PREFER_HARNESS": override} if override is not None else {}
+    )
+    assert identity == SessionIdentity(
+        *expected, ("claude-code", "codex"), expected_ids
+    )
     if unknown is None:
         assert warnings == ""
     else:
@@ -209,7 +214,7 @@ def test_a_sole_match_wins_even_with_a_different_preference(override: str) -> No
 
     # Then Claude Code wins, with a warning for the unknown override.
     assert identity == SessionIdentity(
-        "claude-code", "c1", None, ("claude-code",), {"CLAUDE_CODE_SESSION_ID": "c1"}
+        "claude-code", "c1", None, ("claude-code",), variables
     )
     if override == "cursor":
         assert len(warnings.splitlines()) == 1

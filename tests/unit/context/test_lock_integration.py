@@ -5,8 +5,11 @@ import json
 from argparse import Namespace
 from dataclasses import dataclass
 from io import StringIO
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
 lazy from pathlib import Path
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 from tests.unit.config.fakes import ROOT, FakeRepository, MemoryFileSystem, make_config
 from wio.context import Compiled, ContextCommand, Services
@@ -49,6 +52,11 @@ class _FakeEnv:
     def working_directory(self) -> Path:
         """Return repository root."""
         return ROOT
+
+    def with_prefix(self, prefix: str) -> Mapping[str, str]:
+        """Return an empty mapping."""
+        del prefix
+        return {}
 
 
 @dataclass(frozen=True)

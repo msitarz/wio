@@ -10,7 +10,7 @@ import pytest
 
 from tests.support import enter, git
 from wio.cli import main
-from wio.cli.table import _context
+from wio.cli.table import _context, _next
 from wio.io.adapters import SystemStdio
 
 if TYPE_CHECKING:
@@ -74,6 +74,17 @@ def test_context_reads_the_project_through_the_adapters() -> None:
         "_ContextEventSink",
         "_ContextReviewedCommit",
     ]
+
+
+def test_next_wires_process_environment() -> None:
+    """`_next()` wires `ProcessEnvironment` into `NextCommand`."""
+    # Given no setup
+
+    # When `wio.cli` wires `wio next`
+    environment = getattr(_next(), "environment")  # noqa: B009
+
+    # Then the wired environment is ProcessEnvironment
+    assert type(environment).__name__ == "ProcessEnvironment"
 
 
 @pytest.mark.slow

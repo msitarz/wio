@@ -117,7 +117,7 @@ def test_real_review_carries_the_harness_session(
         session,
         parent,
     )
-    assert event["ids"] == variables
+    assert event["ids"] == variables | {"WIO_HOME": sandbox.env["WIO_HOME"]}
     assert event["matches"] == [harness]
 
 
@@ -161,9 +161,7 @@ def test_log_settings_control_what_the_stamp_holds(
 
     # Then the chosen session follows the effective config and override.
     assert (event["harness"], event["session"]) == (harness, session)
-    assert event["ids"] == {
-        name: value for name, value in variables.items() if name != "WIO_PREFER_HARNESS"
-    }
+    assert event["ids"] == variables | {"WIO_HOME": sandbox.env["WIO_HOME"]}
 
 
 @pytest.mark.channels(Channel.CLI)
@@ -197,4 +195,4 @@ def test_ambiguous_nested_review_preserves_both_matches(
     # Then it keeps both ordered matches and leaves the session unresolved.
     assert {"harness", "session", "parent"}.isdisjoint(event)
     assert event["matches"] == ["claude-code", "codex"]
-    assert event["ids"] == _NESTED
+    assert event["ids"] == variables | {"WIO_HOME": sandbox.env["WIO_HOME"]}

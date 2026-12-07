@@ -4,10 +4,12 @@
 from argparse import Namespace
 from dataclasses import dataclass, field
 from io import StringIO
+from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
 import pytest
 
+from tests.fakes import FakeEnvironment
 from tests.unit.next.test_history import _FakeHistory
 from wio.errors import WioError
 from wio.models.config import Action, Config, Stage
@@ -84,3 +86,21 @@ def test_command_unknown_work_raises_wio_error() -> None:
     # Then a WioError is raised
     with pytest.raises(WioError, match="nosuch"):
         cmd.run(Namespace(work="nosuch", json=False), stdio)
+
+
+def test_command_reads_wio_auto_from_wired_environment() -> None:
+    """`NextCommand` reads `WIO_AUTO` through its wired `Environment` port."""
+    # Given a NextCommand wired with an Environment where WIO_AUTO is unset
+    environment = FakeEnvironment(Path(), {})
+    work = WorkSummary("aaa111", "Title", None, (), freeze({"define": ("define",)}))
+    cmd = NextCommand(
+        _FakeSettings(_config()), _FakeHistory(), _FakeWorks((work,)), environment
+    )
+    stdio = _FakeStdio()
+
+    # When `wio next` runs
+    code = cmd.run(Namespace(work=None, json=False), stdio)
+
+    # Then it exits 0 and read WIO_AUTO through the port
+    assert code == 0
+    assert environment.reads == ["WIO_AUTO"]

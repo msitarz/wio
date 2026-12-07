@@ -9,12 +9,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from wio.context import assembly, guidance, heading, identity, section
+from wio.env import auto_mode
 from wio.errors import WioError
 from wio.formats import rule_hash
 from wio.models.bundle import CompiledBundle
 
 if TYPE_CHECKING:
     from wio.context.ports import Contracts, RuleSelection, SkillLookup, Topics
+    from wio.env.ports import Environment
     from wio.io.ports import FileSystem, Repository
     from wio.models.config import Config
     from wio.models.rules import Selection
@@ -34,6 +36,7 @@ class Composition:
         settings: Gives the config for the requested stage and rules section.
         repository: Finds the root of the repository.
         files: Reads the bytes of printed rules under that root.
+        environment: Optional environment port for `WIO_AUTO` validation.
     """
 
     contracts: Contracts
@@ -43,6 +46,7 @@ class Composition:
     settings: Settings
     repository: Repository
     files: FileSystem
+    environment: Environment | None = None
 
     def compose(self, work_id: str, action: str, stage: str) -> CompiledBundle:
         """Build the bundle and the identities needed to record it.
@@ -61,9 +65,10 @@ class Composition:
 
         Raises:
             DiagnosticsError: Rule discovery reports a fault.
-            WioError: A printed rule file cannot be read or the configured
-                skill cannot be found or read.
+            WioError: A printed rule file cannot be read, the configured skill
+                cannot be found or read, or `WIO_AUTO` holds an invalid value.
         """
+        auto = auto_mode(self.environment) if self.environment is not None else False
         resolved = self.contracts.resolved(work_id)
         view = self.contracts.view(resolved)
         selection = self.selection.select(resolved, stage)
@@ -72,7 +77,7 @@ class Composition:
         settings = _BundleSettings(config)
         name = stage_settings.skill
         skill = self._find_skill(name)
-        stage_text = guidance.stage_guidance(settings, stage, skill)
+        stage_text = guidance.stage_guidance(settings, stage, skill, auto=auto)
         rules = section.rules_section(selection, settings, self.topics)
         heading_skill = (
             (name, skill.directory, skill.files_hash)

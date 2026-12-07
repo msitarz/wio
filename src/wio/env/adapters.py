@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from wio.env.ports import Environment
 
 
@@ -41,6 +43,17 @@ class ProcessEnvironment:
             `src/wio` that reads it.
         """
         return Path.cwd()
+
+    def with_prefix(self, prefix: str) -> Mapping[str, str]:
+        """Return all set process environment variables starting with `prefix`.
+
+        Args:
+            prefix: Variable name prefix to match.
+
+        Returns:
+            Mapping from matching variable name to its verbatim value.
+        """
+        return {k: v for k, v in os.environ.items() if k.startswith(prefix)}
 
 
 class SystemEntropy:

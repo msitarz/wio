@@ -11,6 +11,7 @@ need, and the Work that adds an adapter may rename or extend them; other
 well-known directories are added by the Work that first needs them.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Protocol
 
@@ -37,6 +38,20 @@ class Environment(Protocol):
 
         Returns:
             The absolute working directory.
+        """
+        ...
+
+    def with_prefix(self, prefix: str) -> Mapping[str, str]:
+        """Return all set environment variables whose names start with `prefix`.
+
+        Values are returned verbatim, including empty strings.
+
+        Args:
+            prefix: Variable name prefix to match.
+
+        Returns:
+            Mapping from matching variable name to its value, or an empty
+            mapping when no variable starts with `prefix`.
         """
         ...
 
