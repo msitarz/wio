@@ -56,7 +56,10 @@ evaluation ([state.py](state.py)), deterministic text and JSON rendering
   automatic mode bypasses a later human gate. The available handoff comes first
   when both apply. In JSON, the optional `prolog` string and `epilogs` array are
   omitted when absent. Each epilog has `action` and `instruction` strings and an
-  `available` boolean. See
+  `available` boolean. Guidance changes the advice alone. Pipelines and
+  records still govern stage selection, status, and gate results. Epilogs
+  may repeat on successive reads because the advisor uses the Work's state,
+  so write handoff instructions that are safe to repeat. See
   [the guidance scenarios](../../../tests/acceptance/next/test_action_guidance.py).
 - **CLI, rendering, and offline discovery.** `wio next` lists all ready Works
   and active Works with an available epilog, including blocked and done Works.

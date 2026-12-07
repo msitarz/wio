@@ -16,13 +16,17 @@ on-demand actions, `amend` (change intent and invalidate delivery) and `ratify`
 ```mermaid
 flowchart LR
     D[define] --> RC{review-contract}
-    RC -->|pass| DEL[deliver]
+    RC -->|pass, confirm required| DC{confirm}
+    RC -->|pass, confirm bypassed| DEL[deliver]
     RC -->|fail| D
+    DC -->|pass| DEL
+    DC -->|fail| RC
     DEL --> PD[promote-docs] --> DR{docs-review}
     DR -->|fail| PD
     DR -->|pass, confirm required| C{confirm}
     DR -->|pass, confirm bypassed| END[Retired]
     C -->|pass| END
+    C -->|fail| DR
 ```
 
 ## 2. What a contract states
@@ -60,8 +64,8 @@ the `contract` root so they receive the `contracts` and `writing` rulesets.
 A leaf's `deliver` pipeline runs `architecture` → `architecture-review` →
 `wiring` → `wiring-review` → `implementation` → `implementation-review`,
 catching boundary mistakes before implementation starts. A parent runs
-`integration` → `system-review`. Both finish with `promote-docs` →
-`docs-review`.
+`integration` → `system-review`. Both proceed through `promote-docs` →
+`docs-review` → `confirm`, with `confirm` subject to automatic bypass.
 
 ### Retiring a contract
 

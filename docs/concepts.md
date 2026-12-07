@@ -1133,6 +1133,11 @@ An action's **pipeline** is either a **stage preset** (an ordered list of
 stages, by its id) or a list of **stage names**. In both, some stages may be
 gates.
 
+An action can configure a `prolog` and an `epilog` as TOML strings.
+`wio next` presents the prolog as setup and the epilog as a handoff. The
+[advisor guarantees](../src/wio/next/README.md#guarantees) describe when those
+instructions appear.
+
 ### Where the pipeline comes from
 
 A contract follows a template, and the template's `[actions]` give the default
@@ -1259,11 +1264,6 @@ something else. Every proposal says so in one fixed line.
 - A gate's latest record carries its result, and which results let the next
   stage start is declared with the results, when `wio next` is built. A gate
   with `judge = "human"` is passed only by a result that a human judged.
-
-An action can also configure a `prolog` and an `epilog` as TOML strings.
-`wio next` reads them as instructions for the driver. See
-[Action guidance](../src/wio/next/README.md#guarantees) for when both forms of
-the command show a prolog, preview an epilog, or offer it as available.
 
 In a workflow like [wio's own](workflow.md), defining runs top-down and
 delivering runs bottom-up over a tree. A parent is defined before the Works its
