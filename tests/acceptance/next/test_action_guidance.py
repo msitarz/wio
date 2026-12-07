@@ -9,7 +9,7 @@ def test_ready_successor_shows_setup_and_both_handoffs() -> None:
     """A completed define handoff coexists with the delivery preview."""
     # Given completed define and a one-stage delivery with guidance
     # When both forms of next run in text and JSON modes
-    # Then they show the prolog, the available define epilog, and the preview
+    # Then the prolog precedes the command and JSON lists available before preview
 
 
 @pytest.mark.skip(reason="Scenario specified for implementation.")
@@ -33,7 +33,9 @@ def test_available_handoff_follows_effective_records() -> None:
     """AC-3: The latest effective action determines the available handoff."""
     # Given a completed action and a subsequent record
     # When the successor starts or a record becomes stale or reverted
-    # Then advice reflects the effective history
+    # Then obsolete stage records cannot supersede a handoff, zero-record runs
+    # produce no available handoff, and a started incomplete successor hides it.
+    # Reverting the only final pass reopens the gate with just a preview.
 
 
 @pytest.mark.skip(reason="Scenario specified for implementation.")
@@ -65,4 +67,17 @@ def test_retirement_follows_delivery_completion() -> None:
     """AC-7: Delivery previews handoff before retirement."""
     # Given either delivery preset and contracts selected for retirement
     # When docs-review passes or fails with automatic mode on or off
-    # Then retirement occurs only at the successful completion boundary
+    # Then manual docs-review keeps contracts and confirm previews retirement;
+    # auto mode previews it at docs-review and needs no confirm record.
+    # Successful completion retires the Work and makes targeted advice unknown.
+    # A fail retains contracts and returns to promote-docs without a handoff.
+
+
+@pytest.mark.skip(reason="Scenario specified for implementation.")
+def test_successor_without_guidance_and_legacy_output() -> None:
+    """AC-4: Optional guidance does not change legacy advice fields."""
+    # Given an unstarted successor with no guidance
+    # When next sees a completed predecessor with or without an epilog
+    # Then only an available predecessor epilog appears when configured;
+    # without any guidance neither optional key appears, and text and JSON
+    # match the previous format exactly.
