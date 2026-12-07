@@ -168,6 +168,8 @@ guidance, behavioral invariants, and file-format references that validate
 end-to-end against real `wio` commands (building on the CLI form parity owned
 by [fzzxm7](cli-form-parity-and-anti-drift/README.md)).
 
+#### Fresh repository self-sufficiency and determinism
+
 - **Given** a fresh repository with no pre-existing `.agents/wio/` files.
 - **When** `wio describe` and `wio describe <command>` run in both text and
   `--json` modes for every registered command.

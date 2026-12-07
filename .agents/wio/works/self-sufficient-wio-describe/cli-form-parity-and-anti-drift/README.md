@@ -148,6 +148,8 @@ four `wio.trailers` form parsers (`configure_write`, `configure_check`,
 `configure_fold`, `configure_nowork`), catching both undocumented real options
 and documented nonexistent options or subcommands.
 
+#### Documented flag or subcommand absent from live parser
+
 - **Given** a `CommandDescription` whose `CommandForm.usage` names an option
   flag (such as `--reviewed`, `--body`, or `--range`) or subcommand not
   registered on the live argparse parser, or omits a required subcommand (such
@@ -155,12 +157,18 @@ and documented nonexistent options or subcommands.
 - **When** the tooling sync test runs.
 - **Then** the test fails with a message naming the command and the mismatched
   subcommand or flag.
+
+#### Live parser flag or subcommand missing from `wio.describe`
+
 - **Given** a live argparse parser that registers a subcommand or option flag
   (excluding `-h`/`--help`) missing from the command's `CommandForm`s (such as
   `--not-selected` or `--explain` on `rules list`).
 - **When** the tooling sync test runs.
 - **Then** the test fails with a message naming the command and the
   undocumented subcommand or flag.
+
+#### Synchronized registry passes tooling check
+
 - **Given** the updated registry of `AC-1` and `AC-2`.
 - **When** `pytest tests/tooling/test_describe_sync.py` runs.
 - **Then** all sync checks pass with exit code `0`.
