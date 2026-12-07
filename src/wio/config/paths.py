@@ -21,6 +21,7 @@ from functools import partial
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Literal
 
+from wio.formats.schema import SKILL_DIRECTORIES, SKILL_FILE
 from wio.formats.wording import and_list, item_path, join_path
 from wio.models.diagnostics import Diagnostic
 
@@ -32,8 +33,8 @@ if TYPE_CHECKING:
     from wio.io.ports import FileSystem
     from wio.models.config import Config
 
-_SKILL_DIRECTORIES = (".agents/skills", ".claude/skills")
-_SKILL_FILE = "SKILL.md"
+_SKILL_DIRECTORIES = SKILL_DIRECTORIES
+_SKILL_FILE = SKILL_FILE
 
 # Builds the error at a key path: `_error(where, message)`.
 _error = partial(Diagnostic, "error")

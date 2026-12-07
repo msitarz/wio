@@ -511,8 +511,13 @@ def _open_table_entries(
     path: str, hint: object, description: str
 ) -> list[ReferenceEntry]:
     """Build reference entries for a `frozendict` open table and its member fields."""
-    entries = [ReferenceEntry(path, "table", description)]
     value_type = _unwrap_alias(typing.get_args(hint)[1])
+    value = (
+        "table"
+        if dataclasses.is_dataclass(value_type)
+        else f"table[str, {_format_hint(value_type)}]"
+    )
+    entries = [ReferenceEntry(path, value, description)]
     if dataclasses.is_dataclass(value_type) and isinstance(value_type, type):
         entries.extend(_collect_config_entries(value_type, f"{path}.<name>"))
     return entries
