@@ -110,7 +110,21 @@ same inputs produces the same advice without writing state.
 
 The repository's `define` and `deliver` prologs direct agents to create or
 reuse a dedicated worktree under `.claude/worktrees/`. Their epilogs direct
-agents to open or update the appropriate PR. Delivery guidance places approved
-contract retirement in the final recorded delivery commit. The epilog preview
-puts the PR instruction in front of the agent before that commit removes the
-contract.
+agents to open or update the appropriate PR.
+
+### **AC-7** Delivery shows the PR handoff before retirement
+
+Both delivery pipelines keep the contracts selected for retirement until the
+commit that completes delivery, so `wio next` can preview the PR handoff
+before they are removed.
+
+- When the human `confirm` gate is required, the `docs-review` pass leaves the
+  contracts available for `confirm`, and the `confirm` pass commit retires
+  them.
+- When `WIO_AUTO` bypasses `confirm` under the existing gate rules, the
+  `docs-review` pass commit retires them.
+- A failed review or a human confirmation still required by the gate rules
+  leaves retirement pending.
+
+The configured stage guidance and `docs/workflow.md` describe the same
+retirement boundary.
