@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests for the schema references exposed by describe."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, get_args
 
 import pytest
 
 from wio.describe.registry import describe_command
 from wio.formats import schema
 from wio.formats.rendering import KEYS
-from wio.models.config import Log
+from wio.models.config import HierarchyMode, Log
 
 if TYPE_CHECKING:
     from wio.describe.models import ReferenceEntry
@@ -48,6 +48,7 @@ def test_config_open_table_types() -> None:
 @pytest.mark.parametrize(
     ("name", "key", "expected"),
     [
+        ("config", "stages", "[stages.<name>]"),
         ("config", "stage roots", schema.WORK_ROOT_TOKEN),
         ("templates", "template name", schema.TEMPLATE_FORBIDDEN_KEY),
         ("templates", "heading directives", "#" * schema.DIRECTIVE_HEADING_LEVEL),
@@ -56,16 +57,33 @@ def test_config_open_table_types() -> None:
             "ruleset location",
             f"{schema.DEFAULT_RULES_DIR}/<ruleset>/{schema.RULESET_MANIFEST_FILENAME}",
         ),
+        ("trailers", "--cite", "KEY=RESULT"),
     ],
 )
-def test_reference_value_matches_schema(name: str, key: str, expected: str) -> None:
-    """A reference row reports the value used by its format owner."""
-    # Given the command, row key, and schema value
-    # When the row is read from the reference tables
-    row = _reference_rows(name)[key]
+def test_reference_value_matches_format(name: str, key: str, expected: str) -> None:
+    """The reference pairs a field or option with its documented format."""
+    # Given the command, row key, and required format
+    # When rows in the command's reference tables are read
+    tables = describe_command(name).references
 
-    # Then its value agrees with the schema
-    assert row.value == expected
+    # Then a row shows the format alongside the matching key
+    assert any(
+        row.key == key and row.value == expected
+        for table in tables
+        for row in table.entries
+    )
+
+
+def test_contract_layout_modes_match_config() -> None:
+    """The contracts reference lists every supported hierarchy mode."""
+    # Given the modes the project config accepts
+    modes = get_args(HierarchyMode.__value__)
+
+    # When the alternatives in the layout row are read
+    value = _reference_rows("contracts")["layout"].value
+
+    # Then both sides describe the same modes
+    assert {mode.strip() for mode in value.split("|")} == set(modes)
 
 
 @pytest.mark.parametrize(
@@ -112,6 +130,7 @@ def test_reference_list_matches_schema(
     ("name", "key", "tokens"),
     [
         ("config", "skill lookup", (schema.SKILL_FILE,)),
+        ("config", "WIO_*", ("log.record_env_vars",)),
         (
             "contracts",
             "metadata keys",
@@ -119,18 +138,20 @@ def test_reference_list_matches_schema(
         ),
         ("contracts", "layout", (schema.DEFAULT_CONTRACT_FILENAME,)),
         ("rules", "manifest keys", schema.RULESET_PRESET_KEYS),
+        ("rules", "selection precedence", ("rules_always_exclude",)),
+        ("trailers", "--cite", ("gates.results",)),
     ],
 )
-def test_reference_description_includes_schema_tokens(
+def test_reference_row_includes_schema_tokens(
     name: str, key: str, tokens: tuple[str, ...]
 ) -> None:
-    """Authoring prose identifies the schema tokens that belong to its row."""
+    """Authoring rows identify the schema tokens that belong to their topic."""
     # Given the command, row key, and tokens it describes
-    # When the description for that row is read
-    description = _reference_rows(name)[key].description
+    # When the value and description for that row are read
+    row = _reference_rows(name)[key]
 
-    # Then the description uses the format owner's tokens
-    assert all(token in description for token in tokens)
+    # Then the guidance for this topic uses the format owner's tokens
+    assert all(token in row.value or token in row.description for token in tokens)
 
 
 @pytest.mark.parametrize("name", ["contracts", "templates", "rules"])
@@ -157,7 +178,6 @@ def test_metadata_reference_matches_schema(name: str) -> None:
         (
             "config",
             {
-                "stages",
                 "judge",
                 "WIO_AUTO",
                 "WIO_HOME",
@@ -172,10 +192,8 @@ def test_metadata_reference_matches_schema(name: str) -> None:
             {
                 "config.toml references",
                 "ruleset.toml references",
-                "selection precedence",
             },
         ),
-        ("trailers", {"--cite"}),
     ],
 )
 def test_reference_covers_authoring_topics(name: str, topics: set[str]) -> None:
