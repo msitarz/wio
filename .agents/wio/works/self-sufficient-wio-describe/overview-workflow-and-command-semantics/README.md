@@ -2,7 +2,7 @@
 id = "y89xkf"
 template = "feature.leaf"
 roots = ["wio"]
-depends_on = ["qpwkxp"]
+depends_on = []
 -->
 
 # Engine overview workflow model and command semantics
@@ -29,10 +29,8 @@ figure out how `wio` commands fit together without external documentation.
 
 ## Non-Goals
 
-- Fixing CLI flag synopses or parser-backed anti-drift tests (owned by
-  [fzzxm7](../cli-form-parity-and-anti-drift/README.md)).
-- Adding file-format or config-schema `ReferenceTable`s (owned by
-  [16qthq](../schema-and-file-format-references/README.md)).
+- Fixing CLI flag synopses or parser-backed anti-drift tests.
+- Adding file-format or config-schema `ReferenceTable`s.
 - Changing runtime behavior of `wio init`, `wio next`, `wio context`,
   `wio log`, `wio trailers`, or `wio lock`.
 
@@ -125,27 +123,21 @@ str` prints under a `Workflow:` section and
 
 `describe_command(name: str) -> CommandDescription` exposes accurate behavioral
 invariants for `init`, `next`, `context`, `log`, `trailers`, and `lock`
-matching the live component logic (preserving and aligning with the invariants
-introduced by `qpwkxp` and `kj04wz`).
+matching the live component logic.
 
-- **`init`**
-  ([qpwkxp](../../minimal-project-initialization-wio-init/README.md), which
-  specifies `wio init`): invariants state that `wio init` writes a minimal
-  valid `.agents/wio/config.toml` with `[works.defaults.actions]` and refuses
-  without overwriting when `.agents/wio/config.toml` already exists or outside
-  a git repository.
+- **`init`**: invariants state that `wio init` writes a minimal valid
+  `.agents/wio/config.toml` with `[works.defaults.actions]` and refuses without
+  overwriting when `.agents/wio/config.toml` already exists or outside a git
+  repository.
 - **`next`** ([next/state.py](../../../../../src/wio/next/state.py), which
-  evaluates Work readiness, and
-  [next/README.md](../../../../../src/wio/next/README.md), which documents
-  `WIO_AUTO` bypass): invariants state that `wio next` reads progress only from
-  git commit `Wio-*` trailers (never the working tree or event log), that a
-  gate result other than `pass` proposes redoing the preceding stage when a
-  prior stage exists (back-edge) or retrying the gate itself when it is the
+  evaluates Work readiness): invariants state that `wio next` reads progress
+  only from git commit `Wio-*` trailers (never the working tree or event log),
+  that a gate result other than `pass` proposes redoing the preceding stage when
+  a prior stage exists (back-edge) or retrying the gate itself when it is the
   first stage, that a `judge = "human"` gate requires `Wio-Judge: human` with
-  `Wio-Result: pass` to advance unless bypassed while unconfirmed via
-  `WIO_AUTO` (without bypassing agent-judged gates or explicit non-`pass`
-  records), and that `on_demand` actions are skipped unless already started in
-  git history.
+  `Wio-Result: pass` to advance unless bypassed while unconfirmed via `WIO_AUTO`
+  (without bypassing agent-judged gates or explicit non-`pass` records), and
+  that `on_demand` actions are skipped unless already started in git history.
 - **`context`** ([context/command.py](../../../../../src/wio/context/command.py)
   and [context/guidance.py](../../../../../src/wio/context/guidance.py), which
   deliver bundles and stage guidance): invariants state that `wio context`
@@ -176,12 +168,3 @@ introduced by `qpwkxp` and `kj04wz`).
   `wio lock check` exits `1` on drift, missing, or malformed lockfile and `2` on
   invalid config, and that `wio context` performs a non-blocking lockfile
   check.
-
-## Additional context
-
-- Parent contract [7hhak8](../README.md) defines the inherited offline,
-  determinism, and `tach.toml` constraints.
-- Prerequisite Work
-  [qpwkxp](../../minimal-project-initialization-wio-init/README.md) and retired
-  Work `kj04wz` establish `wio init` and `WIO_AUTO` / `WIO_*` logging before
-  `y89xkf` is delivered.

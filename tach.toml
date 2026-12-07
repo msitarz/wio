@@ -96,6 +96,10 @@ path = "wio.next"
 depends_on = ["wio.models", "wio.formats", "wio.io", "wio.env", "wio.ports", "wio.errors"]
 
 [[modules]]
+path = "wio.init"
+depends_on = ["wio.models", "wio.formats", "wio.io", "wio.env", "wio.ports", "wio.errors"]
+
+[[modules]]
 path = "wio.lock"
 depends_on = ["wio.models", "wio.formats", "wio.io", "wio.env", "wio.ports", "wio.errors"]
 
@@ -115,6 +119,7 @@ depends_on = [
     "wio.templates",
     "wio.contracts",
     "wio.describe",
+    "wio.init",
     "wio.rules",
     "wio.trailers",
     "wio.log",
@@ -183,6 +188,7 @@ depends_on = [
     "wio.env",
     "wio.env.adapters",
     "wio.formats",
+    "wio.init",
     "wio.io",
     "wio.io.adapters",
     "wio.io.views",
@@ -209,6 +215,7 @@ depends_on = [
     "wio.env.adapters",
     "wio.errors",
     "wio.formats",
+    "wio.init",
     "wio.io",
     "wio.io.adapters",
     "wio.io.views",

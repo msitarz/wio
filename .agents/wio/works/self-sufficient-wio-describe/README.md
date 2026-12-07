@@ -2,7 +2,7 @@
 id = "7hhak8"
 template = "feature.parent"
 roots = ["@descendants"]
-depends_on = ["qpwkxp"]
+depends_on = []
 -->
 
 # Self-sufficient wio describe for agents
@@ -55,9 +55,8 @@ driving a `wio` project.
 - **A-3**: Integrated self-sufficiency of `wio describe` is verified in CI by
   deterministic offline tests exercising the described forms and schemas
   against real `wio` commands rather than live LLM calls.
-- **A-4**: Prerequisites `qpwkxp` (`wio init`) and `kj04wz` (`WIO_AUTO`
-  human-gate bypass and unconditional `WIO_*` event-log recording) are
-  delivered and merged into `main` before `7hhak8` or its children are
+- **A-4**: `wio init`, `WIO_AUTO` human-gate bypass, and unconditional `WIO_*`
+  event-log recording are implemented before integrated self-sufficiency is
   delivered.
 
 ## Mechanisms
@@ -80,10 +79,8 @@ driving a `wio` project.
   describes the test pyramid): verifies integrated `wio describe` output across
   text and JSON modes against live `wio` commands.
 
-The three-child outcome split
-([fzzxm7](cli-form-parity-and-anti-drift/README.md),
-[y89xkf](overview-workflow-and-command-semantics/README.md), and
-[16qthq](schema-and-file-format-references/README.md)), the acyclic component
+The three-way split across CLI form parity, engine overview and command
+semantics, and code-derived schema/file-format references, the acyclic component
 boundary in [tach.toml](../../../../tach.toml) (which enforces package
 isolation), and offline deterministic rendering are required; internal helper
 layout inside `src/wio/describe/` is provisional.
@@ -164,14 +161,11 @@ flowchart LR
 
 ### **AC-1** Integrated `wio describe` output is accurate and complete
 
-When the child Works ([fzzxm7](cli-form-parity-and-anti-drift/README.md),
-[y89xkf](overview-workflow-and-command-semantics/README.md), and
-[16qthq](schema-and-file-format-references/README.md)) are integrated after
-`qpwkxp` and `kj04wz` are delivered, `wio describe` and `wio describe
-<command>` together expose consistent bootstrap guidance, workflow semantics,
-behavioral invariants, and file-format references that validate end-to-end
-against real `wio` commands (building on the CLI form parity owned by
-[fzzxm7](cli-form-parity-and-anti-drift/README.md)).
+Once CLI form parity, engine overview and command semantics, and code-derived
+reference tables are integrated, `wio describe` and `wio describe <command>`
+together expose consistent bootstrap guidance, workflow semantics, behavioral
+invariants, and file-format references that validate end-to-end against real
+`wio` commands.
 
 #### Fresh repository self-sufficiency and determinism
 
@@ -207,8 +201,3 @@ future CLI or schema changes preserve parity.
 - Existing `wio` terminology is defined in
   [GLOSSARY.md](../../../../GLOSSARY.md), which establishes canonical names
   shared across code, docs, and contracts.
-- Prerequisite Work
-  [qpwkxp](../minimal-project-initialization-wio-init/README.md) defines
-  `wio init` and registers it in `wio.describe`, and retired prerequisite Work
-  `kj04wz` defined `WIO_AUTO` human-gate bypass and unconditional `WIO_*`
-  event-log recording.

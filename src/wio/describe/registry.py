@@ -188,6 +188,28 @@ _COMMANDS: dict[str, CommandDescription] = {
             "Produces deterministic output with no timestamps.",
         ),
     ),
+    "init": CommandDescription(
+        name="init",
+        summary="Initialize a minimal .agents/wio/config.toml in the repository.",
+        forms=(
+            CommandForm(
+                "wio init",
+                (
+                    "Write a minimal `.agents/wio/config.toml` declaring "
+                    "`deliver` (`implement`, `review`) and "
+                    "`[works.defaults.actions]`."
+                ),
+            ),
+        ),
+        invariants=(
+            (
+                "Never overwrites an existing `.agents/wio/config.toml` "
+                "(file, directory, or symbolic link) and fails with exit 2."
+            ),
+            "Deterministic UTF-8 TOML with LF line endings and no timestamps.",
+            "Exits 2 without creating `.agents/wio/` outside a git repository.",
+        ),
+    ),
     "lock": CommandDescription(
         name="lock",
         summary="Write or check the workflow lockfile (.agents/wio/wio.lock).",
