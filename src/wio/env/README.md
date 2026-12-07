@@ -27,6 +27,12 @@ Two choices are made for the callers' sake:
 - `ProcessEnvironment.get` gives a variable as it is at the time of the call and
   reads nothing ahead, so a caller sees what the process has now. A variable set
   to an empty string comes back empty, and each caller decides what that means.
+- `ProcessEnvironment.with_prefix` implements the prefix lookup declared on
+  [`Environment`](ports.pyi) so callers can collect reserved variable groups
+  (such as `WIO_*` control variables) without reading `os.environ` directly.
+- [`auto_mode`](auto.py) validates `WIO_AUTO` through `Environment` and fails
+  loudly with `WioError` on unrecognized values so typos are never treated as
+  disabled (covered by [auto tests](../../../tests/unit/env/test_auto.py)).
 - `ProcessDirectories.wio_home` reads `WIO_HOME` through the `Environment` it is
   given, and asks for the user's home directory only when it needs the default,
   so a home that `WIO_HOME` names never depends on one existing. It neither

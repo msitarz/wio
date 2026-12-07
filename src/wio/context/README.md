@@ -27,10 +27,18 @@ the worktree ([`delivery.py`](delivery.py)), or a drifted/malformed
 [`compiler.py`](compiler.py), [`composition.py`](composition.py), and
 [`assembly.py`](assembly.py) build the bundle from five parts in order:
 metadata/header (with SHA-256 [`bundle_id`](identity.py) over header and body),
-stage guidance (goal or skill `SKILL.md` pointer via
-[`wio.config`](../config/README.md#finding-a-skill)), resolved contract without
+stage guidance (goal, skill `SKILL.md` pointer via
+[`wio.config`](../config/README.md#finding-a-skill), or pure `judge = "human"`
+gate guidance), resolved contract without
 metadata or directive comments, grouped and sorted rules, and the fixed
-compaction-reminder closing line. After delivery, [`entry.py`](entry.py)
+compaction-reminder closing line. [`Composition`](composition.py) validates
+`WIO_AUTO` via [`auto_mode`](../env/auto.py) on every valid request (failing
+loudly on typos regardless of stage judge) and passes `auto` to
+[`stage_guidance`](guidance.py), so pure human gates note active `WIO_AUTO`
+bypass instead of asking for `--judge human` while non-human stages stay
+unchanged (verified by
+[auto context tests](../../../tests/unit/context/test_auto.py)). After delivery,
+[`entry.py`](entry.py)
 records a `context` event (with gate start commit and dirty flag from
 [`gate_start.py`](gate_start.py) when the stage is a gate, and the 12-char
 `lock_id` when a valid `.agents/wio/wio.lock` is present).

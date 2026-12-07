@@ -14,7 +14,15 @@ See [`wio.env`](../env/README.md) for home-directory resolution.
 [`identify.py`](identify.py) identifies the active harness and session id from
 the environment variables configured in
 [log settings](../config/README.md#log-settings), falling back to time window
-and working directory when unavailable.
+and working directory when unavailable. It also merges every set `WIO_*`
+variable via `Environment.with_prefix("WIO_")` in sorted key order after
+configured harness and `log.record_env_vars` entries without duplicating keys
+already present, because `WIO_*` variables carry control state (such as
+`WIO_AUTO`) rather than secrets and must not be dropped by project config
+overrides (verified by
+[WIO_* identity tests](../../../tests/unit/log/test_wio_env_ids.py));
+`WIO_LOG="off"` in [`sink.py`](sink.py) still short-circuits before calling
+`identify`.
 
 ## Appending an event
 

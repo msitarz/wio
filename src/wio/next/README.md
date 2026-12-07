@@ -35,6 +35,16 @@ evaluation ([state.py](state.py)), deterministic text and JSON rendering
   complete on a dependency or descendant Work, without hardcoding action names
   (verified by [test_state.py](../../../tests/unit/next/test_state.py) and
   [test_scoped_after.py](../../../tests/unit/next/test_scoped_after.py)).
+- **Human-gate bypass under `WIO_AUTO`.** [`NextCommand`](command.py) validates
+  `WIO_AUTO` through [`auto_mode`](../env/auto.py) on every run (failing loudly
+  on invalid values even before a human gate is reached) and passes `auto` to
+  [`evaluate_next`](state.py); when `auto=True`, unconfirmed or agent-passed
+  `judge = "human"` gates are bypassed without writing git commits or event logs
+  and count the action complete for `@dependencies:<action>` and
+  `@descendants:<action>`, so unsetting `WIO_AUTO` resurfaces the unconfirmed
+  gate without falsifying the audit trail, while explicit non-`pass` records
+  (`fail` or `unknown`) and agent-judged gates remain enforced (verified by
+  [test_auto.py](../../../tests/unit/next/test_auto.py)).
 - **CLI, rendering, and offline discovery.** `wio next` lists all ready Works
   with stage metadata, `wio context <work> <action> <stage>`, and follow-up
   guidance (or reports none) and exits 0; `wio next <work>` inspects one Work's
