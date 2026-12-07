@@ -22,6 +22,10 @@ feature = "feature.leaf"
 goal = "Inspect the sample Work."
 roots = ["@work"]
 rules_include = ["demo.all"]
+
+[stages.confirm]
+gate = true
+judge = "human"
 """
 
 _TEMPLATE = b"""\
@@ -43,7 +47,7 @@ template = "feature.leaf"
 roots = []
 
 [actions]
-deliver = ["inspect", "review"]
+deliver = ["inspect", "review", "confirm"]
 +++
 
 # Sample Work
@@ -82,16 +86,17 @@ def test_describe_guides_project_authoring(wio: Wio) -> None:
     assert wio.driver.git(["init", "--quiet"]).exit_code == 0
     overview = wio.run(["describe"])
     references = {
-        "config": "@work",
-        "templates": "heading directives",
-        "contracts": "nesting",
-        "rules": "<ruleset>.all",
-        "trailers": "Wio-Stage",
+        "config": ("@work", "judge (human | omitted)"),
+        "templates": ("heading directives",),
+        "contracts": ("nesting",),
+        "rules": ("<ruleset>.all",),
+        "trailers": ("Wio-Stage",),
     }
-    for command, example in references.items():
+    for command, examples in references.items():
         description = wio.run(["describe", command])
         assert description.exit_code == 0
-        assert example in description.stdout
+        for example in examples:
+            assert example in description.stdout
 
     # When the project is bootstrapped and extended using the authoring references
     initialized = wio.run(["init"])
