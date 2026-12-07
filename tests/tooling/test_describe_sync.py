@@ -1,16 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """Anti-drift tests keeping `wio.describe` in sync with `wio.cli` parsers."""
 
+import argparse
 import typing
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from wio.cli.dispatch import build_parser
 from wio.cli.table import COMMANDS, Component
 from wio.describe import describe_command, registered_commands
+from wio.trailers.check import configure_check
+from wio.trailers.fold import configure_fold
+from wio.trailers.nowork import configure_nowork
+from wio.trailers.write import configure_write
 
 if TYPE_CHECKING:
-    import argparse
-    from collections.abc import Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from wio.describe.models import CommandDescription
 
@@ -28,7 +33,7 @@ class ParserSurface:
     """
 
     flags: frozenset[str]
-    subcommands: dict[str, ParserSurface]
+    subcommands: Mapping[str, ParserSurface]
     subcommands_required: bool = False
 
 
@@ -47,6 +52,9 @@ class UsageSurface:
     flags: frozenset[str]
 
 
+_HELP_FLAGS = frozenset({"-h", "--help"})
+
+
 def extract_parser_surface(parser: argparse.ArgumentParser) -> ParserSurface:
     """Extract flags and nested subcommands from an `ArgumentParser`.
 
@@ -57,7 +65,47 @@ def extract_parser_surface(parser: argparse.ArgumentParser) -> ParserSurface:
         The immutable `ParserSurface` representing registered options and
         subcommands.
     """
-    raise NotImplementedError
+    flags: set[str] = set()
+    subcommands: dict[str, ParserSurface] = {}
+    subcommands_required = False
+    for action in parser._actions:  # noqa: SLF001
+        if isinstance(action, argparse._SubParsersAction):  # noqa: SLF001
+            subcommands_required = subcommands_required or bool(action.required)
+            subcommands.update(_subcommand_surfaces(action))
+        else:
+            flags.update(_option_flags(action))
+    return ParserSurface(
+        flags=frozenset(flags),
+        subcommands=subcommands,
+        subcommands_required=subcommands_required,
+    )
+
+
+def _option_flags(action: argparse.Action) -> set[str]:
+    """Return the non-help option flags registered on an action."""
+    return set(action.option_strings) - _HELP_FLAGS
+
+
+def _subcommand_surfaces(
+    action: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> dict[str, ParserSurface]:
+    """Return the surfaces for each choice of a subparser action."""
+    return {
+        name: extract_parser_surface(parser) for name, parser in action.choices.items()
+    }
+
+
+def _is_subcommand_token(token: str) -> bool:
+    """Return whether `token` is a bare subcommand word rather than an arg or flag."""
+    return bool(token) and token[0].isalpha() and "|" not in token
+
+
+def _extract_flag(token: str) -> str | None:
+    """Extract an option flag name from a usage synopsis token, if any."""
+    cleaned = token.lstrip("[").rstrip("].")
+    if not cleaned.startswith("-") or len(cleaned) < 2:
+        return None
+    return cleaned.split("=", maxsplit=1)[0]
 
 
 def extract_usage_surface(usage: str, command: str) -> UsageSurface:
@@ -69,8 +117,33 @@ def extract_usage_surface(usage: str, command: str) -> UsageSurface:
 
     Returns:
         The parsed `UsageSurface`.
+
+    Raises:
+        ValueError: If `usage` does not begin with `wio <command>`.
     """
-    raise NotImplementedError
+    tokens = usage.split()
+    if len(tokens) < 2 or tokens[0] != "wio" or tokens[1] != command:
+        msg = f"usage {usage!r} does not start with 'wio {command}'"
+        raise ValueError(msg)
+    rest = tokens[2:]
+    subcommands: list[str] = []
+    for token in rest:
+        if not _is_subcommand_token(token):
+            break
+        subcommands.append(token)
+    flags = frozenset(
+        flag for token in rest[len(subcommands) :] if (flag := _extract_flag(token))
+    )
+    return UsageSurface(usage=usage, subcommands=tuple(subcommands), flags=flags)
+
+
+def _form_surface(
+    configure: Callable[[argparse.ArgumentParser], None],
+) -> ParserSurface:
+    """Build and inspect a standalone `ArgumentParser` configured by `configure`."""
+    parser = argparse.ArgumentParser()
+    configure(parser)
+    return extract_parser_surface(parser)
 
 
 def collect_cli_surfaces() -> dict[str, ParserSurface]:
@@ -84,7 +157,19 @@ def collect_cli_surfaces() -> dict[str, ParserSurface]:
     Returns:
         Mapping from command name to its live `ParserSurface`.
     """
-    raise NotImplementedError
+    root_surface = extract_parser_surface(build_parser(COMMANDS))
+    surfaces = dict(root_surface.subcommands)
+    write_surface = _form_surface(configure_write)
+    surfaces["trailers"] = ParserSurface(
+        flags=write_surface.flags,
+        subcommands={
+            "check": _form_surface(configure_check),
+            "fold": _form_surface(configure_fold),
+            "none": _form_surface(configure_nowork),
+        },
+        subcommands_required=False,
+    )
+    return surfaces
 
 
 def find_command_drift(
@@ -150,22 +235,24 @@ def test_every_registered_descriptor_builds_cleanly() -> None:
     )
 
 
-def test_parser_sync_boundary_types_are_defined() -> None:
-    """Boundary types and inspection helpers exist for bidirectional parser sync."""
-    # Given the typed surface dataclasses and helper signatures
-    empty_surface = ParserSurface(flags=frozenset(), subcommands={})
-    usage_surface = UsageSurface(usage="wio init", subcommands=(), flags=frozenset())
-    helpers: Sequence[object] = (
-        extract_parser_surface,
-        extract_usage_surface,
-        collect_cli_surfaces,
-        find_command_drift,
-    )
+def test_parser_inspection_covers_all_commands_and_trailers_forms() -> None:
+    """Wired parser inspection covers all 11 commands and all `trailers` forms."""
+    # Given the registered command names and descriptors
+    names = set(registered_commands())
 
-    # When inspected at the architecture boundary
-    are_callable = all(callable(fn) for fn in helpers)
+    # When live CLI surfaces and usage surfaces are collected
+    surfaces = collect_cli_surfaces()
+    parsed_usages: Sequence[UsageSurface] = [
+        extract_usage_surface(form.usage, name)
+        for name in names
+        for form in describe_command(name).forms
+    ]
 
-    # Then the surfaces are immutable data and every helper is callable
-    assert empty_surface.subcommands_required is False
-    assert usage_surface.usage == "wio init"
-    assert are_callable
+    # Then all 11 commands, nested trailers forms, and usage synopses resolve
+    assert set(surfaces) == names
+    trailers = surfaces["trailers"]
+    assert set(trailers.subcommands) == {"check", "fold", "none"}
+    assert trailers.subcommands["fold"].subcommands_required is True
+    assert set(trailers.subcommands["fold"].subcommands) == {"block", "body"}
+    assert len(parsed_usages) >= len(names)
+    assert callable(find_command_drift)
