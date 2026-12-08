@@ -112,6 +112,13 @@ latest cycle from its fresh records. For `local_incomplete` and
 - **Then** the pipeline is locally complete and the outcome is
   `no_stage_records`, even if `HEAD` and the configured ref are the same commit.
 
+#### Record evidence takes precedence over ref availability
+
+- **Given** `WIO_AUTO` completes a local pipeline with zero records and its
+  configured remote-tracking ref is absent from the clone.
+- **When** the Work's action is evaluated.
+- **Then** the outcome is `no_stage_records`.
+
 #### Completion from a squash-merged checkout
 
 - **Given** the ref contains a squash commit with the Work's folded approval
@@ -170,8 +177,8 @@ a readable ref whose effective history lacks matching evidence.
 
 #### Tracking ref has not been fetched
 
-- **Given** a locally complete action names a well-formed remote-tracking ref
-  that is absent from the clone.
+- **Given** an action is locally complete with effective stage records and
+  names a well-formed remote-tracking ref that is absent from the clone.
 - **When** the Work's action is evaluated.
 - **Then** the result identifies the exact ref as unavailable and leaves the
   local pipeline result complete.

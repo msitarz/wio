@@ -138,8 +138,8 @@ scoped blockers.
 
 #### A ref is missing only in the local clone
 
-- **Given** a locally complete action needs a remote-tracking ref that is
-  absent locally.
+- **Given** an action is locally complete with effective stage records and
+  needs a remote-tracking ref that is absent locally.
 - **When** either form of `wio next` runs.
 - **Then** the Work is blocked, the reason identifies the missing ref and
   explains how to make it available, and JSON uses `ref_unavailable`.
