@@ -29,6 +29,7 @@ feature = "feature.draft"
 # never proposes an action marked `on_demand`. `invalidated_by` says which
 # newer records make an action's stages stale; it implies no order.
 [actions.define]
+completion_ref = "refs/remotes/origin/main"
 description = """\
 Turn an intent into a Work contract: interview the driver, write the contract \
 in the leaf or parent template, split it into child Works when it holds \
