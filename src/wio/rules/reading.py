@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from wio.formats.errors import MetadataBlockError
+from wio.formats.schema import RULE_METADATA_KEYS
 from wio.formats.wording import quoted
 from wio.models.diagnostics import Diagnostic, order_diagnostics
 from wio.models.rule import Rule
@@ -26,7 +27,7 @@ RULE_NAME_FORM = "lower-case words of letters and digits joined by single hyphen
 RULE_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 """The form of a rule's name: words of letters and digits, hyphens between."""
 
-_KEYS = ("code", "name", "description")
+_KEYS = RULE_METADATA_KEYS
 """The keys a rule file's metadata block knows."""
 
 

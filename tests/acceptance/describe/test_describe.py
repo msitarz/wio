@@ -91,21 +91,45 @@ def test_describe_works_outside_any_repository_without_config(wio: Wio) -> None:
 def test_describe_succeeds_deterministically_for_every_registered_command(
     wio: Wio,
 ) -> None:
-    """AC-1 (4t3yaf): every registered command describes cleanly in text and JSON."""
+    """The overview and every command agree across stable text and JSON output."""
     # Given an empty directory outside any git repo and the live command list
     overview = wio.run(["describe", "--json"])
     assert overview.exit_code == 0
-    commands = [item["name"] for item in json.loads(overview.stdout)["commands"]]
+    engine = json.loads(overview.stdout)
+    commands = [item["name"] for item in engine["commands"]]
 
-    # When `wio describe <command>` and `--json` run for every registered command
+    # When the overview and each command are described twice in both formats
+    overview_text = wio.run(["describe"])
+    assert overview == wio.run(["describe", "--json"])
+    assert overview_text == wio.run(["describe"])
+
+    # Then the engine and command descriptions render the same guidance
+    assert overview_text.exit_code == 0
+    assert overview.stdout.count("\n") == 1
+    assert commands == sorted(commands)
+    assert all(step["summary"] in overview_text.stdout for step in engine["workflow"])
     for name in commands:
-        text_first = wio.run(["describe", name])
-        text_second = wio.run(["describe", name])
-        json_run = wio.run(["describe", name, "--json"])
+        _assert_matching_command_description(wio, name)
 
-        # Then each exits 0, is deterministic and decodes with the command's name
-        assert text_first.exit_code == 0
-        assert text_first.stdout == text_second.stdout
-        assert text_first.stdout.endswith("\n")
-        assert json_run.exit_code == 0
-        assert json.loads(json_run.stdout)["name"] == name
+
+def _assert_matching_command_description(wio: Wio, name: str) -> None:
+    """Assert a command's forms, invariants, and reference tables agree."""
+    text = wio.run(["describe", name])
+    structured = wio.run(["describe", name, "--json"])
+    assert text.exit_code == structured.exit_code == 0
+    assert text == wio.run(["describe", name])
+    assert structured == wio.run(["describe", name, "--json"])
+    assert text.stdout.endswith("\n")
+    assert not text.stdout.endswith("\n\n")
+    assert structured.stdout.count("\n") == 1
+
+    data = json.loads(structured.stdout)
+    assert data["name"] == name
+    assert all(form["usage"] in text.stdout for form in data["forms"])
+    assert all(invariant in text.stdout for invariant in data["invariants"])
+    for table in data["references"]:
+        assert table["title"] in text.stdout
+        assert all(
+            f"{item['key']} ({item['value']}): {item['description']}" in text.stdout
+            for item in table["entries"]
+        )

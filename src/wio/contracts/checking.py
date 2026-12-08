@@ -10,6 +10,11 @@ from wio.contracts.discovery import discover_works, wrong_optional_fields
 from wio.contracts.hierarchy import build_hierarchy
 from wio.contracts.roots import DESCENDANTS, undeclared_root
 from wio.formats.errors import MetadataBlockError
+from wio.formats.schema import (
+    CONTRACT_METADATA_KEYS,
+    CONTRACT_OPTIONAL_KEYS,
+    RESERVED_WORK_ID,
+)
 from wio.models.diagnostics import Diagnostic, has_error, order_diagnostics
 lazy from wio.formats import closest_key, read_metadata_block, render_check
 
@@ -30,9 +35,9 @@ if TYPE_CHECKING:
 
 PASSES: Final = "The contracts pass."
 """What the command says when the check has nothing to report."""
-_KNOWN_KEYS: Final = ("id", "template", "roots", "depends_on", "actions")
+_KNOWN_KEYS: Final = CONTRACT_METADATA_KEYS
 """The keys of the metadata that wio reads, which an unknown key is compared to."""
-_RESERVED_ID: Final = "none"
+_RESERVED_ID: Final = RESERVED_WORK_ID
 """The id that stands for no Work in a record."""
 
 
@@ -160,7 +165,9 @@ def _key_warnings(work: Work, block: MetadataBlock) -> list[Diagnostic]:
 
 def _exempt(key: str, value: object) -> bool:
     """Tell whether a key that wio does not read is left alone."""
-    return key == "tracks" or (key == "x" and isinstance(value, dict))
+    return key == CONTRACT_OPTIONAL_KEYS[0] or (
+        key == CONTRACT_OPTIONAL_KEYS[1] and isinstance(value, dict)
+    )
 
 
 def _unknown_key(key: str) -> str:

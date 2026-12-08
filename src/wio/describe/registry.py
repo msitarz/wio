@@ -18,7 +18,9 @@ from wio.describe.models import (
     ExitCode,
     ReferenceEntry,
     ReferenceTable,
+    WorkflowStep,
 )
+from wio.describe.schema_references import schema_references
 from wio.errors import WioError
 from wio.formats.directives import COMBINING, DIRECTIVES
 from wio.models.config import Config
@@ -57,13 +59,59 @@ _CONCEPTS: tuple[Concept, ...] = (
         "Template",
         "Markdown blueprint with `<!-- wio: ... -->` section directives.",
     ),
-    Concept("Action", "Lifecycle operation (`define`, `deliver`, `amend`, `ratify`)."),
-    Concept("Stage", "One step in an action pipeline; gates require a fresh session."),
+    Concept(
+        "Action",
+        "A project-configured lifecycle operation in `[actions]`; "
+        "no actions are built in.",
+    ),
+    Concept(
+        "Stage",
+        "A step in an action pipeline. Gates (`gate = true`) record a "
+        'result and may require `session = "fresh"`. A `judge = "human"` gate '
+        'disallows `goal`, `skill`, and `session = "fresh"`; an unconfirmed '
+        "human gate may be bypassed with `WIO_AUTO`.",
+    ),
     Concept("Root", "Named repository area that selects applicable rulesets."),
     Concept("Rule", "Scoped coding or writing guideline delivered with stage context."),
     Concept(
         "Trailer",
         "`Wio-*` git commit trailer recording work, stage and gate results.",
+    ),
+)
+
+_WORKFLOW: tuple[WorkflowStep, ...] = (
+    WorkflowStep(
+        "Bootstrap",
+        "`wio init` writes minimal valid `.agents/wio/config.toml` "
+        "with `[works.defaults.actions]`, allowing template-less Works via "
+        "`wio contracts new`. Add templates, rulesets, roots, and "
+        "`.agents/wio/wio.lock` with `wio lock` incrementally.",
+    ),
+    WorkflowStep(
+        "Runtime loop",
+        "Run `wio next`, then `wio context <work> <action> "
+        "<stage>`, perform the work, run `wio trailers <work> <action> <stage> "
+        "...`, commit with those trailers, and run `wio next` again. Use "
+        "`wio trailers none` outside a Work and `wio trailers fold` for "
+        "squash-merge pull requests.",
+    ),
+    WorkflowStep(
+        "State boundaries",
+        "Work contracts are static specs in git; progress "
+        "is in `Wio-*` git commit trailers read by `wio next`. The per-clone "
+        "JSONL event log is outside the repo under `$WIO_HOME/log/` "
+        "(`~/.agents/wio/log/` by default) and always records set `WIO_*` "
+        "environment variables.",
+    ),
+    WorkflowStep(
+        "Gates and reviews",
+        "`wio trailers <work> <action> <stage> --result "
+        "<r>` prints commit trailers and records a clone log review event; "
+        "once committed it advances `wio next`. `wio log review` only records "
+        "a clone log event: it prints no trailers and does not advance `wio next`. "
+        '`WIO_AUTO` bypasses unconfirmed `judge = "human"` gates without forging '
+        "`Wio-Judge: human` commits; agent-judged gates and explicit non-`pass` "
+        "records remain enforced.",
     ),
 )
 
@@ -101,13 +149,23 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "wio context <work> <action> <stage> [--output [<path>]]",
                 (
                     "Compile the contract, stage goal, skill and applicable rules "
-                    "into a bundle (or write it to a file with `--output`)."
+                    "into a bundle. Bare `--output` writes a temporary file and prints "
+                    "its path; `--output <path>` writes to that path."
                 ),
             ),
         ),
         invariants=(
+            "This command has no `--json` flag.",
             "Resolves inherited sections from ancestor contracts automatically.",
             "Selects rulesets matching the Work's roots and the stage's rule filter.",
+            (
+                "Delivers stage `goal` text, `SKILL.md` guidance for `skill` stages, "
+                'or human-approval guidance for `judge = "human"` stages.'
+            ),
+            (
+                "Checks `.agents/wio/wio.lock` non-blockingly: drift warnings go to "
+                "stderr and do not prevent exit 0."
+            ),
             (
                 'When `WIO_AUTO` is enabled, `judge = "human"` stage guidance '
                 "reflects active bypass; invalid `WIO_AUTO` values fail with exit 2."
@@ -125,10 +183,15 @@ _COMMANDS: dict[str, CommandDescription] = {
             CommandForm(
                 (
                     "wio contracts new [<kind>] [--template <name>] "
-                    "[--title <text> | --slug <slug> | --path <path>] "
-                    "[--parent <id>] [--root <name>] [--json]"
+                    "[--title <text>] [--slug <slug>] [--path <path>] "
+                    "[--parent <id>] [--root <name>]... [--json]"
                 ),
-                "Create a new contract from a kind or template with a fresh id.",
+                (
+                    "Create a new contract with a fresh id. At least one of `--title`, "
+                    "`--slug`, or `--path` is required. `--title` may accompany "
+                    "`--slug` or `--path`; `--path` excludes `--slug` and, under "
+                    "nesting, `--parent`. `--parent` applies under nesting."
+                ),
             ),
             CommandForm(
                 "wio contracts list [--json]",
@@ -145,7 +208,7 @@ _COMMANDS: dict[str, CommandDescription] = {
                 ),
             ),
             CommandForm(
-                "wio contracts skeleton <work> <template> [--keep roots|actions]",
+                "wio contracts skeleton <template> --work <id> [--keep <key>]...",
                 "Print a template skeleton pre-populated for an existing Work.",
             ),
             CommandForm(
@@ -206,6 +269,11 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Never overwrites an existing `.agents/wio/config.toml` "
                 "(file, directory, or symbolic link) and fails with exit 2."
             ),
+            "This command has no `--json` flag.",
+            (
+                "Writes a minimal valid `.agents/wio/config.toml` with "
+                "`[works.defaults.actions]`."
+            ),
             "Deterministic UTF-8 TOML with LF line endings and no timestamps.",
             "Exits 2 without creating `.agents/wio/` outside a git repository.",
         ),
@@ -230,8 +298,14 @@ _COMMANDS: dict[str, CommandDescription] = {
             ),
         ),
         invariants=(
+            "This command has no `--json` flag.",
             "Deterministic version-1 TOML with sorted entries and LF line endings.",
             "`wio lock` never writes `.agents/wio/wio.lock` when config is invalid.",
+            (
+                "`wio lock check` exits 1 on drift or a missing or malformed lockfile, "
+                "and 2 on invalid config; `wio context` checks the lockfile "
+                "non-blockingly."
+            ),
         ),
     ),
     "log": CommandDescription(
@@ -239,24 +313,31 @@ _COMMANDS: dict[str, CommandDescription] = {
         summary="Show events and record reviews.",
         forms=(
             CommandForm(
-                "wio log show [--work <id>] [--json]",
+                "wio log show [<work>] [--json]",
                 "Show recorded stage context and gate review events.",
             ),
             CommandForm(
                 (
                     "wio log review <work> <action> <stage> --result <r> "
-                    "[--judge <j>] [--cite <items>] [--reviewed <sha>]"
+                    "[--judge <j>] [--cite <KEY=RESULT>]... [--json]"
                 ),
                 "Record a gate review result in the clone event log.",
             ),
         ),
         invariants=(
-            "Events are stored per clone outside the working tree.",
+            (
+                "Events are stored per clone outside the repo under `$WIO_HOME/log/` "
+                "(`~/.agents/wio/log/` by default)."
+            ),
             (
                 "Set `WIO_*` environment variables are always recorded in event "
                 "envelopes regardless of `log.record_env_vars`."
             ),
             "`review` validates the work, action, stage and result before recording.",
+            (
+                "`log review` auto-resolves the reviewed commit from git history; it "
+                "prints no commit trailers and does not advance `wio next`."
+            ),
         ),
     ),
     "next": CommandDescription(
@@ -275,6 +356,19 @@ _COMMANDS: dict[str, CommandDescription] = {
         invariants=(
             "Read-only: never writes to the working tree, git repository, or log.",
             (
+                "Reads progress only from git commit `Wio-*` trailers, never the "
+                "working tree or event log."
+            ),
+            (
+                "A non-`pass` gate result proposes redoing the preceding stage, or "
+                "retrying the gate itself if it is the first stage."
+            ),
+            (
+                'A `judge = "human"` gate requires `Wio-Judge: human` with '
+                "`Wio-Result: pass` to advance unless bypassed while unconfirmed."
+            ),
+            "Skips `on_demand` actions unless already started in git history.",
+            (
                 "Ignores `Wio-*` records from reverted commits "
                 "(restoring revert-of-revert)."
             ),
@@ -290,8 +384,12 @@ _COMMANDS: dict[str, CommandDescription] = {
         summary="Create, list, check and show the rules of the project.",
         forms=(
             CommandForm(
-                "wio rules list [--path <file>] [--root <name>] [--json]",
-                "List rules, optionally filtered by file path or root.",
+                (
+                    "wio rules list [--root <name> | --path <file> | --work <id>] "
+                    "[--stage <name>] [--not-selected] [--explain] [--json] "
+                    "[<reference> ...]"
+                ),
+                "List rules; `--root`, `--path`, and `--work` are mutually exclusive.",
             ),
             CommandForm(
                 "wio rules show <rule-id> [--json]",
@@ -350,8 +448,7 @@ _COMMANDS: dict[str, CommandDescription] = {
             CommandForm(
                 (
                     "wio trailers <work> <action> <stage> [--items <ids>] "
-                    "[--result <r>] [--judge <j>] [--cite <items>] "
-                    "[--reviewed <sha>]"
+                    "[--result <r>] [--judge <j>] [--cite <KEY=RESULT>]..."
                 ),
                 "Print `Wio-*` trailers for a commit message.",
             ),
@@ -360,12 +457,19 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Print the `Wio-Work: none` record for a commit outside any Work.",
             ),
             CommandForm(
-                "wio trailers check [--require] [<file> | --body <file> | --range <r>]",
-                "Validate `Wio-*` trailers in a commit message, body or range.",
+                "wio trailers check [--require] [--ref-range <range>] [<path>]",
+                (
+                    "Validate trailers; `<path>` defaults to stdin (`-`). "
+                    "`--ref-range` excludes both `--require` and `<path>`."
+                ),
             ),
             CommandForm(
-                "wio trailers fold <range>",
-                "Fold `Wio-*` trailers across a commit range for a pull request.",
+                "wio trailers fold block <range>",
+                "Fold records across a commit range into a block.",
+            ),
+            CommandForm(
+                "wio trailers fold body <range>",
+                "Fold records across a commit range into a pull request body.",
             ),
         ),
         invariants=(
@@ -373,7 +477,18 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Every commit carries `Wio-*` trailers (`Wio-Work: none` when "
                 "outside a Work)."
             ),
-            "Gate commits record `Wio-Result` and `Wio-Judge`.",
+            "This command has no `--json` flag.",
+            (
+                "`--result` is required on gates and forbidden on non-gates. "
+                "`--judge` accepts `human` or `agent`, defaults to `agent` with "
+                "`--result`, and is refused without `--result`."
+            ),
+            "`--result` or `--cite` also writes a review event to the clone log.",
+            (
+                "`check --require` exempts git-generated subjects beginning `Merge `, "
+                "`Revert `, `Reapply `, `fixup! `, or `squash! `; `check` without "
+                "`--require` checks pull request bodies or ranges leniently."
+            ),
         ),
     ),
 }
@@ -391,7 +506,9 @@ def registered_commands() -> tuple[str, ...]:
 def describe_engine(commands: Sequence[str] | None = None) -> EngineDescription:
     """Build the top-level description of the `wio` engine.
 
-    Performs no filesystem or network I/O and returns deterministic data.
+    The only filesystem input is the installed distribution metadata for
+    the engine version. The description is deterministic and independent
+    of project files, Git, and the network.
 
     Args:
         commands: Optional sequence of command names to include. When omitted,
@@ -413,6 +530,7 @@ def describe_engine(commands: Sequence[str] | None = None) -> EngineDescription:
         exit_codes=_EXIT_CODES,
         concepts=_CONCEPTS,
         commands=summaries,
+        workflow=_WORKFLOW,
     )
 
 
@@ -435,9 +553,15 @@ def describe_command(name: str) -> CommandDescription:
     base = _lookup(name)
     match name:
         case "config":
-            return dataclasses.replace(base, references=(_config_reference(),))
+            return dataclasses.replace(
+                base, references=(_config_reference(), *schema_references(name))
+            )
         case "templates":
-            return dataclasses.replace(base, references=(_directives_reference(),))
+            return dataclasses.replace(
+                base, references=(_directives_reference(), *schema_references(name))
+            )
+        case "contracts" | "rules" | "trailers":
+            return dataclasses.replace(base, references=schema_references(name))
         case _:
             return base
 
@@ -484,8 +608,13 @@ def _open_table_entries(
     path: str, hint: object, description: str
 ) -> list[ReferenceEntry]:
     """Build reference entries for a `frozendict` open table and its member fields."""
-    entries = [ReferenceEntry(path, "table", description)]
     value_type = _unwrap_alias(typing.get_args(hint)[1])
+    value = (
+        "table"
+        if dataclasses.is_dataclass(value_type)
+        else f"table[str, {_format_hint(value_type)}]"
+    )
+    entries = [ReferenceEntry(path, value, description)]
     if dataclasses.is_dataclass(value_type) and isinstance(value_type, type):
         entries.extend(_collect_config_entries(value_type, f"{path}.<name>"))
     return entries
