@@ -48,11 +48,18 @@ flowchart LR
 For `after` targets with an applicable pipeline on an active Work, a configured
 completion ref adds a landing prerequisite to the existing action order.
 This applies to a plain action name and the `@dependencies:<action>` and
-`@descendants:<action>` forms. Pending or unavailable evidence yields `blocked`
+`@descendants:<action>` forms. Any outcome other than `landed` yields `blocked`
 and withholds the `wio context` command for the dependent stage. A locally
 complete active Work with outstanding landing prerequisites for its completed
 actions reports `blocked` before it reports `done`. Other gate and dependency
 conditions continue to apply.
+
+An explicit `after` target with a completion ref may name an on-demand action.
+An unstarted or incomplete target blocks the consumer as `local_incomplete`.
+The engine continues to skip unstarted on-demand actions when proposing
+stages. A started target's completed current run clears its prerequisite once
+it lands. In the absence of a configured ref, existing on-demand selection and
+prerequisite behavior applies.
 
 #### Local stages can finish before the ref is available
 
@@ -82,6 +89,15 @@ conditions continue to apply.
   and that action's completion ref. When all such evidence lands, the existing
   dependency checks can advance the consumer.
 
+#### An on-demand prerequisite is started by the driver
+
+- **Given** a scoped `after` entry names an active Work's on-demand `audit`
+  action with a completion ref, and that action has no current run.
+- **When** the consumer is inspected before the driver starts `audit`, after
+  the run completes locally, and after the matching completion lands.
+- **Then** the outcomes are `local_incomplete`, `awaiting_ref`, and satisfied
+  respectively, and the initial inspection proposes no `audit` stage.
+
 #### Terminal action awaits publication
 
 - **Given** a locally complete last action with a completion ref that has yet
@@ -96,15 +112,18 @@ Both forms of `wio next` include active Works blocked on publication, alongside
 their existing output. Text identifies the producing Work id, action, ref, and
 reason. An unavailable ref advises checking or fetching it, and pending
 evidence advises landing the current run and using a checkout that includes
-the landed result.
+the landed result. For a locally incomplete action, the advice identifies the
+action to finish. For `no_stage_records`, it explains that landing requires
+recorded stage evidence.
 
 Each JSON Work object carries `completion_blockers` when it has ref blockers.
 The field is an array sorted by `work_id`, `action`, and `ref`, with one object
 per blocker. The four string fields are `work_id`, `action`, `ref`, and
-`reason`. The reason is `awaiting_ref` for readable but unmatched evidence and
-`ref_unavailable` for a ref that cannot be read. An object without ref blockers
-omits the field. Existing stage metadata and `blocked_by` keep their types and
-meanings, including scoped Work ids for scoped blockers.
+`reason`. The reason is the unsatisfied outcome from the completion check
+(`local_incomplete`, `no_stage_records`, `awaiting_ref`, or `ref_unavailable`).
+An object without ref blockers omits the field. Existing stage metadata and
+`blocked_by` keep their types and meanings, including scoped Work ids for
+scoped blockers.
 
 #### One Work waits while an unrelated Work remains ready
 
@@ -128,12 +147,15 @@ meanings, including scoped Work ids for scoped blockers.
 ### **AC-3** Unconfigured workflows keep their existing behavior
 
 When no completion ref applies, the workflow uses its existing stage,
-readiness, and rendering behavior.
+readiness, and rendering behavior, including the configured prologs and
+epilogs and aggregate entries made visible by epilogs.
 
 #### An existing workflow has no completion refs
 
-- **Given** a repository with ready, blocked, and done Works and no
-  `completion_ref` settings.
+- **Given** a repository with a ready Work showing a prolog, a done Work
+  showing an available epilog, and an unrelated blocked Work with no guidance,
+  and no `completion_ref` settings.
 - **When** both forms of `wio next` run in text and JSON.
-- **Then** the output and exit behavior match the existing interface, and the
-  aggregate form retains its existing filtering.
+- **Then** the output and exit behavior match the workflow with action
+  guidance alone. The aggregate form lists the ready and epilog-bearing Works,
+  and the unrelated blocked Work remains available through the targeted form.

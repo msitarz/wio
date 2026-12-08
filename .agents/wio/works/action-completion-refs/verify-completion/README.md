@@ -78,9 +78,39 @@ A run qualifies as landed when the current pipeline is complete at both
 `HEAD` and the configured ref and the effective records used to establish
 completion match by git commit and position within that commit.
 Evaluation on each revision uses the configured trailer reader, current
-pipeline, gate mode, revert handling, and invalidation rules. At least one
-effective stage record is required as evidence. Ref names resolve to commits
-locally and the evaluation uses one snapshot of each revision per invocation.
+pipeline, gate mode, revert handling, and invalidation rules over first-parent
+history. Ref names resolve to commits locally and the evaluation uses one
+snapshot of each revision per invocation.
+
+The evaluation for an action with a configured ref returns the first matching
+outcome below.
+
+| Outcome | Meaning |
+| --- | --- |
+| `local_incomplete` | The current run is incomplete or an on-demand action has no current run. |
+| `no_stage_records` | The local pipeline passes using only bypassed gates and consumes zero stage records. |
+| `ref_unavailable` | The locally complete run has records and the ref cannot be read. |
+| `awaiting_ref` | The locally complete run has records and the readable ref lacks matching completion. |
+| `landed` | Both histories establish completion from the same nonempty record evidence. |
+
+An on-demand action's current run follows the existing rule that selects its
+latest cycle from its fresh records. For `local_incomplete` and
+`no_stage_records`, the outcome can be established from `HEAD` alone.
+
+#### A local stage remains incomplete
+
+- **Given** `HEAD` has the first stage of a new run, its required final gate
+  is pending, and the configured ref has an older completed run.
+- **When** the Work's action is evaluated.
+- **Then** the outcome is `local_incomplete` and the local gate remains due.
+
+#### Automatic mode can complete a pipeline with zero records
+
+- **Given** a regular action has only an unconfirmed human gate, `WIO_AUTO`
+  bypasses it, and both revisions have zero stage records for the action.
+- **When** the Work's action is evaluated.
+- **Then** the pipeline is locally complete and the outcome is
+  `no_stage_records`, even if `HEAD` and the configured ref are the same commit.
 
 #### Completion from a squash-merged checkout
 

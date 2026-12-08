@@ -45,8 +45,9 @@ project's chosen git ref before proposing dependent work.
 
 - The ref check preserves the `Wio-*` record format and derives its answer from
   local git reads, without writing repository, worktree, or event-log state.
-- Acceptance tests using local git histories verify the integrated handoff
-  without relying on a hosted PR or network access.
+- The integration acceptance tests exercise the handoff with local git
+  histories and compare refs, the git index, worktree contents, and the event
+  log before and after each `wio next` call.
 
 ## Visuals
 
@@ -106,7 +107,8 @@ still tells the driver how to publish it while its successor waits.
 #### Contract PR guidance while delivery waits
 
 - **Given** `define` has an epilog to open or update the contract PR, its
-  local definition is approved, and its completion ref lacks that run.
+  approved run supplies the latest effective, non-stale stage record for the
+  active Work, and its completion ref lacks that run.
 - **When** both forms of `wio next` run.
 - **Then** both show the available epilog and the pending completion ref, and
   neither supplies a delivery stage command.
