@@ -2,8 +2,10 @@
 """Tests of the shared post-edit hook script and harness hook configurations."""
 
 import json
+import shutil
 import stat
-from typing import TYPE_CHECKING
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -14,9 +16,6 @@ from tests.tooling.hooks import (
     check_was_called,
     run_hook_payload,
 )
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 DIAGNOSTIC = "error: .agents/wio/rules/docs/DOC001.md: bad rule"
 
@@ -250,3 +249,35 @@ def test_codex_hook_extracts_relative_paths_and_exits_2_on_failure(
     # Then it calls `wio rules check`, prints the diagnostic to stderr, and exits 2
     assert check_was_called(tmp_path)
     assert (code, out, err) == (2, "", f"{DIAGNOSTIC}\n")
+
+
+@NEEDS_JQ
+@pytest.mark.slow
+def test_post_edit_script_defaults_uv_to_offline_no_sync(tmp_path: Path) -> None:
+    """The script exports `UV_NO_SYNC=1` and `UV_OFFLINE=1` before calling `uv`."""
+    # Given a fake `uv` that records the uv environment flags it receives
+    recorded = tmp_path / "env.txt"
+    uv = tmp_path / "uv"
+    uv.write_text(
+        "#!/bin/sh\n"
+        f'printf "%s %s\\n" "$UV_NO_SYNC" "$UV_OFFLINE" > "{recorded}"\n'
+        "exit 0\n"
+    )
+    uv.chmod(uv.stat().st_mode | stat.S_IXUSR)
+    jq_dir = Path(shutil.which("jq") or "/usr/bin/jq").parent
+    env = {"PATH": f"{tmp_path}:{jq_dir}:/usr/bin:/bin"}
+    payload = json.dumps({"tool_input": {"file_path": "/work/.agents/wio/config.toml"}})
+
+    # When the script runs without `UV_NO_SYNC` or `UV_OFFLINE` preset
+    done = subprocess.run(
+        [str(POST_EDIT_SCRIPT), "claude"],
+        input=payload,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+
+    # Then it exits 0 and invokes `uv` with both offline/no-sync defaults enabled
+    assert done.returncode == 0
+    assert recorded.read_text().strip() == "1 1"

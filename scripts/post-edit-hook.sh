@@ -11,6 +11,9 @@
 
 set -u
 
+export UV_NO_SYNC="${UV_NO_SYNC:-1}"
+export UV_OFFLINE="${UV_OFFLINE:-1}"
+
 mode=${1:-claude}
 payload=$(cat)
 
