@@ -8,7 +8,7 @@ from wio.formats import encode_json
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from wio.next.state import NextStep
+    from wio.next.state import CompletionBlocker, NextStep
 
 
 def render_steps(steps: Sequence[NextStep], *, as_json: bool = False) -> str:
@@ -86,7 +86,7 @@ def _follow_up(step: NextStep) -> str | None:
 
 def _step_dict(step: NextStep) -> dict[str, object]:
     """Convert a `NextStep` into its contract JSON dictionary."""
-    return {
+    data: dict[str, object] = {
         "work_id": step.work_id,
         "title": step.title,
         "status": step.status,
@@ -100,6 +100,17 @@ def _step_dict(step: NextStep) -> dict[str, object]:
         "command": _command(step),
         "follow_up": _follow_up(step),
     }
+    if step.completion_blockers:
+        data["completion_blockers"] = [
+            {
+                "work_id": blocker.work_id,
+                "action": blocker.action,
+                "ref": blocker.ref,
+                "reason": blocker.reason,
+            }
+            for blocker in step.completion_blockers
+        ]
+    return data
 
 
 def _stage_tags(step: NextStep) -> str:
@@ -127,15 +138,40 @@ def _format_step_lines(step: NextStep) -> list[str]:
                 f"  follow-up: {_follow_up(step)}",
             ]
         case "blocked":
-            return [
-                header,
-                "  status: blocked",
-                f"  blocked by: {', '.join(step.blocked_by)}",
-                f"  reason: {step.reason}",
-            ]
+            return _format_blocked_lines(header, step)
         case "done":
             return [
                 header,
                 "  status: done",
                 f"  reason: {step.reason}",
             ]
+
+
+def _format_blocked_lines(header: str, step: NextStep) -> list[str]:
+    """Format text lines for a blocked `NextStep`, including ref blockers."""
+    lines = [header, "  status: blocked"]
+    if step.blocked_by:
+        lines.append(f"  blocked by: {', '.join(step.blocked_by)}")
+    lines.append(f"  reason: {step.reason}")
+    lines.extend(
+        f"  awaiting ref: {blocker.work_id} / {blocker.action} -> "
+        f"{blocker.ref} ({blocker.reason}): {_blocker_advice(blocker)}"
+        for blocker in step.completion_blockers
+    )
+    return lines
+
+
+def _blocker_advice(blocker: CompletionBlocker) -> str:
+    """Return actionable text advice for one completion-ref blocker."""
+    match blocker.reason:
+        case "ref_unavailable":
+            return f"check or fetch `{blocker.ref}` locally."
+        case "awaiting_ref":
+            return (
+                f"land the current `{blocker.action}` run on `{blocker.ref}` "
+                "and use a checkout that includes the landed result."
+            )
+        case "local_incomplete":
+            return f"finish `{blocker.action}` locally first."
+        case "no_stage_records":
+            return "landing requires recorded stage evidence."
