@@ -1,20 +1,46 @@
 # SPDX-License-Identifier: Apache-2.0
 """Evaluate Work state, gate passes, staleness, and readiness for `wio next`."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
-from wio.formats.after_ref import ScopedRef, parse_after_ref
+from wio.formats.after_ref import SameWorkRef, ScopedRef, parse_after_ref
 from wio.formats.schema import DEPENDENCIES_ACTION_PREFIX, DESCENDANTS_ACTION_PREFIX
+from wio.next.history import EffectiveRecord
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
     from wio.models.config import Config, Stage
-    from wio.next.history import EffectiveRecord
+    from wio.next.completion import RevisionSnapshots
 
 type WorkStatus = Literal["ready", "blocked", "done"]
 """Whether a Work has a ready next step, is blocked, or has finished all actions."""
+
+type CompletionBlockerReason = Literal[
+    "local_incomplete",
+    "no_stage_records",
+    "ref_unavailable",
+    "awaiting_ref",
+]
+"""Unsatisfied landing outcome blocking a dependent or terminal Work."""
+
+
+@dataclass(frozen=True)
+class CompletionBlocker:
+    """One unsatisfied completion-ref prerequisite blocking a Work.
+
+    Attributes:
+        work_id: The 6-character producing Work id.
+        action: The producing action name.
+        ref: The exact configured `completion_ref`.
+        reason: The unsatisfied landing outcome from completion verification.
+    """
+
+    work_id: str
+    action: str
+    ref: str
+    reason: CompletionBlockerReason
 
 
 @dataclass(frozen=True)
@@ -34,6 +60,15 @@ class WorkSummary:
     parent_id: str | None
     depends_on: tuple[str, ...]
     pipelines: frozendict[str, tuple[str, ...]]
+
+
+@dataclass(frozen=True)
+class ActionEpilog:
+    """Handoff instruction for a completed action or a preview before completion."""
+
+    action: str
+    instruction: str
+    available: bool
 
 
 @dataclass(frozen=True)
@@ -59,6 +94,12 @@ class NextStep:
             completion was chosen.
         blocked_by: Sorted tuple of blocking Work ids when `status == "blocked"`,
             empty otherwise.
+        prolog: Configured setup instruction for the ready action, if any.
+        epilogs: Up to two handoffs. An available handoff for the latest
+            effective action comes first, followed by a preview for a ready
+            stage that would finish its action upon success.
+        completion_blockers: Sorted tuple of unsatisfied completion-ref
+            prerequisites when `status == "blocked"`, empty otherwise.
     """
 
     work_id: str
@@ -71,6 +112,9 @@ class NextStep:
     judge: Literal["agent", "human"] | None
     reason: str
     blocked_by: tuple[str, ...]
+    prolog: str | None = None
+    epilogs: tuple[ActionEpilog, ...] = ()
+    completion_blockers: tuple[CompletionBlocker, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,6 +146,7 @@ def evaluate_next(
     config: Config,
     *,
     auto: bool = False,
+    snapshots: RevisionSnapshots | None = None,
 ) -> tuple[NextStep, ...]:
     """Evaluate the next action, stage, and readiness for every active Work.
 
@@ -121,6 +166,8 @@ def evaluate_next(
         config: Project configuration defining actions and stages.
         auto: When `True`, bypass unconfirmed `judge = "human"` gates without
             bypassing agent-judged gates or explicit non-`pass` records.
+        snapshots: Optional per-invocation revision snapshots for verifying
+            configured `completion_ref` prerequisites.
 
     Returns:
         One `NextStep` per Work in `works`, sorted deterministically by
@@ -137,10 +184,134 @@ def evaluate_next(
         )
         for work in ordered
     }
-    return tuple(
-        _build_next_step(raw_by_id[work.id], raw_by_id, descendants_by_work, config)
+    steps = tuple(
+        _build_next_step(
+            raw_by_id[work.id],
+            raw_by_id,
+            descendants_by_work,
+            config,
+            snapshots=snapshots,
+            auto=auto,
+        )
         for work in ordered
     )
+    if not any(action.epilog is not None for action in config.actions.values()):
+        return steps
+    return tuple(
+        replace(
+            step,
+            epilogs=_epilogs(
+                step,
+                raw_by_id[step.work_id].work,
+                records,
+                config,
+                descendants_by_work[step.work_id],
+                auto=auto,
+            ),
+        )
+        for step in steps
+    )
+
+
+def _epilogs(
+    step: NextStep,
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool,
+) -> tuple[ActionEpilog, ...]:
+    """Return an available handoff before any preview for the proposed stage."""
+    available = _available_epilog(work, records, config, descendants, auto=auto)
+    preview = _epilog_preview(step, work, records, config, descendants, auto=auto)
+    return tuple(epilog for epilog in (available, preview) if epilog is not None)
+
+
+def _latest_fresh_action(
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> str | None:
+    """Find the action of the latest non-stale record in a current pipeline."""
+    cutoffs = {
+        action: _action_cutoff(work, action, records, config, descendants)
+        for action in work.pipelines
+    }
+    for index in range(len(records) - 1, -1, -1):
+        record = records[index]
+        if (
+            record.work == work.id
+            and record.stage in work.pipelines.get(record.action, ())
+            and index > cutoffs[record.action]
+        ):
+            return record.action
+    return None
+
+
+def _available_epilog(
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool,
+) -> ActionEpilog | None:
+    """Offer the latest effective action's epilog if its run is complete."""
+    name = _latest_fresh_action(work, records, config, descendants)
+    action = config.actions.get(name) if name is not None else None
+    if name is None or action is None or action.epilog is None:
+        return None
+    if _handoff_complete(work, name, records, config, descendants, auto=auto):
+        return ActionEpilog(name, action.epilog, available=True)
+    return None
+
+
+def _epilog_preview(
+    step: NextStep,
+    work: WorkSummary,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool,
+) -> ActionEpilog | None:
+    """Preview handoff only if a successful record would complete the action."""
+    if step.status != "ready" or step.action is None or step.stage is None:
+        return None
+    action = config.actions.get(step.action)
+    if action is None or action.epilog is None:
+        return None
+    success = EffectiveRecord(
+        commit="",
+        work=work.id,
+        action=step.action,
+        stage=step.stage,
+        result="pass" if step.gate else None,
+        judge=step.judge,
+    )
+    if _handoff_complete(
+        work, step.action, (*records, success), config, descendants, auto=auto
+    ):
+        return ActionEpilog(step.action, action.epilog, available=False)
+    return None
+
+
+def _handoff_complete(
+    work: WorkSummary,
+    action: str,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool,
+) -> bool:
+    """Check handoff eligibility using the same stage and gate rules as readiness."""
+    stages = work.pipelines[action]
+    fresh = _fresh_records(work, action, records, config, descendants)
+    run = _latest_cycle(fresh, stages) if config.actions[action].on_demand else fresh
+    return bool(run) and _evaluate_action(stages, run, config, auto=auto) is None
 
 
 def _children_map(works: Sequence[WorkSummary]) -> dict[str, tuple[str, ...]]:
@@ -346,16 +517,27 @@ def _fresh_records(
     descendants: frozenset[str],
 ) -> tuple[EffectiveRecord, ...]:
     """Return records for `(work.id, action_name)` after any invalidating record."""
-    rules = (
-        config.actions[action_name].invalidated_by
-        if action_name in config.actions
-        else ()
-    )
-    cutoff = _invalidation_cutoff(work, rules, records, descendants)
+    cutoff = _action_cutoff(work, action_name, records, config, descendants)
     return tuple(
         rec
         for idx, rec in enumerate(records)
         if idx > cutoff and rec.work == work.id and rec.action == action_name
+    )
+
+
+def _action_cutoff(
+    work: WorkSummary,
+    action_name: str,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+) -> int:
+    """Return the index after which this action's records count."""
+    action = config.actions.get(action_name)
+    return (
+        _invalidation_cutoff(work, action.invalidated_by, records, descendants)
+        if action and action.invalidated_by
+        else -1
     )
 
 
@@ -387,6 +569,72 @@ def _matches_invalidation(
         target = rule.removeprefix(DEPENDENCIES_ACTION_PREFIX)
         return record.work in work.depends_on and record.action == target
     return record.work == work.id and record.action == rule
+
+
+def evaluate_action_evidence(
+    work: WorkSummary,
+    action_name: str,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool = False,
+) -> tuple[bool, tuple[EffectiveRecord, ...]]:
+    """Evaluate one action's current run and return `(complete, evidence)`.
+
+    Uses the action's pipeline, `invalidated_by` rules, on-demand cycle rule,
+    and gate mode (`auto`). When the action is complete, `evidence` holds the
+    exact effective stage records consumed to establish completion, in stage
+    order (empty when every stage was bypassed).
+
+    Args:
+        work: Active Work summary with its resolved pipelines.
+        action_name: Action name present in `work.pipelines`.
+        records: Effective `Wio-*` records in oldest-to-newest order.
+        config: Project configuration.
+        descendants: Transitive descendant Work ids of `work`.
+        auto: Whether unconfirmed `judge = "human"` gates are bypassed.
+
+    Returns:
+        `(True, evidence)` when the current run is complete, or `(False, ())`
+        when incomplete or when an on-demand action has no current run.
+    """
+    stages = work.pipelines.get(action_name)
+    if stages is None:
+        return (False, ())
+    fresh = _fresh_records(work, action_name, records, config, descendants)
+    is_on_demand = (
+        action_name in config.actions and config.actions[action_name].on_demand
+    )
+    if is_on_demand:
+        action_records = _latest_cycle(fresh, stages)
+        if not action_records:
+            return (False, ())
+    else:
+        action_records = fresh
+    return _collect_action_evidence(stages, action_records, config, auto=auto)
+
+
+def _collect_action_evidence(
+    stages: Sequence[str],
+    action_records: Sequence[EffectiveRecord],
+    config: Config,
+    *,
+    auto: bool = False,
+) -> tuple[bool, tuple[EffectiveRecord, ...]]:
+    """Walk `stages` against `action_records`, collecting consumed records."""
+    cursor = 0
+    evidence: list[EffectiveRecord] = []
+    for idx in range(len(stages)):
+        next_cursor, pending = _evaluate_stage(
+            stages, idx, action_records, cursor, config, auto=auto
+        )
+        if pending is not None:
+            return (False, ())
+        if next_cursor > cursor:
+            evidence.append(action_records[next_cursor - 1])
+        cursor = next_cursor
+    return (True, tuple(evidence))
 
 
 def _evaluate_action(
@@ -485,11 +733,25 @@ def _gate_back_edge(
     )
 
 
+@dataclass(frozen=True)
+class _BlockerContext:
+    """Shared read-only inputs for evaluating completion-ref blockers."""
+
+    raw_by_id: Mapping[str, _RawWorkState]
+    descendants_by_work: Mapping[str, frozenset[str]]
+    config: Config
+    snapshots: RevisionSnapshots | None
+    auto: bool
+
+
 def _build_next_step(
     raw: _RawWorkState,
     raw_by_id: Mapping[str, _RawWorkState],
     descendants_by_work: Mapping[str, frozenset[str]],
     config: Config,
+    *,
+    snapshots: RevisionSnapshots | None = None,
+    auto: bool = False,
 ) -> NextStep:
     """Apply blocking rules and attach stage metadata to produce a `NextStep`.
 
@@ -498,50 +760,189 @@ def _build_next_step(
         raw_by_id: Raw states for all active Works.
         descendants_by_work: Transitive descendants mapping.
         config: Project configuration.
+        snapshots: Optional revision snapshots for completion-ref checks.
+        auto: Whether unconfirmed human gates are bypassed.
 
     Returns:
         The final `NextStep` for `raw.work`.
     """
+    ctx = _BlockerContext(raw_by_id, descendants_by_work, config, snapshots, auto)
     if raw.done:
-        return NextStep(
-            work_id=raw.work.id,
-            title=raw.work.title,
-            status="done",
-            action=None,
-            stage=None,
-            gate=None,
-            session=None,
-            judge=None,
-            reason=raw.reason,
-            blocked_by=(),
-        )
+        return _build_done_step(raw, ctx)
     blockers = _blocking_ids(raw, raw_by_id, descendants_by_work, config)
+    ref_blockers, scoped_ref_ids = _after_completion_blockers(raw, ctx)
+    all_blocked_by = tuple(sorted({*blockers, *scoped_ref_ids}))
     gate, session, judge = _stage_metadata(raw.stage, config)
-    if blockers:
-        return NextStep(
-            work_id=raw.work.id,
-            title=raw.work.title,
-            status="blocked",
-            action=raw.action,
-            stage=raw.stage,
-            gate=gate,
-            session=session,
-            judge=judge,
-            reason=f"Blocked by {', '.join(blockers)}.",
-            blocked_by=blockers,
-        )
+    status: WorkStatus = "blocked" if (all_blocked_by or ref_blockers) else "ready"
+    reason = (
+        _blocked_reason(all_blocked_by, ref_blockers)
+        if status == "blocked"
+        else raw.reason
+    )
+    action = (
+        config.actions.get(raw.action)
+        if status == "ready" and raw.action is not None
+        else None
+    )
     return NextStep(
         work_id=raw.work.id,
         title=raw.work.title,
-        status="ready",
+        status=status,
         action=raw.action,
         stage=raw.stage,
         gate=gate,
         session=session,
         judge=judge,
-        reason=raw.reason,
-        blocked_by=(),
+        reason=reason,
+        blocked_by=all_blocked_by,
+        prolog=action.prolog if action is not None else None,
+        completion_blockers=ref_blockers,
     )
+
+
+def _build_done_step(raw: _RawWorkState, ctx: _BlockerContext) -> NextStep:
+    """Build a `done` or publication-blocked `NextStep` for a locally complete Work."""
+    ref_blockers = _terminal_completion_blockers(raw, ctx)
+    status: WorkStatus = "blocked" if ref_blockers else "done"
+    reason = _blocked_reason((), ref_blockers) if ref_blockers else raw.reason
+    return NextStep(
+        work_id=raw.work.id,
+        title=raw.work.title,
+        status=status,
+        action=None,
+        stage=None,
+        gate=None,
+        session=None,
+        judge=None,
+        reason=reason,
+        blocked_by=(),
+        completion_blockers=ref_blockers,
+    )
+
+
+def _terminal_completion_blockers(
+    raw: _RawWorkState,
+    ctx: _BlockerContext,
+) -> tuple[CompletionBlocker, ...]:
+    """Check completion refs on all locally completed actions of a done Work."""
+    if ctx.snapshots is None:
+        return ()
+    found: list[CompletionBlocker] = []
+    for action_name in sorted(raw.completed_actions):
+        blocker = _check_completion_blocker(raw.work, action_name, ctx)
+        if blocker is not None:
+            found.append(blocker)
+    return _sort_blockers(found)
+
+
+def _after_completion_blockers(
+    raw: _RawWorkState,
+    ctx: _BlockerContext,
+) -> tuple[tuple[CompletionBlocker, ...], set[str]]:
+    """Collect completion-ref blockers and scoped Work ids for `raw.action`."""
+    if (
+        ctx.snapshots is None
+        or raw.action is None
+        or raw.action not in ctx.config.actions
+    ):
+        return ((), set())
+    found: list[CompletionBlocker] = []
+    scoped_ids: set[str] = set()
+    for entry in ctx.config.actions[raw.action].after:
+        entry_blockers, entry_ids = _entry_completion_blockers(entry, raw, ctx)
+        found.extend(entry_blockers)
+        scoped_ids.update(entry_ids)
+    return (_sort_blockers(found), scoped_ids)
+
+
+def _entry_completion_blockers(
+    entry: str,
+    raw: _RawWorkState,
+    ctx: _BlockerContext,
+) -> tuple[list[CompletionBlocker], set[str]]:
+    """Evaluate completion-ref prerequisites for one `after` entry."""
+    match parse_after_ref(entry):
+        case SameWorkRef(target):
+            blocker = _check_completion_blocker(raw.work, target, ctx)
+            return ([blocker] if blocker is not None else [], set())
+        case ScopedRef(scope="dependencies", action=target):
+            return _scoped_completion_blockers(raw.work.depends_on, target, ctx)
+        case ScopedRef(scope="descendants", action=target):
+            desc = ctx.descendants_by_work.get(raw.work.id, frozenset())
+            return _scoped_completion_blockers(desc, target, ctx)
+        case _:
+            return ([], set())
+
+
+def _scoped_completion_blockers(
+    work_ids: Iterable[str],
+    target: str,
+    ctx: _BlockerContext,
+) -> tuple[list[CompletionBlocker], set[str]]:
+    """Collect completion blockers across `work_ids` for `target` action."""
+    found: list[CompletionBlocker] = []
+    blocking_ids: set[str] = set()
+    for wid in work_ids:
+        if wid not in ctx.raw_by_id:
+            continue
+        blocker = _check_completion_blocker(ctx.raw_by_id[wid].work, target, ctx)
+        if blocker is not None:
+            found.append(blocker)
+            blocking_ids.add(wid)
+    return (found, blocking_ids)
+
+
+def _check_completion_blocker(
+    work: WorkSummary,
+    action_name: str,
+    ctx: _BlockerContext,
+) -> CompletionBlocker | None:
+    """Return a `CompletionBlocker` when `(work, action_name)` has not landed."""
+    if ctx.snapshots is None or action_name not in work.pipelines:
+        return None
+    action_cfg = ctx.config.actions.get(action_name)
+    if action_cfg is None or action_cfg.completion_ref is None:
+        return None
+    from wio.next.completion import evaluate_action_completion
+
+    result = evaluate_action_completion(
+        work,
+        action_name,
+        ctx.snapshots,
+        ctx.config,
+        ctx.descendants_by_work.get(work.id, frozenset()),
+        auto=ctx.auto,
+    )
+    if result.outcome == "landed":
+        return None
+    return CompletionBlocker(
+        work_id=result.work_id,
+        action=result.action,
+        ref=result.ref,
+        reason=result.outcome,
+    )
+
+
+def _sort_blockers(
+    blockers: Sequence[CompletionBlocker],
+) -> tuple[CompletionBlocker, ...]:
+    """Deduplicate and sort completion blockers by `(work_id, action, ref)`."""
+    unique = {(b.work_id, b.action, b.ref): b for b in blockers}
+    return tuple(unique[key] for key in sorted(unique))
+
+
+def _blocked_reason(
+    blocked_by: tuple[str, ...],
+    ref_blockers: tuple[CompletionBlocker, ...],
+) -> str:
+    """Build a concise human-readable reason for a blocked Work."""
+    if ref_blockers:
+        first = ref_blockers[0]
+        return (
+            f"Waiting for `{first.work_id}` action `{first.action}` to land on "
+            f"`{first.ref}` ({first.reason})."
+        )
+    return f"Blocked by {', '.join(blocked_by)}."
 
 
 def _action_complete(state: _RawWorkState, action_name: str) -> bool:
