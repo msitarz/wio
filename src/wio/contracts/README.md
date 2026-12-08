@@ -47,6 +47,47 @@ in ancestor-to-descendant order without mutating the source files.
 [`lookup.py`](lookup.py) resolves a Work by id for `wio trailers` and
 `wio context`, exposing its roots, action pipelines, and own item ids.
 
+## Checking the Works
+
+[`checking.py`](checking.py) validates metadata, bodies, active dependency
+cycles (via [`hierarchy.py`](hierarchy.py)), and absent `depends_on` ids (via
+[`retired.py`](retired.py), [`retired.pyi`](retired.pyi), and
+[`ports.pyi`](ports.pyi)).
+
+- **Retired dependency verification.** When a `depends_on` id is absent from
+  active Works, the check derives required dependency actions solely from
+  `@dependencies:<action>` entries in the dependent's resolved actions (no
+  hardcoded action names) and evaluates candidate pipelines gathered from
+  current valid templates (`TemplateCatalog.valid_templates`) and
+  `[works.defaults.actions]` through the consumer-owned
+  `RetiredDeliveryChecker` port. Dependents with no `@dependencies:<action>`
+  report the absent id as unknown.
+- **Parity with `wio next` and single-snapshot reads.** `wio.cli` wires
+  `RetiredDeliveryChecker` to [`wio.next`](../next/README.md) so `wio.contracts`
+  stays isolated from sibling components. Verification is read-only, resolves
+  `HEAD` and each distinct `completion_ref` at most once per invocation,
+  bypasses unconfirmed or agent-passed `judge = "human"` gates regardless of
+  `WIO_AUTO`, requires non-empty consumed stage records, and honors reverts,
+  `invalidated_by` cutoffs, and `completion_ref` landing checks.
+- **Current-workflow scope.** Historical contracts, templates, and configs are
+  never reconstructed from earlier commits; if non-reverted records exist under
+  an older workflow that satisfies no current pipeline, the error guides the
+  driver to remove the stale `depends_on` entry. Outcome variants live in
+  [`wio.models.retired`](../models/retired.py) and are covered by the
+  [retired-dependency acceptance tests](../../../tests/acceptance/contracts/test_retired_dependencies.py).
+
+```mermaid
+flowchart LR
+    D["depends_on ID"] --> A{"Active Work?"}
+    A -- yes --> G["Check graph and cycles"]
+    A -- no --> R["Derive @dependencies:<action> targets"]
+    R --> H["Evaluate candidate pipelines at HEAD"]
+    H --> C{"completion_ref set?"}
+    C -- no --> O["Pass or actionable error"]
+    C -- yes --> L["Verify landed evidence on ref"]
+    L --> O
+```
+
 ## Modules
 
 - Tree & discovery: [`discovery.py`](discovery.py),
@@ -55,6 +96,7 @@ in ancestor-to-descendant order without mutating the source files.
 - Subcommands: [`command.py`](command.py), [`creation.py`](creation.py),
   [`listing.py`](listing.py), [`showing.py`](showing.py),
   [`skeleton.py`](skeleton.py), [`checking.py`](checking.py),
+  [`retired.py`](retired.py), [`retired.pyi`](retired.pyi),
   [`body.py`](body.py).
 - Ports & tests: [`ports.pyi`](ports.pyi),
   [unit tests](../../../tests/unit/contracts/).

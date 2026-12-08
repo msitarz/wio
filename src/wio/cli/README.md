@@ -17,6 +17,10 @@ by adding an entry made with `component_entry`, and nothing else.
   through the [log sink](../log/README.md#appending-an-event).
 - `wio context` wires the project's working-tree providers for
   [bundle composition](../context/README.md#bundle-composition).
+- `wio contracts` wires `RetiredDeliveryChecker` to
+  [`wio.next`](../next/README.md) history and completion evaluators so
+  [retired dependency checks](../contracts/README.md#checking-the-works) keep
+  component isolation.
 - `Entry.wire` takes no platform parameter. The first adapter that differs by
   platform adds it.
 
