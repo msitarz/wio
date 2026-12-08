@@ -2,9 +2,10 @@
 
 `wio.next` implements the Next step advisor (`wio next [<work>] [--json]`):
 chronological `Wio-*` history reading with revert dropping
-([history.py](history.py)), Work state, gate-pass, staleness, and readiness
-evaluation ([state.py](state.py)), deterministic text and JSON rendering
-([render.py](render.py)), and the CLI command handler
+([history.py](history.py)), git-ref landing verification
+([completion.py](completion.py)), Work state, gate-pass, staleness, and
+readiness evaluation ([state.py](state.py)), deterministic text and JSON
+rendering ([render.py](render.py)), and the CLI command handler
 ([command.py](command.py)).
 
 ## Guarantees
@@ -61,8 +62,29 @@ evaluation ([state.py](state.py)), deterministic text and JSON rendering
   may repeat on successive reads because the advisor uses the Work's state,
   so write handoff instructions that are safe to repeat. See
   [the guidance scenarios](../../../tests/acceptance/next/test_action_guidance.py).
-- **CLI, rendering, and offline discovery.** `wio next` lists all ready Works
-  and active Works with an available epilog, including blocked and done Works.
+- **Completion refs.** `[actions.<name>].completion_ref` accepts an exact fully
+  qualified git ref under `refs/` (validated by
+  [`is_valid_completion_ref`](../formats/git_ref.py)).
+  [`RevisionSnapshots`](completion.py) resolves each ref locally at most once
+  per invocation and caches its first-parent effective records;
+  [`evaluate_action_completion`](completion.py) compares the consumed
+  `(commit, position)` evidence at `HEAD` and at the ref under the same
+  pipeline, gate-mode, revert, and invalidation rules, returning the first
+  matching outcome of `local_incomplete`, `no_stage_records`, `ref_unavailable`,
+  `awaiting_ref`, or `landed` (short-circuiting before reading the ref for the
+  first two). Unlanded prerequisites on `after` targets (plain,
+  `@dependencies:<action>`, `@descendants:<action>`, including on-demand actions
+  with a `completion_ref`) or terminal completed actions mark the Work `blocked`
+  with sorted `completion_blockers` in JSON (omitted when empty) and actionable
+  advice in text, withhold `command` and `prolog`, and coexist with any
+  available `epilog` (verified by
+  [test_completion.py](../../../tests/unit/next/test_completion.py),
+  [test_guide_dependent_actions.py](../../../tests/unit/next/test_guide_dependent_actions.py),
+  and
+  [test_action_completion_refs.py](../../../tests/acceptance/next/test_action_completion_refs.py)).
+- **CLI, rendering, and offline discovery.** `wio next` lists all ready Works,
+  active Works blocked on a completion ref, and active Works with an available
+  epilog, including blocked and done Works.
   Ready Works carry stage metadata, `wio context <work> <action> <stage>`, and
   follow-up guidance. The command reports when nothing is ready or available.
   `wio next <work>` inspects one Work's ready, blocked, or done state and exits

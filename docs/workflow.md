@@ -100,6 +100,11 @@ context commands. Both prologs direct agents to a dedicated worktree under
 `.claude/worktrees/`. After successful completion, open or update the contract
 PR for `define` or the delivery PR for `deliver`.
 
+`define` also sets `completion_ref = "refs/remotes/origin/main"`, so once
+`define` finishes locally, `wio next` keeps `deliver` blocked (while still
+showing the `define` PR epilog) until the definition lands on `origin/main` and
+the delivery checkout includes that landed commit.
+
 ## 5. Changing a contract
 
 - **`amend`** (on demand): changes criteria, assumptions, or constraints after
