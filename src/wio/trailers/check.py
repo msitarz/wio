@@ -13,6 +13,7 @@ judged by `wio.formats`, and their fields by the validator of this package.
 from typing import TYPE_CHECKING, Final
 
 from wio.formats import check_shape, read
+from wio.formats.schema import EXEMPT_COMMIT_SUBJECT_PREFIXES
 from wio.models.diagnostics import Diagnostic
 from wio.trailers.errors import TrailersError
 from wio.trailers.later import run_later
@@ -26,7 +27,7 @@ from wio.trailers.report import (
 )
 from wio.trailers.validation import validate_record
 
-_EXEMPT: Final = ("Merge ", "Revert ", "Reapply ", "fixup! ", "squash! ")
+_EXEMPT: Final = EXEMPT_COMMIT_SUBJECT_PREFIXES
 """The starts of the subjects that git writes, each with the space that follows."""
 
 if TYPE_CHECKING:

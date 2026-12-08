@@ -3,10 +3,12 @@
 
 from typing import TYPE_CHECKING, Final
 
+from wio.formats.schema import DESCENDANTS_ROOT_TOKEN
+
 if TYPE_CHECKING:
     from collections.abc import Collection
 
-DESCENDANTS: Final = "@descendants"
+DESCENDANTS: Final = DESCENDANTS_ROOT_TOKEN
 """The entry that resolves to the roots of a Work's descendants."""
 
 

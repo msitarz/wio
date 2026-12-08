@@ -8,6 +8,11 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from wio.formats.errors import DirectiveSyntaxError, MetadataBlockError
+from wio.formats.schema import (
+    DIRECTIVE_HEADING_LEVEL,
+    TEMPLATE_FORBIDDEN_KEY,
+    TEMPLATE_METADATA_KEYS,
+)
 from wio.models.diagnostics import Diagnostic, order_diagnostics
 from wio.templates.discovery import discover
 lazy from wio.formats import (
@@ -35,10 +40,10 @@ _OPENER = re.compile(r"<!--\s*wio:\s*")
 """The opener of a directive list, as the directive parser reads it."""
 _LEADING_MARKS = re.compile(r"^#+\s*")
 _CLOSING_MARKS = re.compile(r"\s+#+\s*$")
-_KEYS = frozenset({"kind", "shape", "description", "actions", "contract"})
+_KEYS = frozenset(TEMPLATE_METADATA_KEYS)
 _TABLES = ("actions", "contract")
 
-DIRECTIVE_LEVEL: HeadingLevel = 2
+DIRECTIVE_LEVEL: HeadingLevel = DIRECTIVE_HEADING_LEVEL
 """The only heading level on which a directive list is read."""
 
 PASSES = "The templates pass."
@@ -155,7 +160,7 @@ def check_keys(place: str, data: Mapping[str, object]) -> list[Diagnostic]:
     """
     problems: list[Diagnostic] = []
     for key in data:
-        if key == "name":
+        if key == TEMPLATE_FORBIDDEN_KEY:
             message = "A template has no `name` key: it is named by its file"
             problems.append(_error(place, message))
         elif key not in _KEYS:

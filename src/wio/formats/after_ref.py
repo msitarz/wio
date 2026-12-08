@@ -4,12 +4,14 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from wio.formats.schema import DEPENDENCIES_ACTION_PREFIX, DESCENDANTS_ACTION_PREFIX
+
 type AfterScope = Literal["dependencies", "descendants"]
 """Cross-Work scope prefix accepted in `[actions.<name>].after`."""
 
 _SCOPE_PREFIXES: tuple[tuple[str, AfterScope], ...] = (
-    ("@dependencies:", "dependencies"),
-    ("@descendants:", "descendants"),
+    (DEPENDENCIES_ACTION_PREFIX, "dependencies"),
+    (DESCENDANTS_ACTION_PREFIX, "descendants"),
 )
 
 

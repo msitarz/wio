@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from wio.errors import DiagnosticsError
 from wio.formats.errors import MetadataBlockError
 from wio.formats.grammar import NAME, NAME_FORM
+from wio.formats.schema import DEFAULT_RULES_DIR, RULESET_MANIFEST_FILENAME
 from wio.io.walk import refuse_directory
 from wio.models.diagnostics import Diagnostic, has_error, sort_diagnostics
 from wio.models.rule import LoadedRuleset, Manifest
@@ -23,8 +24,8 @@ if TYPE_CHECKING:
     from wio.io.ports import FileSystem
     from wio.models.rule import Rule
 
-_RULES = ".agents/wio/rules"
-_MANIFEST = "ruleset.toml"
+_RULES = DEFAULT_RULES_DIR
+_MANIFEST = RULESET_MANIFEST_FILENAME
 _SUFFIX = ".md"
 _error = partial(Diagnostic, "error")
 """Make an error diagnostic from a place and a message."""

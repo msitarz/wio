@@ -30,6 +30,7 @@ def test_render_engine_text_is_deterministic_and_ends_with_one_newline() -> None
     assert "Exit codes:" in first
     assert "Concepts:" in first
     assert "Commands:" in first
+    assert "Workflow:" in first
 
 
 def test_render_engine_json_is_single_line_valid_json() -> None:
@@ -47,6 +48,7 @@ def test_render_engine_json_is_single_line_valid_json() -> None:
     assert data["version"] == engine.version
     assert [e["code"] for e in data["exit_codes"]] == [0, 1, 2, 70]
     assert [c["name"] for c in data["commands"]] == [c.name for c in engine.commands]
+    assert [w["name"] for w in data["workflow"]] == [w.name for w in engine.workflow]
 
 
 def test_render_command_text_includes_forms_invariants_and_references() -> None:
