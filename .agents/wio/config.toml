@@ -30,12 +30,18 @@ feature = "feature.draft"
 # newer records make an action's stages stale; it implies no order.
 [actions.define]
 completion_ref = "refs/remotes/origin/main"
+prolog = "Create or reuse a dedicated worktree under .claude/worktrees/ for this Work."
+epilog = "Open or update the contract PR."
 description = """\
 Turn an intent into a Work contract: interview the driver, write the contract \
 in the leaf or parent template, split it into child Works when it holds \
 several outcomes, and review it."""
 
 [actions.deliver]
+prolog = """
+Create or reuse a dedicated worktree under .claude/worktrees/ for this Work.
+Follow the contract retirement procedure in docs/workflow.md when delivery completes."""
+epilog = "Open or update the delivery PR."
 # Proposed once the Work is defined. Redefining or amending it, or delivering
 # one of its children again, makes its delivery stale.
 after = ["define", "@dependencies:deliver", "@descendants:deliver"]
@@ -241,9 +247,9 @@ Carry the lasting rules, reasons and diagrams of the contracts this Work \
 promotes into the README.md and GLOSSARY.md of the directories they touched, \
 linking instead of copying. The sources are the Work's contract, those of its \
 descendants, and those of the delivered Works its contract says it retires. The \
-stage only promotes and deletes no contract, because docs-review reads them \
-and a record of a Work is refused once its contract is gone; the commit that \
-records the pass of docs-review retires them."""
+stage only promotes the docs. Keep the selected contracts for review and retire \
+them in the commit that completes delivery (docs-review when WIO_AUTO bypasses \
+confirm, otherwise confirm)."""
 # The docs are written after the code, so the rules for keeping the contract
 # true while writing code, which the repo root brings, do not apply.
 rules_exclude = ["contract-upkeep.UPK"]
@@ -256,7 +262,11 @@ Judge whether the docs lost any guarantee of the promoted contracts. Read \
 each contract from the working tree. Check that every guarantee it states is \
 kept: in the README.md and GLOSSARY.md files with its reason, or in a stub, \
 docstring or test that they link to. Record the result with `wio trailers \
---result`. On `fail`, promote-docs is done again."""
+--result`. On fail, keep the selected contracts and redo promote-docs. On \
+pass, retire the selected contracts in the docs-review commit if WIO_AUTO \
+bypasses confirm and docs-review completes delivery. Otherwise keep them \
+until the commit recording a confirm pass, and retire them in that commit. \
+Generate the completion commit trailers while the contracts still exist."""
 # The docs are written after the code, so the rules for keeping the contract
 # true while writing code, which the repo root brings, do not apply.
 rules_exclude = ["contract-upkeep.UPK"]

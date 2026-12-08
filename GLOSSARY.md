@@ -34,6 +34,8 @@ commit messages.
 | Check run | The loader's run of the shape and then every check, which `wio config check` prints and `Settings.load` refuses on. |
 | Root | A named set of directories (its `paths`) with one toolchain, whose rule presets select the rules for its code. Works and stages refer to it by name. |
 | Ruleset | A reusable collection of rule files with a `ruleset.toml` manifest, which may declare rule presets, named by its directory under `.agents/wio/rules/`. Bound to a root when the root's presets name it, or marked root-independent; the config may give it one alias. |
+| Action prolog | An optional setup instruction that `wio next` shows before the context command for a ready stage of its action. |
+| Action epilog | An optional handoff instruction that `wio next` previews when the proposed stage would complete an action, or shows as available for a completed action. |
 | Stage | A named step: a goal or a skill, optional roots, the rules it includes and excludes, and a session policy. |
 | Skill | A packaged procedure, with references, templates or scripts, that a stage can hand its work to. A directory with a `SKILL.md`, found in the config's skill directories or in those harnesses read. |
 | Gate | A stage marked `gate = true`, which judges the previous stage's artifact; each of its records carries a result. A human approval is a gate too. |

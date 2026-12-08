@@ -172,6 +172,15 @@ class Action:
         },
     )
 
+    prolog: str | None = field(
+        default=None,
+        metadata={"description": "Setup instruction for a ready stage of this action."},
+    )
+    epilog: str | None = field(
+        default=None,
+        metadata={"description": "Handoff instruction after this action completes."},
+    )
+
 
 @dataclass(frozen=True)
 class Root:

@@ -50,7 +50,7 @@ class NextCommand:
     environment: Environment | None = None
 
     def run(self, args: Namespace, stdio: Stdio) -> int:
-        """Evaluate and print ready Works or one requested Work's status.
+        """Print ready Works and available handoffs, or one requested Work.
 
         Args:
             args: Parsed arguments carrying `work` (`str | None`) and `json`
@@ -76,8 +76,7 @@ class NextCommand:
         work_id: str | None = args.work
         as_json: bool = args.json
         if work_id is None:
-            visible = tuple(step for step in steps if _is_aggregate_visible(step))
-            stdio.stdout.write(render_steps(visible, as_json=as_json))
+            stdio.stdout.write(render_steps(_visible_steps(steps), as_json=as_json))
             return 0
         by_id = {step.work_id: step for step in steps}
         if work_id not in by_id:
@@ -87,6 +86,15 @@ class NextCommand:
         return 0
 
 
+def _visible_steps(steps: Sequence[NextStep]) -> tuple[NextStep, ...]:
+    """Collect ready Works and Works with publication blockers or available handoffs."""
+    return tuple(step for step in steps if _is_aggregate_visible(step))
+
+
 def _is_aggregate_visible(step: NextStep) -> bool:
     """Tell whether `step` appears in aggregate `wio next` output."""
-    return step.status == "ready" or bool(step.completion_blockers)
+    return (
+        step.status == "ready"
+        or bool(step.completion_blockers)
+        or any(epilog.available for epilog in step.epilogs)
+    )

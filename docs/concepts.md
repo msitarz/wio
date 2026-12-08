@@ -156,7 +156,7 @@ name carries no meaning, and the rule may be at any depth of its ruleset.
 | `[works.defaults.actions]` | *optional* | The default actions of a contract without a template. | [Where the pipeline comes from](#where-the-pipeline-comes-from) |
 | `[templates] dir` | *optional* | The templates directory, relative to the repository root; `.agents/wio/templates` by default. | [Kinds and entry templates](#kinds-and-entry-templates) |
 | `[templates.kinds]` | *optional* | The valid kinds, each with its entry template. | [Kinds and entry templates](#kinds-and-entry-templates) |
-| `[actions.<name>]` | *open* | An action, with its `description`, `after`, `invalidated_by` and `on_demand`. | [What an action is](#what-an-action-is), [What `wio next` proposes](#what-wio-next-proposes) |
+| `[actions.<name>]` | *open* | An action, with its `description`, `after`, `invalidated_by`, `on_demand`, `prolog` and `epilog`. | [What an action is](#what-an-action-is), [What `wio next` proposes](#what-wio-next-proposes) |
 | `[roots.<name>]` | *open* | A root: its `paths`, and its `rule_presets` (*optional*), which select its rules. | [Roots and rulesets](#9-roots-and-rulesets) |
 | `[stages.<name>]` | *open* | A stage: exactly one of `goal` and `skill` is required, and `rules_include`, `rules_exclude`, `roots`, `gate`, `judge`, `session` and `continuable` are optional. | [Stage](#7-stage) |
 | `[stage_presets]` | *open* | Named, ordered lists of stages. | [Stage presets](#13-stage-presets-process-built-on-the-engine) |
@@ -1132,6 +1132,11 @@ needs.
 An action's **pipeline** is either a **stage preset** (an ordered list of
 stages, by its id) or a list of **stage names**. In both, some stages may be
 gates.
+
+An action can configure a `prolog` and an `epilog` as TOML strings.
+`wio next` presents the prolog as setup and the epilog as a handoff. The
+[advisor guarantees](../src/wio/next/README.md#guarantees) describe when those
+instructions appear.
 
 ### Where the pipeline comes from
 

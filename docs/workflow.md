@@ -16,12 +16,19 @@ on-demand actions, `amend` (change intent and invalidate delivery) and `ratify`
 ```mermaid
 flowchart LR
     D[define] --> RC{review-contract}
-    RC -->|pass| DEL[deliver]
+    RC -->|pass, confirm required| DC{confirm}
+    RC -->|pass, confirm bypassed| DEL[deliver]
     RC -->|fail| D
+    DC -->|pass| DEL
+    DC -->|fail| RC
     DEL --> PS[promote-describe] --> SR{describe-review}
     SR -->|fail| PS
     SR -->|pass| PD[promote-docs] --> DR{docs-review}
-    DR -->|pass & retire| END[Retired]
+    DR -->|fail| PD
+    DR -->|pass, confirm required| C{confirm}
+    DR -->|pass, confirm bypassed| END[Retired]
+    C -->|pass| END
+    C -->|fail| DR
 ```
 
 ## 2. What a contract states
@@ -60,7 +67,8 @@ A leaf's `deliver` pipeline runs `architecture` → `architecture-review` →
 `wiring` → `wiring-review` → `implementation` → `implementation-review`,
 catching boundary mistakes before implementation starts. A parent runs
 `integration` → `system-review`. Both then run `promote-describe` →
-`describe-review` → `promote-docs` → `docs-review` before final confirmation.
+`describe-review` → `promote-docs` → `docs-review` → `confirm`, with `confirm`
+subject to automatic bypass.
 
 ### Keeping CLI guidance current
 
@@ -75,9 +83,22 @@ check at `fix-review`.
 ### Retiring a contract
 
 `promote-docs` carries lasting rules, reasons, and diagrams into the touched
-`README.md` and `GLOSSARY.md` files without deleting contracts. Once
-`docs-review` passes and the driver confirms the contracts are spent, the gate
-commit deletes the retired contracts.
+`README.md` and `GLOSSARY.md` files. Keep the selected contracts available for
+`docs-review`. On failure, keep them and redo `promote-docs`.
+
+With human confirmation required, record a `docs-review` pass and keep the
+contracts until the commit that records a `confirm` pass. When `WIO_AUTO`
+bypasses `confirm`, retire the contracts in the commit that records a
+`docs-review` pass. Generate the final commit trailers while the contracts
+still exist, then delete the contracts in that commit. Run `wio next` before
+committing to see the delivery PR handoff.
+
+### Action guidance
+
+`wio next` shows the `define` and `deliver` prologs before their ready stages'
+context commands. Both prologs direct agents to a dedicated worktree under
+`.claude/worktrees/`. After successful completion, open or update the contract
+PR for `define` or the delivery PR for `deliver`.
 
 ## 5. Changing a contract
 
@@ -89,9 +110,10 @@ commit deletes the retired contracts.
 ## 6. Gates
 
 Every review stage is a gate (`gate = true`, `session = "fresh"`) so the
-reviewer judges the artifact without the author's context. Human-judged gates
-(`review-contract`, `review-amendment`, `docs-review`) require driver
-confirmation before recording `Wio-Result: pass` with `Wio-Judge: human`.
+reviewer judges the artifact without the author's context. The separate
+`confirm` gate requires driver confirmation before recording
+`Wio-Result: pass` with `Wio-Judge: human`. `WIO_AUTO` bypasses an unconfirmed
+human gate under the usual gate rules and leaves agent reviews in the pipeline.
 
 ## 7. Checking the config, the templates and the contracts after every edit
 
