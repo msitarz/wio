@@ -187,3 +187,47 @@ def test_unfetched_completion_ref_reports_ref_unavailable(wio: Wio) -> None:
     assert data["completion_blockers"][0]["reason"] == "ref_unavailable"
     assert "refs/remotes/origin/main" in as_text.stdout
     assert "fetch" in as_text.stdout
+
+
+@pytest.mark.channels(Channel.CLI)
+def test_available_epilog_coexists_with_pending_completion_ref(wio: Wio) -> None:
+    """AC-2: available define epilog and pending completion ref appear together."""
+    # Given define has an epilog and completion_ref, and its approved run has not landed
+    _init_repo(wio)
+    config_with_epilog = _CONFIG.replace(
+        b'completion_ref = "refs/remotes/origin/main"\n',
+        b'completion_ref = "refs/remotes/origin/main"\n'
+        b'epilog = "Open or update the contract PR."\n',
+    )
+    wio.put(".agents/wio/config.toml", config_with_epilog)
+    wio.put(".agents/wio/works/sample/README.md", _WORK_CONTRACT)
+    wio.commit(f"docs: define aaa111\n\n{_DEFINE_RECORDS}")
+
+    # When both aggregate and targeted `wio next` run in JSON and text modes
+    agg_json = wio.run(["next", "--json"])
+    tgt_json = wio.run(["next", "aaa111", "--json"])
+    agg_text = wio.run(["next"])
+    tgt_text = wio.run(["next", "aaa111"])
+
+    # Then both show the available epilog and pending completion ref with no command
+    assert agg_json.exit_code == 0
+    assert tgt_json.exit_code == 0
+    assert agg_text.exit_code == 0
+    assert tgt_text.exit_code == 0
+    tgt_data = json.loads(tgt_json.stdout)
+    assert json.loads(agg_json.stdout) == [tgt_data]
+    assert tgt_data["status"] == "blocked"
+    assert tgt_data["command"] is None
+    assert "prolog" not in tgt_data
+    assert tgt_data["completion_blockers"] == _EXPECTED_AWAITING_BLOCKER
+    assert tgt_data["epilogs"] == [
+        {
+            "action": "define",
+            "instruction": "Open or update the contract PR.",
+            "available": True,
+        }
+    ]
+    for text in (agg_text.stdout, tgt_text.stdout):
+        assert "Open or update the contract PR." in text
+        assert "refs/remotes/origin/main" in text
+        assert "wio context" not in text
