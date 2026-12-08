@@ -32,6 +32,7 @@ class EffectiveRecord:
         stage: The stage name recorded on the commit.
         result: The gate result when present, or `None`.
         judge: The gate judge (`"human"` or `"agent"`) when present, or `None`.
+        position: Zero-based index of the parsed record within `commit`.
     """
 
     commit: str
@@ -40,15 +41,17 @@ class EffectiveRecord:
     stage: str
     result: str | None
     judge: str | None
+    position: int = 0
 
 
 def read_effective_records(
     history: History,
     reader: Reader,
+    revision: str = "HEAD",
 ) -> tuple[EffectiveRecord, ...]:
     """Read effective `Wio-*` records from first-parent history, oldest first.
 
-    Walks `history.first_parents("HEAD")`, drops commits whose changes were
+    Walks `history.first_parents(revision)`, drops commits whose changes were
     reverted by a later `This reverts commit <sha>.` commit (restoring them if
     a subsequent revert reverts the revert commit), parses each remaining
     commit's `Wio-*` records using `reader`, and skips commits without records,
@@ -59,12 +62,13 @@ def read_effective_records(
     Args:
         history: Read-only git history port.
         reader: Configured `trailers.reader` (`"scan"` or `"git"`).
+        revision: Git revision to walk along first parents; defaults to `"HEAD"`.
 
     Returns:
         Effective records in oldest-to-newest commit order, preserving
         in-commit record order, or `()` when history is empty.
     """
-    commits = tuple(reversed(history.first_parents("HEAD")))
+    commits = tuple(reversed(history.first_parents(revision)))
     if not commits:
         return ()
     active = _active_commits(commits)
@@ -140,8 +144,8 @@ def _commit_records(commit: Commit, reader: Reader) -> tuple[EffectiveRecord, ..
     reading = read(commit.message, reader)
     return tuple(
         effective
-        for record in reading.records
-        for effective in _parse_record(commit.id, record)
+        for position, record in enumerate(reading.records)
+        for effective in _parse_record(commit.id, record, position)
     )
 
 
@@ -179,7 +183,11 @@ def _parse_works(raw: str | None) -> tuple[str, ...] | None:
     return works
 
 
-def _parse_record(commit_id: str, record: Record) -> Iterator[EffectiveRecord]:
+def _parse_record(
+    commit_id: str,
+    record: Record,
+    position: int = 0,
+) -> Iterator[EffectiveRecord]:
     """Convert one parsed `Record` into zero or more `EffectiveRecord` items.
 
     Skips malformed records (repeated keys, missing required keys, `Wio-Judge`
@@ -188,6 +196,7 @@ def _parse_record(commit_id: str, record: Record) -> Iterator[EffectiveRecord]:
     Args:
         commit_id: Full commit SHA carrying `record`.
         record: Parsed record from `wio.formats.records.read`.
+        position: Zero-based index of `record` within `commit_id`.
 
     Yields:
         One `EffectiveRecord` per Work id in `Wio-Work`.
@@ -205,4 +214,6 @@ def _parse_record(commit_id: str, record: Record) -> Iterator[EffectiveRecord]:
     if judge is not None and result is None:
         return
     for work_id in works:
-        yield EffectiveRecord(commit_id, work_id, action, stage, result, judge)
+        yield EffectiveRecord(
+            commit_id, work_id, action, stage, result, judge, position
+        )

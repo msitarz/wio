@@ -162,6 +162,15 @@ class Action:
             "description": "Whether `wio next` never proposes it; false by default."
         },
     )
+    completion_ref: str | None = field(
+        default=None,
+        metadata={
+            "description": (
+                "The fully qualified git ref under `refs/` where this action's "
+                "completed run must land; none by default."
+            )
+        },
+    )
 
     prolog: str | None = field(
         default=None,

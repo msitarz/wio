@@ -81,7 +81,7 @@ def test_returns_records_oldest_to_newest_preserving_in_commit_order() -> None:
     assert records == (
         EffectiveRecord("1" * 40, "aaa111", "define", "define", None, None),
         EffectiveRecord(
-            "1" * 40, "aaa111", "define", "review-contract", "pass", "human"
+            "1" * 40, "aaa111", "define", "review-contract", "pass", "human", position=1
         ),
         EffectiveRecord("2" * 40, "aaa111", "deliver", "architecture", None, None),
     )

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from wio.env import auto_mode
 from wio.errors import WioError
+from wio.next.completion import RevisionSnapshots
 from wio.next.history import read_effective_records
 from wio.next.render import render_step, render_steps
 from wio.next.state import evaluate_next
@@ -66,7 +67,12 @@ class NextCommand:
         auto = auto_mode(self.environment) if self.environment is not None else False
         config = self.settings.load()
         records = read_effective_records(self.history, config.trailers.reader)
-        steps = evaluate_next(self.works.load(), records, config, auto=auto)
+        snapshots = RevisionSnapshots(
+            self.history, config.trailers.reader, head_records=records
+        )
+        steps = evaluate_next(
+            self.works.load(), records, config, auto=auto, snapshots=snapshots
+        )
         work_id: str | None = args.work
         as_json: bool = args.json
         if work_id is None:
@@ -81,9 +87,14 @@ class NextCommand:
 
 
 def _visible_steps(steps: Sequence[NextStep]) -> tuple[NextStep, ...]:
-    """Collect ready Works and other Works with an available handoff."""
-    return tuple(
-        step
-        for step in steps
-        if step.status == "ready" or any(epilog.available for epilog in step.epilogs)
+    """Collect ready Works and Works with publication blockers or available handoffs."""
+    return tuple(step for step in steps if _is_aggregate_visible(step))
+
+
+def _is_aggregate_visible(step: NextStep) -> bool:
+    """Tell whether `step` appears in aggregate `wio next` output."""
+    return (
+        step.status == "ready"
+        or bool(step.completion_blockers)
+        or any(epilog.available for epilog in step.epilogs)
     )

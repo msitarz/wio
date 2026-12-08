@@ -29,6 +29,7 @@ feature = "feature.draft"
 # never proposes an action marked `on_demand`. `invalidated_by` says which
 # newer records make an action's stages stale; it implies no order.
 [actions.define]
+completion_ref = "refs/remotes/origin/main"
 prolog = "Create or reuse a dedicated worktree under .claude/worktrees/ for this Work."
 epilog = "Open or update the contract PR."
 description = """\
@@ -224,6 +225,22 @@ rules_include = ["contracts.ratify", "contracts.review"]
 roots = ["contract"]
 session = "fresh"
 
+[stages.promote-describe]
+goal = """\
+Compare the verified changes against `wio describe` and the affected command \
+descriptions. Update the overview, invariants, examples and authoring references \
+where an agent needs different guidance. Preserve offline, deterministic output. \
+If the guidance still holds, record the stage without changing the descriptors."""
+
+[stages.describe-review]
+gate = true
+goal = """\
+Check the affected claims in `wio describe` against the verified behavior and \
+check the changed entries in text and JSON. Pass when the guidance covers the \
+change, including when the existing guidance still holds. Record the result \
+with `wio trailers --result`. On `fail`, promote-describe is done again."""
+session = "fresh"
+
 [stages.promote-docs]
 goal = """\
 Carry the lasting rules, reasons and diagrams of the contracts this Work \
@@ -270,8 +287,9 @@ rules_exclude = ["docs.DOC", "writing.WRT"]
 [stages.fix-review]
 gate = true
 goal = """\
-Judge the fix against the contract and checks, and record the result with \
-`wio trailers --result`."""
+Judge the fix against the contract and checks. If it changes behavior covered \
+by `wio describe`, check that the guidance reflects the fix. Record the result \
+with `wio trailers --result`."""
 # A review judges the code against the contract, so it needs no rule for
 # writing code or docs, which the Work's roots bring.
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
@@ -289,6 +307,8 @@ typed-boundary = [
     "wiring-review",
     "implementation",
     "implementation-review",
+    "promote-describe",
+    "describe-review",
     "promote-docs",
     "docs-review",
     "confirm",
@@ -296,6 +316,8 @@ typed-boundary = [
 integrate = [
     "integration",
     "system-review",
+    "promote-describe",
+    "describe-review",
     "promote-docs",
     "docs-review",
     "confirm",
