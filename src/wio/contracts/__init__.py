@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from argparse import ArgumentParser, Namespace
     from collections.abc import Callable, Sequence
 
-    from wio.contracts.ports import TemplateCatalog
+    from wio.contracts.ports import RetiredDeliveryChecker, TemplateCatalog
     from wio.env.ports import Entropy, Environment
     from wio.io.ports import FileSystem, Repository, Stdio
     from wio.ports import Settings
@@ -57,6 +57,9 @@ class Services:
         entropy: Gives the random bytes of a new id.
         environment: Gives the working directory that a path argument is
             resolved against.
+        retired: Verifies whether absent `depends_on` ids completed their
+            required dependency actions in git history, or `None` when
+            retired-dependency verification is disabled.
     """
 
     settings: Settings
@@ -65,6 +68,7 @@ class Services:
     catalog: TemplateCatalog
     entropy: Entropy
     environment: Environment
+    retired: RetiredDeliveryChecker | None = None
 
 
 @dataclass(frozen=True)

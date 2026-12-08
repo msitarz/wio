@@ -37,11 +37,19 @@ class Hierarchy:
     diagnostics: tuple[Diagnostic, ...]
 
 
-def build_hierarchy(works: Sequence[Work], mode: HierarchyMode) -> Hierarchy:
+def build_hierarchy(
+    works: Sequence[Work],
+    mode: HierarchyMode,
+    *,
+    check_unknown_dependencies: bool = True,
+) -> Hierarchy:
     """Build the hierarchy and check the dependency graph of some Works."""
     ordered = tuple(sorted(works, key=lambda work: str(work.path)))
     relatives = _relatives(ordered, mode)
     edges = _listed_edges(ordered)
+    diagnostics = _graph_errors(
+        ordered, relatives, check_unknown=check_unknown_dependencies
+    )
     return Hierarchy(
         works=ordered,
         parent=freeze(relatives.parent),
@@ -51,7 +59,7 @@ def build_hierarchy(works: Sequence[Work], mode: HierarchyMode) -> Hierarchy:
         roots=freeze(_resolve_roots(ordered, relatives.children)),
         dependencies=freeze(edges.dependencies),
         dependents=freeze(edges.dependents),
-        diagnostics=order_diagnostics(_graph_errors(ordered, relatives)),
+        diagnostics=order_diagnostics(diagnostics),
     )
 
 
@@ -164,17 +172,26 @@ def _listed_edges(works: Sequence[Work]) -> _Edges:
     )
 
 
-def _graph_errors(works: Sequence[Work], relatives: _Relatives) -> list[Diagnostic]:
+def _graph_errors(
+    works: Sequence[Work],
+    relatives: _Relatives,
+    *,
+    check_unknown: bool = True,
+) -> list[Diagnostic]:
     """Find the unknown ids and the dependency cycles of the graph."""
     known = {work.id for work in works}
-    unknown = [
-        Diagnostic(
-            "error", work.path.as_posix(), f"The dependency `{id_}` is not a Work"
-        )
-        for work in works
-        for id_ in dict.fromkeys(work.depends_on)
-        if id_ not in known
-    ]
+    unknown = (
+        [
+            Diagnostic(
+                "error", work.path.as_posix(), f"The dependency `{id_}` is not a Work"
+            )
+            for work in works
+            for id_ in dict.fromkeys(work.depends_on)
+            if id_ not in known
+        ]
+        if check_unknown
+        else []
+    )
     return [*unknown, *_cycle_errors(works, relatives.children)]
 
 

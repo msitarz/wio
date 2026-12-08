@@ -8,6 +8,11 @@ from wio.contracts.actions import resolve_actions, template_actions
 from wio.contracts.body import BodyChecker
 from wio.contracts.discovery import discover_works, wrong_optional_fields
 from wio.contracts.hierarchy import build_hierarchy
+from wio.contracts.retired import (
+    candidate_pipelines,
+    required_dependency_actions,
+    retired_dependency_diagnostic,
+)
 from wio.contracts.roots import DESCENDANTS, undeclared_root
 from wio.formats.errors import MetadataBlockError
 from wio.formats.schema import (
@@ -16,17 +21,18 @@ from wio.formats.schema import (
     RESERVED_WORK_ID,
 )
 from wio.models.diagnostics import Diagnostic, has_error, order_diagnostics
+from wio.models.retired import NoRecords
 lazy from wio.formats import closest_key, read_metadata_block, render_check
 
 if TYPE_CHECKING:
     from argparse import Namespace
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     from wio.contracts import Services
     from wio.contracts.actions import Pipeline, ResolvedAction
     from wio.contracts.hierarchy import Hierarchy
-    from wio.contracts.ports import TemplateCatalog
+    from wio.contracts.ports import RetiredDeliveryChecker, TemplateCatalog
     from wio.io.ports import FileSystem, Stdio
     from wio.models.block import MetadataBlock
     from wio.models.config import Config
@@ -42,14 +48,18 @@ _RESERVED_ID: Final = RESERVED_WORK_ID
 
 
 def check_works(
-    root: Path, config: Config, files: FileSystem, catalog: TemplateCatalog
+    root: Path,
+    config: Config,
+    files: FileSystem,
+    catalog: TemplateCatalog,
+    retired: RetiredDeliveryChecker | None = None,
 ) -> tuple[Diagnostic, ...]:
     """Validate all Works, their dependency graph, metadata, and bodies.
 
     Runs discovery, hierarchy building, metadata checks (keys, ids, templates,
-    actions, roots), and body checks via `BodyChecker`. Collects all findings
-    in one pass without short-circuiting, skipping only checks whose inputs
-    already failed discovery.
+    actions, roots), retired-dependency checks, and body checks via
+    `BodyChecker`. Collects all findings in one pass without short-circuiting,
+    skipping only checks whose inputs already failed discovery.
 
     Returns:
         All diagnostics ordered by `order_diagnostics`.
@@ -58,15 +68,21 @@ def check_works(
         ConfigurationError: If the template catalog cannot load the config.
     """
     discovery = discover_works(root, config.works, files)
-    found = build_hierarchy(discovery.works, config.works.hierarchy)
+    found = build_hierarchy(
+        discovery.works, config.works.hierarchy, check_unknown_dependencies=False
+    )
+    templates = _Templates(root, files)
     run = _Run(
         root,
         config,
         files,
         catalog,
         found,
-        _Templates(root, files),
+        templates,
         BodyChecker(root, files),
+        retired,
+        frozenset(work.id for work in found.works),
+        _CandidateCache(config, catalog, templates),
     )
     problems = [*discovery.diagnostics, *found.diagnostics]
     for work in found.works:
@@ -104,6 +120,33 @@ class _Templates:
         return self._read[template.name]
 
 
+class _CandidateCache:
+    """Candidate stage pipelines per required dependency action, cached once."""
+
+    def __init__(
+        self, config: Config, catalog: TemplateCatalog, templates: _Templates
+    ) -> None:
+        """Keep the sources used to build candidate pipelines lazily."""
+        self._config = config
+        self._catalog = catalog
+        self._templates = templates
+        self._template_actions: tuple[Mapping[str, Pipeline] | None, ...] | None = None
+        self._by_action: dict[str, tuple[tuple[str, ...], ...]] = {}
+
+    def for_action(self, action: str) -> tuple[tuple[str, ...], ...]:
+        """Return candidate resolved stage tuples for `action`, cached per run."""
+        if action not in self._by_action:
+            if self._template_actions is None:
+                self._template_actions = tuple(
+                    self._templates.actions(template)
+                    for template in self._catalog.valid_templates()
+                )
+            self._by_action[action] = candidate_pipelines(
+                action, self._config, self._template_actions
+            )
+        return self._by_action[action]
+
+
 @dataclass(frozen=True)
 class _Run:
     """What every check of one run reads from."""
@@ -115,6 +158,9 @@ class _Run:
     found: Hierarchy
     templates: _Templates
     bodies: BodyChecker
+    retired: RetiredDeliveryChecker | None
+    known_ids: frozenset[str]
+    candidates: _CandidateCache
 
 
 def _check_work(work: Work, run: _Run) -> list[Diagnostic]:
@@ -124,13 +170,15 @@ def _check_work(work: Work, run: _Run) -> list[Diagnostic]:
         return [block]
     wrong = wrong_optional_fields(block.data)
     template, template_problems = _template_errors(work, run.catalog)
+    resolved = _resolve_work_actions(work, template, wrong, run)
     body = [] if "template" in wrong else run.bodies.check(work, block, template)
     return [
         *_key_warnings(work, block),
         *_id_error(work),
         *template_problems,
         *_named_errors(work, run.config),
-        *_resolved_errors(work, template, wrong, run),
+        *_resolved_errors(work, resolved),
+        *_dependency_errors(work, resolved, run),
         *_root_errors(work, wrong, run.config, run.found),
         *body,
     ]
@@ -247,21 +295,85 @@ def _repeated(stages: tuple[str, ...]) -> list[str]:
     return list(dict.fromkeys(s for s in stages if s in seen or seen.add(s)))
 
 
-def _resolved_errors(
+def _resolve_work_actions(
     work: Work, template: Template | None, wrong: frozenset[str], run: _Run
-) -> list[Diagnostic]:
-    """Check what a Work resolves to."""
+) -> tuple[ResolvedAction, ...] | None:
+    """Resolve a Work's actions when its template and `[actions]` are usable."""
     if {"template", "actions"} & wrong or (work.template and template is None):
-        return []
+        return None
     inherited, source = _inherited(template, run)
     if inherited is None:
+        return None
+    return resolve_actions(work.actions, inherited, source)
+
+
+def _resolved_errors(
+    work: Work, resolved: tuple[ResolvedAction, ...] | None
+) -> list[Diagnostic]:
+    """Check what a Work resolves to."""
+    if resolved is None:
         return []
-    resolved = resolve_actions(work.actions, inherited, source)
     problems = _inherited_repeats(resolved)
     if all(entry.removed for entry in resolved):
         problems.append("The Work resolves to no action")
     place = work.path.as_posix()
     return [Diagnostic("error", place, message) for message in problems]
+
+
+def _not_a_work(place: str, absent: Sequence[str]) -> list[Diagnostic]:
+    """Emit the missing-Work diagnostic for each absent dependency id."""
+    return [
+        Diagnostic("error", place, f"The dependency `{dep}` is not a Work")
+        for dep in absent
+    ]
+
+
+def _required_actions_for_check(
+    resolved: tuple[ResolvedAction, ...] | None, run: _Run
+) -> tuple[str, ...]:
+    """Derive required dependency actions when retired checking is enabled."""
+    if run.retired is None or resolved is None:
+        return ()
+    return required_dependency_actions(resolved, run.config)
+
+
+def _dependency_errors(
+    work: Work, resolved: tuple[ResolvedAction, ...] | None, run: _Run
+) -> list[Diagnostic]:
+    """Validate absent `depends_on` ids against retired git history."""
+    absent = [dep for dep in dict.fromkeys(work.depends_on) if dep not in run.known_ids]
+    if not absent:
+        return []
+    required = _required_actions_for_check(resolved, run)
+    if not required:
+        return _not_a_work(work.path.as_posix(), absent)
+    return [
+        diagnostic
+        for dep in absent
+        for diagnostic in _check_retired_dependency(work.path, dep, required, run)
+    ]
+
+
+def _check_retired_dependency(
+    work_path: Path,
+    dependency_id: str,
+    required: tuple[str, ...],
+    run: _Run,
+) -> list[Diagnostic]:
+    """Check one absent dependency id against every required dependency action."""
+    assert run.retired is not None
+    problems: list[Diagnostic] = []
+    for action in required:
+        pipelines = run.candidates.for_action(action)
+        outcome = run.retired.check_action(dependency_id, action, pipelines, run.config)
+        diagnostic = retired_dependency_diagnostic(
+            work_path, dependency_id, action, outcome
+        )
+        if diagnostic is not None:
+            problems.append(diagnostic)
+        if isinstance(outcome, NoRecords):
+            break
+    return problems
 
 
 def _inherited_repeats(resolved: tuple[ResolvedAction, ...]) -> list[str]:
@@ -351,6 +463,8 @@ def run_check(services: Services, args: Namespace, stdio: Stdio) -> int:
     """
     config = services.settings.load()
     root = services.repository.root()
-    found = check_works(root, config, services.files, services.catalog)
+    found = check_works(
+        root, config, services.files, services.catalog, retired=services.retired
+    )
     stdio.stdout.write(render_check(found, as_json=args.json, passes=PASSES))
     return 1 if has_error(found) else 0

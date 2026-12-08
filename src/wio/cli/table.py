@@ -54,7 +54,9 @@ if TYPE_CHECKING:
     from wio.cli.ports import Command, CommandSpec
     from wio.env.ports import Directories, Environment
     from wio.io.ports import FileSystem, History, Repository
+    from wio.models.config import Config
     from wio.models.events import Event
+    from wio.models.retired import RetiredOutcome
     from wio.ports import EventSink, Settings
 
 type Component = Literal[
@@ -139,6 +141,33 @@ def _contracts() -> Command:
     return ContractsCommand(_contracts_services())
 
 
+@dataclass
+class _RetiredDeliveryChecker:
+    """Adapt `wio.next` history and completion checks to `RetiredDeliveryChecker`."""
+
+    history: History
+
+    def check_action(
+        self,
+        work_id: str,
+        action: str,
+        pipelines: Sequence[tuple[str, ...]],
+        config: Config,
+    ) -> RetiredOutcome:
+        """Verify whether `work_id` completed `action` under any candidate pipeline.
+
+        Args:
+            work_id: The absent `depends_on` Work id to verify.
+            action: The required dependency action name.
+            pipelines: Candidate resolved stage tuples.
+            config: Loaded project configuration.
+
+        Returns:
+            The `RetiredOutcome` variant for `(work_id, action)`.
+        """
+        raise NotImplementedError
+
+
 def _contracts_services() -> Services:
     """Connect contract readers and writers to the current project."""
     environment = env.ProcessEnvironment()
@@ -146,8 +175,9 @@ def _contracts_services() -> Services:
     files = io.LocalFileSystem()
     settings = ConfigSettings(repository, files)
     catalog = TemplatesCatalog(settings, repository, files)
+    retired = _RetiredDeliveryChecker(io.GitHistory(environment))
     return Services(
-        settings, repository, files, catalog, env.SystemEntropy(), environment
+        settings, repository, files, catalog, env.SystemEntropy(), environment, retired
     )
 
 

@@ -3,6 +3,7 @@
 
 from dataclasses import dataclass
 
+
 @dataclass(frozen=True)
 class Satisfied:
     """The retired Work satisfied the required action with non-empty evidence.
@@ -13,6 +14,7 @@ class Satisfied:
     evidence also landed on that ref.
     """
 
+
 @dataclass(frozen=True)
 class NoRecords:
     """`HEAD` holds no non-reverted `Wio-*` records for the dependency id.
@@ -20,6 +22,7 @@ class NoRecords:
     Covers unknown ids, unborn `HEAD` repositories with no commits, and ids
     whose only `Wio-*` commits were reverted.
     """
+
 
 @dataclass(frozen=True)
 class Unsatisfied:
@@ -30,6 +33,7 @@ class Unsatisfied:
     completions, and records written under an older action name or superseded
     pipeline.
     """
+
 
 @dataclass(frozen=True)
 class AwaitingRef:
@@ -43,6 +47,7 @@ class AwaitingRef:
 
     ref: str
 
+
 @dataclass(frozen=True)
 class RefUnavailable:
     """The action completed at `HEAD` but `completion_ref` cannot be read.
@@ -53,6 +58,7 @@ class RefUnavailable:
     """
 
     ref: str
+
 
 type RetiredOutcome = Satisfied | NoRecords | Unsatisfied | AwaitingRef | RefUnavailable
 """Result of verifying one `(work_id, action)` retired dependency."""
