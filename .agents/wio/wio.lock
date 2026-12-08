@@ -2,7 +2,7 @@ version = 1
 
 [config]
 path = ".agents/wio/config.toml"
-sha256 = "859a434b483f5b3bd7ecf74f8ef5af72ea2506e86f57c8b6d3441c1bb4e51944"
+sha256 = "3fe34052e66f18097a66e3d6bb8b2c9111c69e99f8c033908ca33886f345a212"
 
 [[templates]]
 name = "feature.draft"
