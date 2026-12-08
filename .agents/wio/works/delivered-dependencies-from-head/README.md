@@ -124,8 +124,10 @@ that action across the project's current valid templates and
 `[works.defaults.actions]`. A retired dependency satisfies a required action at
 `HEAD` when its effective records (read with `config.trailers.reader`, applying
 standard git revert dropping and `invalidated_by` cutoffs) complete at least one
-candidate pipeline for that action under `evaluate_action_evidence` semantics.
-Active dependencies and cycle detection remain unchanged.
+candidate pipeline for that action under `evaluate_action_evidence` semantics
+with non-empty consumed record evidence (so zero-record completion of a
+human-gate-only pipeline never satisfies a retired dependency). Active
+dependencies and cycle detection remain unchanged.
 
 #### Retired dependency delivered in commit history
 
@@ -267,7 +269,7 @@ supplies all evidence and no other ref is resolved.
 ### **AC-4** Unsatisfied missing dependencies fail with actionable diagnostics
 
 Any absent `depends_on` ID that fails to satisfy the required dependency
-action(s) emits a `Diagnostic(severity="error", place=<dependent posix path>,
+action(s) emits a `Diagnostic(severity="error", where=<dependent posix path>,
 message=...)` and causes `wio contracts check` (text and `--json`) to exit `1`,
 preserving the existing missing-Work message when no non-reverted records exist
 and guiding the driver to remove stale entries when non-reverted history records
