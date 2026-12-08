@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Final, Protocol
 
 from wio.contracts.discovery import find_work
 from wio.contracts.errors import ContractsError
+from wio.formats.schema import DEFAULT_CONTRACT_FILENAME
 from wio.models.works import Work
 lazy from wio.formats import closest_key
 
@@ -237,7 +238,7 @@ def _default_place(
     base = (
         Path(settings.dir) if parent is None else _parent_directory(discovery, parent)
     )
-    return base / slug / "README.md"
+    return base / slug / DEFAULT_CONTRACT_FILENAME
 
 
 def _parent_directory(discovery: WorkDiscovery, parent: str) -> Path:

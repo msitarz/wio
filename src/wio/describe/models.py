@@ -85,6 +85,19 @@ class ReferenceTable:
 
 
 @dataclass(frozen=True)
+class WorkflowStep:
+    """One operational step or semantic boundary in the `wio` workflow overview.
+
+    Attributes:
+        name: Short label identifying the workflow step or boundary.
+        summary: Concise description of the operational flow or boundary.
+    """
+
+    name: str
+    summary: str
+
+
+@dataclass(frozen=True)
 class EngineDescription:
     """Top-level description of the `wio` engine.
 
@@ -94,6 +107,7 @@ class EngineDescription:
         exit_codes: Process exit codes and their meanings.
         concepts: Core workflow concepts.
         commands: Sorted summaries of registered subcommands.
+        workflow: Ordered operational workflow steps and semantic boundaries.
     """
 
     version: str
@@ -101,6 +115,7 @@ class EngineDescription:
     exit_codes: tuple[ExitCode, ...]
     concepts: tuple[Concept, ...]
     commands: tuple[CommandSummary, ...]
+    workflow: tuple[WorkflowStep, ...] = ()
 
 
 @dataclass(frozen=True)

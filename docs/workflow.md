@@ -18,7 +18,9 @@ flowchart LR
     D[define] --> RC{review-contract}
     RC -->|pass| DEL[deliver]
     RC -->|fail| D
-    DEL --> PD[promote-docs] --> DR{docs-review}
+    DEL --> PS[promote-describe] --> SR{describe-review}
+    SR -->|fail| PS
+    SR -->|pass| PD[promote-docs] --> DR{docs-review}
     DR -->|pass & retire| END[Retired]
 ```
 
@@ -57,8 +59,18 @@ the `contract` root so they receive the `contracts` and `writing` rulesets.
 A leaf's `deliver` pipeline runs `architecture` → `architecture-review` →
 `wiring` → `wiring-review` → `implementation` → `implementation-review`,
 catching boundary mistakes before implementation starts. A parent runs
-`integration` → `system-review`. Both finish with `promote-docs` →
-`docs-review`.
+`integration` → `system-review`. Both then run `promote-describe` →
+`describe-review` → `promote-docs` → `docs-review` before final confirmation.
+
+### Keeping CLI guidance current
+
+`promote-describe` checks whether the Work changes what an agent needs to know
+from [`wio describe`](../src/wio/describe/README.md) and updates the affected
+guidance. Invocation changes travel with the implementation so the parser
+parity checks pass at each commit. `describe-review` checks the affected
+guidance against the verified behavior and reviews changed entries in text and
+JSON before documentation promotion. Targeted fixes get the same guidance
+check at `fix-review`.
 
 ### Retiring a contract
 

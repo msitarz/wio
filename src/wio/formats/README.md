@@ -26,6 +26,13 @@ events shared by `wio context`, `wio trailers --result`, and `wio log`.
 [`directives.py`](directives.py) owns the directive table and parser used by
 `wio templates directives`, `wio templates check`, and `wio contracts check`.
 
+## Shared schema vocabulary
+
+[`schema.py`](schema.py) holds immutable format keys, delimiters, and special
+tokens shared by their owning components and `wio.describe`. Keeping them here
+lets the offline reference tables follow the formats without importing sibling
+components or duplicating their schema constants.
+
 ## The grammar of a reference and the wording of messages
 
 [`grammar.py`](grammar.py) and [`wording.py`](wording.py) parse rule and preset

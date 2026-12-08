@@ -23,6 +23,11 @@ from wio.formats.after_ref import (
     parse_after_ref,
 )
 from wio.formats.cycles import find_cycles
+from wio.formats.schema import (
+    DEPENDENCIES_ACTION_PREFIX,
+    DESCENDANTS_ACTION_PREFIX,
+    WORK_ROOT_TOKEN,
+)
 from wio.formats.wording import and_list, declared, item_path, join_path, quoted
 from wio.models.diagnostics import Diagnostic
 
@@ -33,7 +38,7 @@ if TYPE_CHECKING:
     from wio.models.config import Config
 
 # The prefixes of an `invalidated_by` entry that name an action of a related Work.
-_PREFIXES = ("@descendants:", "@dependencies:")
+_PREFIXES = (DESCENDANTS_ACTION_PREFIX, DEPENDENCIES_ACTION_PREFIX)
 
 _NEEDS = "a result list needs at least one result and no duplicate;"
 
@@ -70,7 +75,7 @@ def check_stage_roots(config: Config, inputs: CheckInputs) -> Iterable[Diagnosti
         `@work`. A stage without `roots` is not judged.
     """
     del inputs
-    known = [*sorted(config.roots), "@work"]
+    known = [*sorted(config.roots), WORK_ROOT_TOKEN]
     for name, stage in config.stages.items():
         where = join_path(join_path("stages", name), "roots")
         for index, root in enumerate(stage.roots or ()):
