@@ -347,9 +347,10 @@ _COMMANDS: dict[str, CommandDescription] = {
             CommandForm(
                 "wio next [<work>] [--json]",
                 (
-                    "List ready Works and available action epilogs, or inspect one "
-                    "Work's ready, blocked, or done state. Ready stages include "
-                    "a context command and applicable action guidance."
+                    "List ready Works, publication-blocked Works, and available "
+                    "action epilogs, or inspect one Work's ready, blocked, or "
+                    "done state. Ready stages include a context command and "
+                    "applicable action guidance."
                 ),
             ),
         ),
@@ -375,6 +376,12 @@ _COMMANDS: dict[str, CommandDescription] = {
             (
                 'Setting `WIO_AUTO` bypasses unconfirmed `judge = "human"` gates '
                 "without bypassing agent-judged gates or explicit non-`pass` records."
+            ),
+            (
+                "When an action configures `completion_ref`, dependent and "
+                "terminal steps stay `blocked` with `completion_blockers` until "
+                "both `HEAD` and that ref's first-parent history corroborate the "
+                "same consumed stage records."
             ),
             "Deterministic text and single-line JSON output with no timestamps.",
         ),
