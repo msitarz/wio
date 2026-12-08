@@ -92,9 +92,10 @@ prerequisite behavior applies.
 #### An on-demand prerequisite is started by the driver
 
 - **Given** a scoped `after` entry names an active Work's on-demand `audit`
-  action with a completion ref, and that action has no current run.
+  action with a readable completion ref, and `audit` has no current run.
 - **When** the consumer is inspected before the driver starts `audit`, after
-  the run completes locally, and after the matching completion lands.
+  the run completes with effective stage records only in the local checkout,
+  and after the matching completion lands and is visible in the checkout.
 - **Then** the outcomes are `local_incomplete`, `awaiting_ref`, and satisfied
   respectively, and the initial inspection proposes no `audit` stage.
 
@@ -127,8 +128,9 @@ scoped blockers.
 
 #### One Work waits while an unrelated Work remains ready
 
-- **Given** one Work awaits a definition at `refs/remotes/origin/main` and a
-  second, unrelated Work is ready.
+- **Given** the first Work has a locally complete `define` with effective
+  stage records, its readable `refs/remotes/origin/main` lacks matching
+  completion, and a second, unrelated Work is ready.
 - **When** `wio next` runs in text and JSON, and `wio next <work> --json`
   targets the waiting Work.
 - **Then** the aggregate listing includes both Works. Both JSON forms show
