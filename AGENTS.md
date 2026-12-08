@@ -31,7 +31,6 @@ Use `make` (`make help` lists all targets) and `uv run` for single tools:
 
 ## Git and pull requests
 
-- Put new git worktrees in `.claude/worktrees/`.
 - Follow Conventional Commits and end every commit with `wio trailers` output
   (`Wio-Work: none` when a commit belongs to no Work). Never skip hooks
   (`--no-verify`).
