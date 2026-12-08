@@ -475,3 +475,102 @@ def test_unfetched_ref_yields_ref_unavailable() -> None:
     assert result.outcome == "ref_unavailable"
     assert result.ref == "refs/remotes/origin/main"
     assert result.local_complete is True
+
+
+def test_identical_records_from_different_runs_yield_awaiting_ref() -> None:
+    """Identical trailer values in different commits do not match as landed."""
+    # Given the ref has an older run and HEAD has a later run with identical trailers
+    older = _commit("1" * 40, _record("abc123", "define", "define"))
+    newer = _commit("2" * 40, _record("abc123", "define", "define"))
+    history = _FakeHistory(
+        refs={"refs/remotes/origin/main": older.id},
+        logs={"HEAD": (newer, older), older.id: (older,)},
+    )
+    snapshots = RevisionSnapshots(history, "scan")
+
+    # When evaluate_action_completion runs
+    result = evaluate_action_completion(
+        _work({"define": ("define",)}),
+        "define",
+        snapshots,
+        _config_with_refs(),
+        frozenset(),
+    )
+
+    # Then outcome is awaiting_ref
+    assert result.outcome == "awaiting_ref"
+
+
+def test_snapshot_cache_resolves_each_ref_and_commit_once() -> None:
+    """`RevisionSnapshots` caches both ref resolution and commit history walks."""
+    # Given two refs pointing to the same commit and one unreadable commit
+    c1 = _commit("1" * 40, _record("abc123", "define", "define"))
+    history = _FakeHistory(
+        refs={
+            "refs/remotes/origin/main": c1.id,
+            "refs/heads/releases": c1.id,
+            "refs/heads/broken": "f" * 40,
+        },
+        logs={"HEAD": (c1,), c1.id: (c1,)},
+    )
+    snapshots = RevisionSnapshots(history, "scan")
+
+    # When refs are queried repeatedly
+    first = snapshots.ref("refs/remotes/origin/main")
+    second = snapshots.ref("refs/remotes/origin/main")
+    alias = snapshots.ref("refs/heads/releases")
+    broken = snapshots.ref("refs/heads/broken")
+
+    # Then each ref is rev_parsed once, shared commit walked once, broken returns None
+    assert first == second == alias
+    assert broken is None
+    assert history.rev_parse_calls == [
+        "refs/remotes/origin/main",
+        "refs/heads/releases",
+        "refs/heads/broken",
+    ]
+    assert history.first_parents_calls == [c1.id, "f" * 40]
+
+
+def test_evaluate_action_completion_rejects_unconfigured_action() -> None:
+    """Calling `evaluate_action_completion` without a `completion_ref` raises."""
+    # Given an action with no completion_ref configured
+    snapshots = RevisionSnapshots(_FakeHistory(logs={"HEAD": ()}), "scan")
+
+    # When evaluate_action_completion is called for that action
+    # Then ValueError is raised
+    with pytest.raises(ValueError, match="no configured completion_ref"):
+        evaluate_action_completion(
+            _work({"amend": ("amend",)}),
+            "amend",
+            snapshots,
+            _config_with_refs(),
+            frozenset(),
+        )
+
+
+def test_on_demand_action_without_run_is_local_incomplete() -> None:
+    """An unstarted on-demand action with a completion ref is `local_incomplete`."""
+    # Given an on-demand action with a completion_ref and no records at HEAD
+    cfg = Config(
+        actions=frozendict(
+            {
+                "audit": Action(
+                    description="Audit.",
+                    on_demand=True,
+                    completion_ref="refs/remotes/origin/main",
+                ),
+            }
+        ),
+        stages=frozendict({"audit": Stage(goal="Audit.")}),
+    )
+    snapshots = RevisionSnapshots(_FakeHistory(logs={"HEAD": ()}), "scan")
+
+    # When evaluate_action_completion runs
+    result = evaluate_action_completion(
+        _work({"audit": ("audit",)}), "audit", snapshots, cfg, frozenset()
+    )
+
+    # Then outcome is local_incomplete
+    assert result.outcome == "local_incomplete"
+    assert result.local_complete is False
