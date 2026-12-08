@@ -184,3 +184,24 @@ def test_the_templates_are_discovered_once_and_checked_once() -> None:
     assert after_check == checked
     assert after_both_reversed == checked + discovered
     assert (settings_one.loads, settings_two.loads) == (1, 1)
+
+
+def test_valid_templates_excludes_rejected_and_caches_discovery() -> None:
+    """`valid_templates` returns only templates not rejected by `check_templates`."""
+    # Given a templates directory with one valid template and one rejected template
+    config = Config(templates=Templates(kinds=freeze({"feature": "good"})))
+    files = MemoryFileSystem(
+        {
+            DIR / "good.md": VALID,
+            DIR / "bad.md": '<!-- wio\nkind = "unknown"\n-->\n\n# Bad\n',
+        }
+    )
+    catalog = TemplatesCatalog(_Settings(config), FakeRepository(), files)
+
+    # When `valid_templates` is queried twice
+    first = catalog.valid_templates()
+    second = catalog.valid_templates()
+
+    # Then only `good` is returned, identically on both calls
+    assert [template.name for template in first] == ["good"]
+    assert first == second

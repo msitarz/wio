@@ -102,7 +102,15 @@ class TemplatesCatalog:
         Raises:
             ConfigurationError: The config cannot be loaded.
         """
-        raise NotImplementedError
+        if self._discovery is None:
+            self._discovery = discover(
+                self._repository.root(), self._load().templates, self._files
+            )
+        return tuple(
+            template
+            for template in self._discovery.templates
+            if not self.is_rejected(template.name)
+        )
 
     def _load(self) -> Config:
         """Load the config, once."""

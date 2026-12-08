@@ -344,13 +344,16 @@ def _dependency_errors(
     absent = [dep for dep in dict.fromkeys(work.depends_on) if dep not in run.known_ids]
     if not absent:
         return []
+    retired = run.retired
     required = _required_actions_for_check(resolved, run)
-    if not required:
+    if retired is None or not required:
         return _not_a_work(work.path.as_posix(), absent)
     return [
         diagnostic
         for dep in absent
-        for diagnostic in _check_retired_dependency(work.path, dep, required, run)
+        for diagnostic in _check_retired_dependency(
+            work.path, dep, required, retired, run
+        )
     ]
 
 
@@ -358,14 +361,14 @@ def _check_retired_dependency(
     work_path: Path,
     dependency_id: str,
     required: tuple[str, ...],
+    retired: RetiredDeliveryChecker,
     run: _Run,
 ) -> list[Diagnostic]:
     """Check one absent dependency id against every required dependency action."""
-    assert run.retired is not None
     problems: list[Diagnostic] = []
     for action in required:
         pipelines = run.candidates.for_action(action)
-        outcome = run.retired.check_action(dependency_id, action, pipelines, run.config)
+        outcome = retired.check_action(dependency_id, action, pipelines, run.config)
         diagnostic = retired_dependency_diagnostic(
             work_path, dependency_id, action, outcome
         )

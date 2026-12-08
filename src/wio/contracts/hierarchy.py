@@ -43,7 +43,18 @@ def build_hierarchy(
     *,
     check_unknown_dependencies: bool = True,
 ) -> Hierarchy:
-    """Build the hierarchy and check the dependency graph of some Works."""
+    """Build the hierarchy and check the dependency graph of some Works.
+
+    Args:
+        works: Active Works discovered from the working tree.
+        mode: Hierarchy mode (`"nesting"` or `"flat"`).
+        check_unknown_dependencies: Whether to emit missing-Work diagnostics for
+            `depends_on` ids absent from `works`. Defaults to `True`; `check_works`
+            sets `False` so it can validate absent ids against retired history.
+
+    Returns:
+        The resolved hierarchy, dependency edges, and graph diagnostics.
+    """
     ordered = tuple(sorted(works, key=lambda work: str(work.path)))
     relatives = _relatives(ordered, mode)
     edges = _listed_edges(ordered)
