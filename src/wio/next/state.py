@@ -389,6 +389,72 @@ def _matches_invalidation(
     return record.work == work.id and record.action == rule
 
 
+def evaluate_action_evidence(
+    work: WorkSummary,
+    action_name: str,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+    descendants: frozenset[str],
+    *,
+    auto: bool = False,
+) -> tuple[bool, tuple[EffectiveRecord, ...]]:
+    """Evaluate one action's current run and return `(complete, evidence)`.
+
+    Uses the action's pipeline, `invalidated_by` rules, on-demand cycle rule,
+    and gate mode (`auto`). When the action is complete, `evidence` holds the
+    exact effective stage records consumed to establish completion, in stage
+    order (empty when every stage was bypassed).
+
+    Args:
+        work: Active Work summary with its resolved pipelines.
+        action_name: Action name present in `work.pipelines`.
+        records: Effective `Wio-*` records in oldest-to-newest order.
+        config: Project configuration.
+        descendants: Transitive descendant Work ids of `work`.
+        auto: Whether unconfirmed `judge = "human"` gates are bypassed.
+
+    Returns:
+        `(True, evidence)` when the current run is complete, or `(False, ())`
+        when incomplete or when an on-demand action has no current run.
+    """
+    stages = work.pipelines.get(action_name)
+    if stages is None:
+        return (False, ())
+    fresh = _fresh_records(work, action_name, records, config, descendants)
+    is_on_demand = (
+        action_name in config.actions and config.actions[action_name].on_demand
+    )
+    if is_on_demand:
+        action_records = _latest_cycle(fresh, stages)
+        if not action_records:
+            return (False, ())
+    else:
+        action_records = fresh
+    return _collect_action_evidence(stages, action_records, config, auto=auto)
+
+
+def _collect_action_evidence(
+    stages: Sequence[str],
+    action_records: Sequence[EffectiveRecord],
+    config: Config,
+    *,
+    auto: bool = False,
+) -> tuple[bool, tuple[EffectiveRecord, ...]]:
+    """Walk `stages` against `action_records`, collecting consumed records."""
+    cursor = 0
+    evidence: list[EffectiveRecord] = []
+    for idx in range(len(stages)):
+        next_cursor, pending = _evaluate_stage(
+            stages, idx, action_records, cursor, config, auto=auto
+        )
+        if pending is not None:
+            return (False, ())
+        if next_cursor > cursor:
+            evidence.append(action_records[next_cursor - 1])
+        cursor = next_cursor
+    return (True, tuple(evidence))
+
+
 def _evaluate_action(
     stages: Sequence[str],
     action_records: Sequence[EffectiveRecord],

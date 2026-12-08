@@ -1,14 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Verify whether a locally complete action has landed on its completion ref."""
 
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from wio.io.ports import History
-from wio.models.config import Config, Reader
-from wio.next.history import EffectiveRecord
-from wio.next.state import WorkSummary
+from wio.next.history import EffectiveRecord, read_effective_records
+from wio.next.state import WorkSummary, evaluate_action_evidence
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from wio.io.ports import History
+    from wio.models.config import Config, Reader
 
 type CompletionOutcome = Literal[
     "local_incomplete",
@@ -18,6 +21,7 @@ type CompletionOutcome = Literal[
     "landed",
 ]
 """Result of comparing an action's current run at `HEAD` and its completion ref."""
+
 
 @dataclass(frozen=True)
 class ActionCompletion:
@@ -36,6 +40,7 @@ class ActionCompletion:
     ref: str
     outcome: CompletionOutcome
     local_complete: bool
+
 
 class RevisionSnapshots:
     """Per-invocation cache of resolved commits and effective records per revision.
@@ -58,11 +63,19 @@ class RevisionSnapshots:
             reader: Configured `trailers.reader` (`"scan"` or `"git"`).
             head_records: Optional pre-read effective records for `HEAD`.
         """
-        ...
+        self._history = history
+        self._reader = reader
+        self._head: tuple[EffectiveRecord, ...] | None = (
+            tuple(head_records) if head_records is not None else None
+        )
+        self._by_ref: dict[str, tuple[EffectiveRecord, ...] | None] = {}
+        self._by_commit: dict[str, tuple[EffectiveRecord, ...]] = {}
 
     def head(self) -> tuple[EffectiveRecord, ...]:
         """Return the cached effective records for `HEAD`."""
-        ...
+        if self._head is None:
+            self._head = read_effective_records(self._history, self._reader, "HEAD")
+        return self._head
 
     def ref(self, ref: str) -> tuple[EffectiveRecord, ...] | None:
         """Return the cached effective records for `ref`, or `None` if unreadable.
@@ -78,7 +91,27 @@ class RevisionSnapshots:
             Effective records for `ref` in oldest-to-newest order, or `None`
             when `ref` is unavailable.
         """
-        ...
+        if ref in self._by_ref:
+            return self._by_ref[ref]
+        records = self._load_ref(ref)
+        self._by_ref[ref] = records
+        return records
+
+    def _load_ref(self, ref: str) -> tuple[EffectiveRecord, ...] | None:
+        """Resolve `ref` to a commit and read its first-parent records."""
+        try:
+            commit_id = self._history.rev_parse(ref)
+        except ValueError:
+            return None
+        if commit_id in self._by_commit:
+            return self._by_commit[commit_id]
+        try:
+            records = read_effective_records(self._history, self._reader, commit_id)
+        except ValueError:
+            return None
+        self._by_commit[commit_id] = records
+        return records
+
 
 def evaluate_action_completion(
     work: WorkSummary,
@@ -106,5 +139,44 @@ def evaluate_action_completion(
 
     Returns:
         The `ActionCompletion` outcome and local completion flag.
+
+    Raises:
+        ValueError: If `action_name` has no configured `completion_ref`.
     """
-    ...
+    action_cfg = config.actions.get(action_name)
+    if action_cfg is None or action_cfg.completion_ref is None:
+        msg = f"Action `{action_name}` has no configured completion_ref."
+        raise ValueError(msg)
+    ref = action_cfg.completion_ref
+    head_complete, head_evidence = evaluate_action_evidence(
+        work, action_name, snapshots.head(), config, descendants, auto=auto
+    )
+    if not head_complete:
+        return ActionCompletion(
+            work.id, action_name, ref, "local_incomplete", local_complete=False
+        )
+    if not head_evidence:
+        return ActionCompletion(
+            work.id, action_name, ref, "no_stage_records", local_complete=True
+        )
+    ref_records = snapshots.ref(ref)
+    if ref_records is None:
+        return ActionCompletion(
+            work.id, action_name, ref, "ref_unavailable", local_complete=True
+        )
+    ref_complete, ref_evidence = evaluate_action_evidence(
+        work, action_name, ref_records, config, descendants, auto=auto
+    )
+    outcome: CompletionOutcome = (
+        "landed"
+        if ref_complete and _evidence_key(head_evidence) == _evidence_key(ref_evidence)
+        else "awaiting_ref"
+    )
+    return ActionCompletion(work.id, action_name, ref, outcome, local_complete=True)
+
+
+def _evidence_key(
+    evidence: Sequence[EffectiveRecord],
+) -> tuple[tuple[str, int], ...]:
+    """Extract `(commit, position)` pairs identifying each consumed record."""
+    return tuple((record.commit, record.position) for record in evidence)

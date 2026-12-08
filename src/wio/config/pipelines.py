@@ -23,6 +23,7 @@ from wio.formats.after_ref import (
     parse_after_ref,
 )
 from wio.formats.cycles import find_cycles
+from wio.formats.git_ref import is_valid_completion_ref
 from wio.formats.schema import (
     DEPENDENCIES_ACTION_PREFIX,
     DESCENDANTS_ACTION_PREFIX,
@@ -107,6 +108,9 @@ def check_actions(config: Config, inputs: CheckInputs) -> Iterable[Diagnostic]:
         yield from _invalidated_by(
             join_path(where, "invalidated_by"), action.invalidated_by, declared
         )
+        yield from _completion_ref(
+            join_path(where, "completion_ref"), action.completion_ref
+        )
     yield from _cycles(config)
 
 
@@ -173,6 +177,16 @@ def _default_actions(config: Config, stages: Sequence[str]) -> Iterable[Diagnost
                 f"`{value}` is not a stage preset; a string is a stage preset id. "
                 f"{_known('stage presets', presets)}",
             )
+
+
+def _completion_ref(where: str, ref: str | None) -> Iterable[Diagnostic]:
+    """Check that `completion_ref`, when set, is a valid ref under `refs/`."""
+    if ref is not None and not is_valid_completion_ref(ref):
+        yield _error(
+            where,
+            f"`{ref}` is not a valid fully qualified git ref under `refs/`; "
+            "use an exact ref name such as `refs/remotes/origin/main`.",
+        )
 
 
 def _after(where: str, entries: Sequence[str], config: Config) -> Iterable[Diagnostic]:
