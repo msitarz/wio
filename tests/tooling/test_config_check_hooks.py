@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests of the hooks that run `wio config check` and the recipe that shows them."""
 
-import json
 import re
 import tomllib
 from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.tooling.hooks import NEEDS_JQ, ROOT, find_hook, run_hook
+from tests.tooling.hooks import (
+    NEEDS_JQ,
+    POST_EDIT_SCRIPT,
+    ROOT,
+    find_hook,
+    run_hook,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -50,22 +55,18 @@ def test_prek_runs_the_check_when_only_the_config_changes() -> None:
 
 
 def test_claude_settings_run_the_check_beside_the_formatter() -> None:
-    """AC-3: one `PostToolUse` hook runs `uv run wio config check`."""
-    # Given `.claude/settings.json`
-    settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
+    """AC-3: one `PostToolUse` hook runs `uv run wio config check` and `ruff format`."""
+    # Given `.claude/settings.json` and the shared post-edit script
+    script = POST_EDIT_SCRIPT.read_text()
 
-    # When its `PostToolUse` hooks are read
+    # When its `PostToolUse` hook is read
     hook = _hook()
-    commands = [
-        hook["command"]
-        for entry in settings["hooks"]["PostToolUse"]
-        for hook in entry["hooks"]
-    ]
 
-    # Then one runs after `Edit`, `Write` and `MultiEdit` and its command runs
-    # `uv run wio config check`, and the formatter stays
-    assert any("ruff format" in command for command in commands)
-    assert "uv run wio config check" in str(hook["command"])
+    # Then it runs the shared script after `Edit`, `Write` and `MultiEdit`,
+    # and the script runs both `ruff format` and `wio config check`
+    assert "./scripts/post-edit-hook.sh claude" in str(hook["command"])
+    assert "ruff format" in script
+    assert "run_wio_check config" in script
 
 
 def _run_hook(tmp_path: Path, file_path: str, check_exit: int) -> tuple[int, str, str]:

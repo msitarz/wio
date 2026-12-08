@@ -20,6 +20,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+POST_EDIT_SCRIPT = ROOT / "scripts" / "post-edit-hook.sh"
+"""The shared post-edit hook script used by Claude Code, Codex, and Antigravity."""
 FAKE_UV = """#!/bin/sh
 # A stand-in for `uv run wio <check>`: prints a message, exits as told.
 [ "$*" = "run wio $FAKE_CHECK" ] || exit 70
@@ -58,7 +60,7 @@ def find_hook(check: str) -> dict[str, object]:
         check: The check's command line, such as `uv run wio config check`.
 
     Returns:
-        The one hook whose `command` runs it, after asserting that it is the only
+        The one hook whose script runs it, after asserting that it is the only
         one and that it runs after `Edit`, `Write` and `MultiEdit`.
     """
     settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
@@ -66,18 +68,37 @@ def find_hook(check: str) -> dict[str, object]:
         (entry["matcher"], hook)
         for entry in settings["hooks"]["PostToolUse"]
         for hook in entry["hooks"]
-        if check in hook["command"]
+        if "./scripts/post-edit-hook.sh claude" in hook["command"]
     ]
     assert len(found) == 1
     matcher, hook = found[0]
     assert set(matcher.split("|")) == {"Edit", "Write", "MultiEdit"}
+    topic = check.removeprefix("uv run wio ").removesuffix(" check")
+    assert f"run_wio_check {topic}" in POST_EDIT_SCRIPT.read_text()
     return hook
 
 
-def run_hook(
-    hook: dict[str, object],
+def _resolve_command(command: str, cwd: Path | None) -> str:
+    """Resolve a repo-relative `./scripts/` command when running in another `cwd`.
+
+    Args:
+        command: The shell command from a hook configuration.
+        cwd: The working directory for the subprocess, or `None` for the repo root.
+
+    Returns:
+        The command with `./scripts/` anchored to `ROOT` when `cwd` is elsewhere.
+    """
+    if cwd is not None and command.startswith("./scripts/"):
+        return (
+            f"{shlex.quote(str(ROOT / 'scripts'))}/{command.removeprefix('./scripts/')}"
+        )
+    return command
+
+
+def run_hook_payload(
+    command: str,
     tmp_path: Path,
-    file_path: str,
+    payload: dict[str, object],
     *,
     check: str,
     exit_code: int,
@@ -85,7 +106,7 @@ def run_hook(
     wio: str | None = None,
     cwd: Path | None = None,
 ) -> tuple[int, str, str]:
-    """Run the command of a hook with a fake `uv` that stands for the check.
+    """Run a hook command with a JSON payload and a fake `uv` for the check.
 
     With `wio`, the fake `uv` runs that `wio` command instead of printing what it
     is told, so the hook runs the real check, and the hook gets the environment of
@@ -93,9 +114,9 @@ def run_hook(
     exits 1, as a failed check does, when it cannot.
 
     Args:
-        hook: The hook, as `find_hook` returns it.
+        command: The shell command of the hook to execute.
         tmp_path: A directory for the fake `uv`.
-        file_path: The path the hook's JSON names as the edited file.
+        payload: The JSON object passed to the hook on standard input.
         check: What the fake `uv` accepts after `uv run wio`, such as `config check`.
         exit_code: The exit code of the fake check.
         output: The line that the fake check prints on standard output.
@@ -122,8 +143,8 @@ def run_hook(
         **({"WIO_COMMAND": wio, **_uv_cache()} if wio is not None else {}),
     }
     done = subprocess.run(
-        ["/bin/sh", "-c", str(hook["command"])],
-        input=json.dumps({"tool_input": {"file_path": file_path}}),
+        ["/bin/sh", "-c", _resolve_command(command, cwd)],
+        input=json.dumps(payload),
         capture_output=True,
         text=True,
         check=False,
@@ -131,6 +152,44 @@ def run_hook(
         cwd=cwd,
     )
     return done.returncode, done.stdout, done.stderr
+
+
+def run_hook(
+    hook: dict[str, object],
+    tmp_path: Path,
+    file_path: str,
+    *,
+    check: str,
+    exit_code: int,
+    output: str,
+    wio: str | None = None,
+    cwd: Path | None = None,
+) -> tuple[int, str, str]:
+    """Run a Claude hook via `run_hook_payload` with a `file_path` edit payload.
+
+    Args:
+        hook: The hook entry returned by `find_hook`.
+        tmp_path: Directory for the fake `uv`.
+        file_path: Edited file path placed in `tool_input.file_path`.
+        check: Expected `uv run wio <check>` subcommand.
+        exit_code: Fake check exit status.
+        output: Fake check stdout line.
+        wio: Optional real `wio` command (see `run_hook_payload`).
+        cwd: Optional working directory (see `run_hook_payload`).
+
+    Returns:
+        The exit code, standard output and standard error of the hook.
+    """
+    return run_hook_payload(
+        str(hook["command"]),
+        tmp_path,
+        {"tool_input": {"file_path": file_path}},
+        check=check,
+        exit_code=exit_code,
+        output=output,
+        wio=wio,
+        cwd=cwd,
+    )
 
 
 def _uv_cache() -> dict[str, str]:
