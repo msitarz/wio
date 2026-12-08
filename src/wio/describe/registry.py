@@ -506,7 +506,9 @@ def registered_commands() -> tuple[str, ...]:
 def describe_engine(commands: Sequence[str] | None = None) -> EngineDescription:
     """Build the top-level description of the `wio` engine.
 
-    Performs no filesystem or network I/O and returns deterministic data.
+    The only filesystem input is the installed distribution metadata for
+    the engine version. The description is deterministic and independent
+    of project files, Git, and the network.
 
     Args:
         commands: Optional sequence of command names to include. When omitted,

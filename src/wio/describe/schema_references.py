@@ -37,10 +37,11 @@ def _config() -> tuple[ReferenceEntry, ...]:
         ),
         _entry(
             "judge",
-            "human | agent",
-            'judge = "human" forbids goal, skill, and session = "fresh". An '
-            "omitted judge on gate = true means agent; gate = false has no "
-            "judge. Non-human stages require exactly one of goal or skill.",
+            "human | omitted",
+            "Use gate = true with an omitted judge for an agent gate. "
+            'Use gate = true with judge = "human" for a human gate, which '
+            'forbids goal, skill, and session = "fresh". A non-gate has no '
+            "effective judge. Non-human stages require exactly one of goal or skill.",
         ),
         _entry(
             "stage roots",
