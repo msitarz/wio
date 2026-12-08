@@ -5,6 +5,13 @@ import re
 from typing import TYPE_CHECKING
 
 from wio.formats.errors import MetadataBlockError, TomlSyntaxError
+from wio.formats.schema import (
+    METADATA_COMMENT_CLOSE,
+    METADATA_COMMENT_OPEN,
+    METADATA_FRONT_MATTER_DELIMITER,
+    METADATA_MARKER_KEY,
+    METADATA_MARKER_VERSION,
+)
 from wio.models.block import MetadataBlock
 lazy from wio.formats.toml import decode_toml
 
@@ -15,7 +22,7 @@ _MARKER_KEY = re.compile(r"^[ \t]*wio[ \t]*=", re.MULTILINE)
 _FRONT_MATTER_CLOSE = re.compile(r"^\+\+\+[ \t]*\r?$", re.MULTILINE)
 _LINE_END = re.compile(r"\r?\n")
 _BYTE_ORDER_MARK = "﻿"
-_VERSION = 1
+_VERSION = METADATA_MARKER_VERSION
 _UNCLOSED_COMMENT = "The metadata block does not close with `-->`"
 _UNCLOSED_FRONT_MATTER = "The metadata block does not close with `+++`"
 _BAD_MARKER = "The `wio` marker must be the integer 1, the only version wio knows"
@@ -44,9 +51,9 @@ def read_metadata_block(text: str) -> MetadataBlock | None:
     """
     first, _, rest = text.removeprefix(_BYTE_ORDER_MARK).partition("\n")
     match first.rstrip():
-        case "<!-- wio":
+        case _ if first.rstrip() == METADATA_COMMENT_OPEN:
             return _read_comment(rest)
-        case "+++":
+        case _ if first.rstrip() == METADATA_FRONT_MATTER_DELIMITER:
             return _read_front_matter(rest)
         case _:
             return None
@@ -54,12 +61,14 @@ def read_metadata_block(text: str) -> MetadataBlock | None:
 
 def _read_comment(rest: str) -> MetadataBlock:
     """Read a comment block whose opening line was found."""
-    end = rest.find("-->")
+    end = rest.find(METADATA_COMMENT_CLOSE)
     if end < 0:
         raise MetadataBlockError(_UNCLOSED_COMMENT, 1)
     toml_text = rest[:end]
     data, version = _decode_block(toml_text, required=False)
-    body, start = _split_body(rest[end + len("-->") :], _line_after(toml_text))
+    body, start = _split_body(
+        rest[end + len(METADATA_COMMENT_CLOSE) :], _line_after(toml_text)
+    )
     return _block("comment", version, data, body, start)
 
 
@@ -97,9 +106,9 @@ def _decode_block(toml_text: str, *, required: bool) -> tuple[dict[str, object],
         data = decode_toml(toml_text)
     except TomlSyntaxError as error:
         raise MetadataBlockError(error.message, error.line + 1) from error
-    if "wio" not in data and not required:
+    if METADATA_MARKER_KEY not in data and not required:
         return data, _VERSION
-    marker = data.pop("wio", None)
+    marker = data.pop(METADATA_MARKER_KEY, None)
     if type(marker) is not int or marker != _VERSION:
         raise MetadataBlockError(_BAD_MARKER, _marker_line(toml_text))
     return data, marker

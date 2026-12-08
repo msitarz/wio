@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from wio.formats.after_ref import ScopedRef, parse_after_ref
+from wio.formats.schema import DEPENDENCIES_ACTION_PREFIX, DESCENDANTS_ACTION_PREFIX
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
@@ -379,11 +380,11 @@ def _matches_invalidation(
     descendants: frozenset[str],
 ) -> bool:
     """Tell whether `record` triggers one `invalidated_by` entry."""
-    if rule.startswith("@descendants:"):
-        target = rule.removeprefix("@descendants:")
+    if rule.startswith(DESCENDANTS_ACTION_PREFIX):
+        target = rule.removeprefix(DESCENDANTS_ACTION_PREFIX)
         return record.work in descendants and record.action == target
-    if rule.startswith("@dependencies:"):
-        target = rule.removeprefix("@dependencies:")
+    if rule.startswith(DEPENDENCIES_ACTION_PREFIX):
+        target = rule.removeprefix(DEPENDENCIES_ACTION_PREFIX)
         return record.work in work.depends_on and record.action == target
     return record.work == work.id and record.action == rule
 

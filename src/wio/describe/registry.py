@@ -19,6 +19,7 @@ from wio.describe.models import (
     ReferenceEntry,
     ReferenceTable,
 )
+from wio.describe.schema_references import schema_references
 from wio.errors import WioError
 from wio.formats.directives import COMBINING, DIRECTIVES
 from wio.models.config import Config
@@ -455,9 +456,15 @@ def describe_command(name: str) -> CommandDescription:
     base = _lookup(name)
     match name:
         case "config":
-            return dataclasses.replace(base, references=(_config_reference(),))
+            return dataclasses.replace(
+                base, references=(_config_reference(), *schema_references(name))
+            )
         case "templates":
-            return dataclasses.replace(base, references=(_directives_reference(),))
+            return dataclasses.replace(
+                base, references=(_directives_reference(), *schema_references(name))
+            )
+        case "contracts" | "rules" | "trailers":
+            return dataclasses.replace(base, references=schema_references(name))
         case _:
             return base
 
@@ -504,8 +511,13 @@ def _open_table_entries(
     path: str, hint: object, description: str
 ) -> list[ReferenceEntry]:
     """Build reference entries for a `frozendict` open table and its member fields."""
-    entries = [ReferenceEntry(path, "table", description)]
     value_type = _unwrap_alias(typing.get_args(hint)[1])
+    value = (
+        "table"
+        if dataclasses.is_dataclass(value_type)
+        else f"table[str, {_format_hint(value_type)}]"
+    )
+    entries = [ReferenceEntry(path, value, description)]
     if dataclasses.is_dataclass(value_type) and isinstance(value_type, type):
         entries.extend(_collect_config_entries(value_type, f"{path}.<name>"))
     return entries
