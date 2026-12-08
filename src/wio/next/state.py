@@ -16,6 +16,31 @@ if TYPE_CHECKING:
 type WorkStatus = Literal["ready", "blocked", "done"]
 """Whether a Work has a ready next step, is blocked, or has finished all actions."""
 
+type CompletionBlockerReason = Literal[
+    "local_incomplete",
+    "no_stage_records",
+    "ref_unavailable",
+    "awaiting_ref",
+]
+"""Unsatisfied landing outcome blocking a dependent or terminal Work."""
+
+
+@dataclass(frozen=True)
+class CompletionBlocker:
+    """One unsatisfied completion-ref prerequisite blocking a Work.
+
+    Attributes:
+        work_id: The 6-character producing Work id.
+        action: The producing action name.
+        ref: The exact configured `completion_ref`.
+        reason: The unsatisfied landing outcome from completion verification.
+    """
+
+    work_id: str
+    action: str
+    ref: str
+    reason: CompletionBlockerReason
+
 
 @dataclass(frozen=True)
 class WorkSummary:
@@ -59,6 +84,8 @@ class NextStep:
             completion was chosen.
         blocked_by: Sorted tuple of blocking Work ids when `status == "blocked"`,
             empty otherwise.
+        completion_blockers: Sorted tuple of unsatisfied completion-ref
+            prerequisites when `status == "blocked"`, empty otherwise.
     """
 
     work_id: str
@@ -71,6 +98,7 @@ class NextStep:
     judge: Literal["agent", "human"] | None
     reason: str
     blocked_by: tuple[str, ...]
+    completion_blockers: tuple[CompletionBlocker, ...] = ()
 
 
 @dataclass(frozen=True)
