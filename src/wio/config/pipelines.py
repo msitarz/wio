@@ -207,7 +207,10 @@ def _check_after_entry(
             return _error(
                 at, f"unknown action `{action}`. {_known('actions', actions)}"
             )
-        case SameWorkRef(action) if config.actions[action].on_demand:
+        case SameWorkRef(action) if (
+            config.actions[action].on_demand
+            and config.actions[action].completion_ref is None
+        ):
             return _error(at, f"`{action}` is on demand, so nothing comes after it.")
         case ScopedRef(action=action) if action not in config.actions:
             return _error(
