@@ -21,7 +21,7 @@ overview, [docs/workflow.md](docs/workflow.md) for this repo's workflow,
 
 Use `make` (`make help` lists all targets) and `uv run` for single tools:
 
-- Use `uv run --no-sync wio` when the environment is already installed and
+- Use `uv run --no-sync <tool>` when the environment is already installed and
   syncing would require network access; sync after dependency changes.
 - `make install`: sync the environment (`uv sync --locked`) and install git
   hooks.
