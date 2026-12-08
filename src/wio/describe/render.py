@@ -35,6 +35,9 @@ def render_engine_text(engine: EngineDescription) -> str:
         "",
         "Commands:",
         *(f"  {item.name:<10}  {item.summary}" for item in engine.commands),
+        "",
+        "Workflow:",
+        *(f"  {item.name}: {item.summary}" for item in engine.workflow),
     ]
     return "\n".join(lines) + "\n"
 

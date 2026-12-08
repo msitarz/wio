@@ -13,6 +13,37 @@ rules; the registry derives config field types and template directives from
 their shared definitions. These references let an agent author the formats
 without consulting external documentation.
 
+The [registry](registry.py) owns the workflow overview and per-command
+invariants: together they explain bootstrap, stage progression, state
+boundaries, and gate and review behavior without loading a project. The
+overview's frozen, tuple-backed workflow entries are rendered in both text and
+the additive JSON `workflow` field.
+[Workflow tests](../../../tests/unit/describe/test_workflow.py) keep those
+descriptions aligned with the supported workflow semantics.
+
+The overview describes actions as project-configured and gates as
+result-bearing, with freshness optional and human gates excluding goals, skills
+and fresh sessions. It explains the minimal init config and incremental setup,
+the loop from next through context, work, trailers and commit back to next, and
+the special trailers for unrelated commits and squash merges. It separates
+static contracts, progress in git trailers and per-clone event logs, including
+the default log location and unconditional recording of set `WIO_*` variables.
+It distinguishes review events from committed results and explains that
+`WIO_AUTO` bypasses only unconfirmed human gates without forging a human record.
+These distinctions let an agent follow the workflow without project access.
+
+Command descriptions preserve the operational boundaries: init refuses to
+overwrite or run outside git; next uses git history, retries failed gates via
+the appropriate back-edge, enforces human results and skips unstarted on-demand
+actions; context warns about lock drift without blocking and supplies stage
+guidance, including automatic human-gate guidance. Log reviews resolve their
+commit from history without advancing progress. Trailers enforce gate result
+and judge rules, record review events for results or citations, and distinguish
+required commit checks from lenient body and range checks. Lock checks report
+drift or invalid configuration with distinct exit codes. Keeping these rules in
+the descriptions makes each command useful in isolation as well as in the
+overview.
+
 ## Guarantees
 
 - **Offline and config-free.** Building and rendering engine or command
