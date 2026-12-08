@@ -101,11 +101,13 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "wio context <work> <action> <stage> [--output [<path>]]",
                 (
                     "Compile the contract, stage goal, skill and applicable rules "
-                    "into a bundle (or write it to a file with `--output`)."
+                    "into a bundle. Bare `--output` writes a temporary file and prints "
+                    "its path; `--output <path>` writes to that path."
                 ),
             ),
         ),
         invariants=(
+            "This command has no `--json` flag.",
             "Resolves inherited sections from ancestor contracts automatically.",
             "Selects rulesets matching the Work's roots and the stage's rule filter.",
             (
@@ -125,10 +127,15 @@ _COMMANDS: dict[str, CommandDescription] = {
             CommandForm(
                 (
                     "wio contracts new [<kind>] [--template <name>] "
-                    "[--title <text> | --slug <slug> | --path <path>] "
-                    "[--parent <id>] [--root <name>] [--json]"
+                    "[--title <text>] [--slug <slug>] [--path <path>] "
+                    "[--parent <id>] [--root <name>]... [--json]"
                 ),
-                "Create a new contract from a kind or template with a fresh id.",
+                (
+                    "Create a new contract with a fresh id. At least one of `--title`, "
+                    "`--slug`, or `--path` is required. `--title` may accompany "
+                    "`--slug` or `--path`; `--path` excludes `--slug` and, under "
+                    "nesting, `--parent`. `--parent` applies under nesting."
+                ),
             ),
             CommandForm(
                 "wio contracts list [--json]",
@@ -145,7 +152,7 @@ _COMMANDS: dict[str, CommandDescription] = {
                 ),
             ),
             CommandForm(
-                "wio contracts skeleton <work> <template> [--keep roots|actions]",
+                "wio contracts skeleton <template> --work <id> [--keep <key>]...",
                 "Print a template skeleton pre-populated for an existing Work.",
             ),
             CommandForm(
@@ -206,6 +213,7 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Never overwrites an existing `.agents/wio/config.toml` "
                 "(file, directory, or symbolic link) and fails with exit 2."
             ),
+            "This command has no `--json` flag.",
             "Deterministic UTF-8 TOML with LF line endings and no timestamps.",
             "Exits 2 without creating `.agents/wio/` outside a git repository.",
         ),
@@ -230,6 +238,7 @@ _COMMANDS: dict[str, CommandDescription] = {
             ),
         ),
         invariants=(
+            "This command has no `--json` flag.",
             "Deterministic version-1 TOML with sorted entries and LF line endings.",
             "`wio lock` never writes `.agents/wio/wio.lock` when config is invalid.",
         ),
@@ -239,13 +248,13 @@ _COMMANDS: dict[str, CommandDescription] = {
         summary="Show events and record reviews.",
         forms=(
             CommandForm(
-                "wio log show [--work <id>] [--json]",
+                "wio log show [<work>] [--json]",
                 "Show recorded stage context and gate review events.",
             ),
             CommandForm(
                 (
                     "wio log review <work> <action> <stage> --result <r> "
-                    "[--judge <j>] [--cite <items>] [--reviewed <sha>]"
+                    "[--judge <j>] [--cite <KEY=RESULT>]... [--json]"
                 ),
                 "Record a gate review result in the clone event log.",
             ),
@@ -290,8 +299,12 @@ _COMMANDS: dict[str, CommandDescription] = {
         summary="Create, list, check and show the rules of the project.",
         forms=(
             CommandForm(
-                "wio rules list [--path <file>] [--root <name>] [--json]",
-                "List rules, optionally filtered by file path or root.",
+                (
+                    "wio rules list [--root <name> | --path <file> | --work <id>] "
+                    "[--stage <name>] [--not-selected] [--explain] [--json] "
+                    "[<reference> ...]"
+                ),
+                "List rules; `--root`, `--path`, and `--work` are mutually exclusive.",
             ),
             CommandForm(
                 "wio rules show <rule-id> [--json]",
@@ -350,8 +363,7 @@ _COMMANDS: dict[str, CommandDescription] = {
             CommandForm(
                 (
                     "wio trailers <work> <action> <stage> [--items <ids>] "
-                    "[--result <r>] [--judge <j>] [--cite <items>] "
-                    "[--reviewed <sha>]"
+                    "[--result <r>] [--judge <j>] [--cite <KEY=RESULT>]..."
                 ),
                 "Print `Wio-*` trailers for a commit message.",
             ),
@@ -360,12 +372,19 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Print the `Wio-Work: none` record for a commit outside any Work.",
             ),
             CommandForm(
-                "wio trailers check [--require] [<file> | --body <file> | --range <r>]",
-                "Validate `Wio-*` trailers in a commit message, body or range.",
+                "wio trailers check [--require] [--ref-range <range>] [<path>]",
+                (
+                    "Validate trailers; `<path>` defaults to stdin (`-`). "
+                    "`--ref-range` excludes both `--require` and `<path>`."
+                ),
             ),
             CommandForm(
-                "wio trailers fold <range>",
-                "Fold `Wio-*` trailers across a commit range for a pull request.",
+                "wio trailers fold block <range>",
+                "Fold records across a commit range into a block.",
+            ),
+            CommandForm(
+                "wio trailers fold body <range>",
+                "Fold records across a commit range into a pull request body.",
             ),
         ),
         invariants=(
@@ -373,6 +392,7 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Every commit carries `Wio-*` trailers (`Wio-Work: none` when "
                 "outside a Work)."
             ),
+            "This command has no `--json` flag.",
             "Gate commits record `Wio-Result` and `Wio-Judge`.",
         ),
     ),
