@@ -289,6 +289,14 @@ class _NoCatalog:
         """
         raise AssertionError(name)
 
+    def valid_templates(self) -> tuple[()]:
+        """Fail, because the listing needs no template.
+
+        Raises:
+            AssertionError: Always.
+        """
+        raise AssertionError
+
 
 def _marked(block: str) -> str:
     """Write a file with a metadata block.

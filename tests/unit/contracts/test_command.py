@@ -63,6 +63,14 @@ class _Catalog:
         """
         return False
 
+    def valid_templates(self) -> tuple[()]:
+        """Return no templates.
+
+        Returns:
+            Empty tuple.
+        """
+        return ()
+
 
 def _nothing(_parser: ArgumentParser) -> None:
     """Add no argument to a subparser."""

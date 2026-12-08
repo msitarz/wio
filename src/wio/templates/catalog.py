@@ -92,6 +92,18 @@ class TemplatesCatalog:
             if finding.severity == "error"
         )
 
+    def valid_templates(self) -> tuple[Template, ...]:
+        """List every valid template of the project.
+
+        Returns:
+            Every template that discovery built and `wio templates check` does
+            not reject with an error, in discovery order.
+
+        Raises:
+            ConfigurationError: The config cannot be loaded.
+        """
+        raise NotImplementedError
+
     def _load(self) -> Config:
         """Load the config, once."""
         if self._config is None:
