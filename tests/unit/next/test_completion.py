@@ -574,3 +574,44 @@ def test_on_demand_action_without_run_is_local_incomplete() -> None:
     # Then outcome is local_incomplete
     assert result.outcome == "local_incomplete"
     assert result.local_complete is False
+
+
+def test_revision_snapshots_reuses_head_when_ref_matches_head_commit() -> None:
+    """A `ref()` resolving to `HEAD`'s tip commit reuses the cached `HEAD` snapshot."""
+    # Given a history where `refs/remotes/origin/main` points to `HEAD`'s tip commit
+    c1 = _commit("a" * 40, _record("abc123", "define", "define"))
+    history = _FakeHistory(
+        refs={"refs/remotes/origin/main": c1.id},
+        logs={"HEAD": (c1,)},
+    )
+    snapshots = RevisionSnapshots(history, "scan")
+
+    # When `head()` is read first and `ref()` resolves to the same commit
+    head = snapshots.head()
+    ref = snapshots.ref("refs/remotes/origin/main")
+
+    # Then `ref()` reuses `head()` without re-walking or `rev_parse("HEAD")`
+    assert ref == head
+    assert history.first_parents_calls == ["HEAD"]
+    assert history.rev_parse_calls == ["refs/remotes/origin/main"]
+
+
+def test_revision_snapshots_walks_ref_when_ref_differs_from_head_commit() -> None:
+    """A `ref()` resolving to a different commit than `HEAD` still walks that commit."""
+    # Given `HEAD` ahead of `refs/remotes/origin/main`
+    c1 = _commit("a" * 40, _record("abc123", "define", "define"))
+    c2 = _commit("b" * 40, _record("abc123", "deliver", "build"))
+    history = _FakeHistory(
+        refs={"refs/remotes/origin/main": c1.id},
+        logs={"HEAD": (c2, c1), c1.id: (c1,)},
+    )
+    snapshots = RevisionSnapshots(history, "scan")
+
+    # When `head()` and `ref()` are both queried
+    head = snapshots.head()
+    ref = snapshots.ref("refs/remotes/origin/main")
+
+    # Then `ref()` walks `c1.id` and returns only `c1`'s records
+    assert len(head) == 2
+    assert ref == (head[0],)
+    assert history.first_parents_calls == ["HEAD", c1.id]

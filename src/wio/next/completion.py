@@ -4,7 +4,11 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
-from wio.next.history import EffectiveRecord, read_effective_records
+from wio.next.history import (
+    EffectiveRecord,
+    effective_records_from_commits,
+    read_effective_records,
+)
 from wio.next.state import WorkSummary, evaluate_action_evidence
 
 if TYPE_CHECKING:
@@ -72,9 +76,18 @@ class RevisionSnapshots:
         self._by_commit: dict[str, tuple[EffectiveRecord, ...]] = {}
 
     def head(self) -> tuple[EffectiveRecord, ...]:
-        """Return the cached effective records for `HEAD`."""
+        """Return the cached effective records for `HEAD`.
+
+        Also indexes the snapshot under `HEAD`'s tip commit SHA so a later
+        `ref()` resolving to the same commit reuses it without re-walking
+        first-parent history.
+        """
         if self._head is None:
-            self._head = read_effective_records(self._history, self._reader, "HEAD")
+            commits = self._history.first_parents("HEAD")
+            records = effective_records_from_commits(commits, self._reader)
+            self._head = records
+            if commits:
+                self._by_commit[commits[0].id] = records
         return self._head
 
     def ref(self, ref: str) -> tuple[EffectiveRecord, ...] | None:

@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Protocol
 from wio.env import auto_mode
 from wio.errors import WioError
 from wio.next.completion import RevisionSnapshots
-from wio.next.history import read_effective_records
 from wio.next.render import render_step, render_steps
 from wio.next.state import evaluate_next
 
@@ -66,10 +65,8 @@ class NextCommand:
         """
         auto = auto_mode(self.environment) if self.environment is not None else False
         config = self.settings.load()
-        records = read_effective_records(self.history, config.trailers.reader)
-        snapshots = RevisionSnapshots(
-            self.history, config.trailers.reader, head_records=records
-        )
+        snapshots = RevisionSnapshots(self.history, config.trailers.reader)
+        records = snapshots.head()
         steps = evaluate_next(
             self.works.load(), records, config, auto=auto, snapshots=snapshots
         )
