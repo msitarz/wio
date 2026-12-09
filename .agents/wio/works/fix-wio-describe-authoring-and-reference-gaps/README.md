@@ -38,8 +38,14 @@ or reasoning about a complete `wio` setup from `wio describe` alone.
   [describe workflow tests](../../../../tests/unit/describe/test_workflow.py)
   and
   [CLI authoring tests](../../../../tests/acceptance/describe/test_authoring.py)
-  assert substring presence and structural parity rather than exact prose, so
-  adding or refining reference rows and invariant lines preserves compatibility.
+  assert substring presence and structural parity, while
+  [config listing tests](../../../../tests/unit/config/test_listing.py) and
+  [schema reference unit tests](../../../../tests/unit/describe/test_schema_references.py)
+  assert exact equality on `Config` field `metadata["description"]` strings,
+  existing `ReferenceEntry.value` tokens, and `trailers` `KEYS` row order, so
+  adding rows to `Config authoring` and `ReferenceTable`s, refining
+  `ReferenceEntry.description` prose, and expanding `invariants` preserves
+  compatibility without changing `wio.models.config`.
 
 ## Mechanisms
 
@@ -51,9 +57,6 @@ or reasoning about a complete `wio` setup from `wio describe` alone.
   which builds `ReferenceTable` entries for `config`, `contracts`, `templates`,
   `rules`, and `trailers`, documents metadata keys, layouts, and authoring
   bindings.
-- [src/wio/models/config.py](../../../../src/wio/models/config.py), which
-  defines `Config`, `Action`, `Stage`, and `Ruleset` dataclasses, supplies field
-  `metadata["description"]` strings reflected into `wio describe config`.
 - [src/wio/formats/schema.py](../../../../src/wio/formats/schema.py), which
   holds shared schema constants, keeps format tokens synchronized between
   validators and `wio.describe.schema_references`.
@@ -67,10 +70,13 @@ or reasoning about a complete `wio` setup from `wio describe` alone.
   [the schema reference unit tests](../../../../tests/unit/describe/test_schema_references.py),
   and
   [the determinism acceptance tests](../../../../tests/acceptance/describe/test_describe.py)).
-- **Required vs. provisional design:** Keeping the existing `EngineDescription`,
-  `CommandDescription`, and `ReferenceTable` schemas unchanged is required; the
-  exact row grouping and wording of new reference entries and invariant
-  sentences are provisional until `describe-review`.
+- **Preserve existing exact-matched interfaces:** Keeping `EngineDescription`,
+  `CommandDescription`, `ReferenceTable`, `Config` field descriptions in
+  [src/wio/models/config.py](../../../../src/wio/models/config.py), existing
+  `ReferenceEntry.value` tokens, and `trailers` `KEYS` row order unchanged is
+  required; the exact row grouping and wording of new `Config authoring` and
+  reference entries and invariant sentences are provisional until
+  `describe-review`.
 
 ## Visuals
 
@@ -115,20 +121,25 @@ intact.
 semantics and interactions of stage continuity, action reference scopes,
 hierarchy mode, and root-to-ruleset reachability.
 
-- `stages.<name>.continuable` and `config` authoring references explain that
+- `stages.<name>.continuable` guidance in `Config authoring` explains that
   `continuable = false` emits advisory `"do not continue it"` guidance in
   `wio context` even when `session = "any"`, distinct from `session = "fresh"`.
-- `actions.<name>.after` and `invalidated_by` references distinguish proposal
-  ordering (`after`, which disallows `on_demand` actions) from staleness
-  invalidation (`invalidated_by`, which implies no order), and state that both
-  accept plain action names, `@dependencies:<action>`, and
-  `@descendants:<action>`.
-- `works.hierarchy` explains that `nesting` derives parent-child relationships
-  from subdirectories and enables section inheritance and `@descendants`,
-  whereas `flat` treats every Work as a leaf.
-- `rulesets.<name>.root_independent` and config authoring references state that
+- `actions.<name>.after` and `invalidated_by` guidance in `Config authoring`
+  distinguishes proposal ordering (`after`, which refuses unknown `@` scopes and
+  rejects same-Work `on_demand` actions whose `completion_ref` is unset, while
+  allowing same-Work `on_demand` actions with `completion_ref` set and scoped
+  `@dependencies:`/`@descendants:` targets) from staleness invalidation
+  (`invalidated_by`, which implies no order and emits a non-blocking note for
+  other `@` entries), and states that both accept plain action names,
+  `@dependencies:<action>`, and `@descendants:<action>`.
+- `works.hierarchy` guidance in `Config authoring` explains that `nesting`
+  derives parent-child relationships from subdirectories and enables section
+  inheritance and `@descendants`, whereas `flat` treats every Work as a leaf.
+- `rulesets.<name>.root_independent` guidance in `Config authoring` states that
   a selected rule applies only when reached by a selected root's `rule_presets`
-  or when its ruleset sets `root_independent = true`.
+  or when its ruleset sets `root_independent = true`, and notes the refusal
+  boundary that a root's `rule_presets` must not reach a `root_independent =
+  true` ruleset (`wio rules check` errors).
 
 ### **AC-3** `wio describe contracts` defines keys, actions, roots, and `--keep`
 
@@ -172,7 +183,9 @@ are discovered and named and how rulesets connect to roots.
 - Rules selection references explain how root `rule_presets` reachability and
   `rulesets.<name>.root_independent = true` filter rules alongside the layer
   precedence
-  (`roots presets → stage includes/excludes → rules_always_include → rules_always_exclude`).
+  (`roots presets → stage includes/excludes → rules_always_include → rules_always_exclude`),
+  including the error when a root's `rule_presets` reaches a `root_independent`
+  ruleset.
 
 ### **AC-6** `wio describe trailers` clarifies `Wio-Work`, `fold`, and `check`
 
