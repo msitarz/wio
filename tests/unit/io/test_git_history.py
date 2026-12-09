@@ -253,7 +253,17 @@ def test_a_directory_outside_a_repository_is_refused_by_every_member(
 ) -> None:
     """AC-7: each member raises `RuntimeError` that names the directory."""
     # Given a git that says the directory is not a repository
-    _script(monkeypatch, {"rev-parse": _done(code=128, stderr="fatal: not a repo")})
+    outside = _done(code=128, stderr="fatal: not a repo")
+    _script(
+        monkeypatch,
+        {
+            "rev-parse": outside,
+            "log": outside,
+            "ls-tree": outside,
+            "cat-file": outside,
+            "status": outside,
+        },
+    )
     history = _history()
     repository = adapters.GitRepository(FakeEnvironment(Path("/")))
     calls = [
@@ -271,3 +281,19 @@ def test_a_directory_outside_a_repository_is_refused_by_every_member(
     for call in calls:
         with pytest.raises(RuntimeError, match="working directory /"):
             call()
+
+
+def test_first_parents_avoids_redundant_git_dir_probe_on_success(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A successful `first_parents` call runs only `git log`, not `rev-parse`."""
+    # Given a git whose `log` succeeds with one commit
+    calls = _script(monkeypatch, {"log": _done(f"{ID1}\0msg\n\0")})
+
+    # When `first_parents("HEAD")` runs
+    commits = _history().first_parents("HEAD")
+
+    # Then only one git subprocess (`log`) was invoked
+    assert commits == [Commit(ID1, "msg")]
+    assert len(calls) == 1
+    assert "log" in calls[0]

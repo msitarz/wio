@@ -410,9 +410,9 @@ class GitHistory(_InWorkingDirectory):
 
 def _git_text(environment: Environment, *arguments: str) -> str:
     """Run git in the environment's working directory and read its output."""
-    _git_path(environment, "--git-dir")
     done = _run_git(environment, arguments)
     if done.returncode != 0:
+        _git_path(environment, "--git-dir")
         reason = done.stderr.strip() or "git failed"
         message = f"{reason} (git {' '.join(arguments)})"
         raise ValueError(message)
@@ -473,6 +473,8 @@ def _blob(environment: Environment, revision: str, path: Path) -> str | None:
 
 def _content(environment: Environment, spec: str) -> str | None:
     """Read the object a `revision:path` or `:path` specification names."""
-    _git_path(environment, "--git-dir")
     done = _run_git(environment, ["cat-file", "blob", spec])
-    return done.stdout if done.returncode == 0 else None
+    if done.returncode == 0:
+        return done.stdout
+    _git_path(environment, "--git-dir")
+    return None

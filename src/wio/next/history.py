@@ -127,6 +127,8 @@ def _reverted_targets(message: str, known_ids: Sequence[str]) -> Iterator[str]:
     Yields:
         Full commit ids matched uniquely in `known_ids`.
     """
+    if "This reverts commit " not in message:
+        return
     for match in _REVERT_LINE.finditer(message):
         target = _resolve_sha(match.group(1).lower(), known_ids)
         if target is not None:
