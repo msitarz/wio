@@ -3,7 +3,8 @@
 `wio.next` implements the Next step advisor (`wio next [<work>] [--json]`):
 chronological `Wio-*` history reading with revert dropping
 ([history.py](history.py)), git-ref landing verification
-([completion.py](completion.py)), Work state, gate-pass, staleness, and
+([completion.py](completion.py)), retired-Work delivery verification
+([retired.py](retired.py)), Work state, gate-pass, staleness, and
 readiness evaluation ([state.py](state.py)), deterministic text and JSON
 rendering ([render.py](render.py)), and the CLI command handler
 ([command.py](command.py)).
@@ -95,6 +96,12 @@ rendering ([render.py](render.py)), and the CLI command handler
   [test_command.py](../../../tests/unit/next/test_command.py),
   [test_next.py](../../../tests/acceptance/next/test_next.py), and
   [test_system.py](../../../tests/acceptance/next/test_system.py)).
+- **Retired-Work delivery verification.** [`RetiredDeliveryChecker`](retired.py)
+  satisfies `wio.contracts.ports.RetiredDeliveryChecker` structurally using
+  [`RevisionSnapshots`](completion.py), [`evaluate_action_evidence`](state.py),
+  and [`evaluate_action_completion`](completion.py) so `wio contracts check`
+  reuses `wio.next` semantics without cross-component imports (verified by
+  [test_retired.py](../../../tests/unit/next/test_retired.py)).
 - **Read-only and deterministic.** `wio.next` never writes to the working tree,
   git repository, or event log, and produces byte-for-byte identical output for
   identical inputs with no timestamps.

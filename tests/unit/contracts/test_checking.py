@@ -67,6 +67,20 @@ class _Catalog:
         """
         return name in self.rejected
 
+    def valid_templates(self) -> tuple[Template, ...]:
+        """List every non-rejected template held by this fake catalog.
+
+        Returns:
+            Templates whose names are in `names` and not in `rejected`.
+        """
+        return tuple(
+            Template(
+                name, "feature", None, None, Path(f"templates/{name}.md"), entry=False
+            )
+            for name in self.names
+            if name not in self.rejected
+        )
+
 
 class _Disk(MemoryFileSystem):
     """A file system that fails the nth read of some files."""

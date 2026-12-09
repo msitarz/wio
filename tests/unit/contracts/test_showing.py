@@ -221,6 +221,15 @@ class _Catalog:
         """
         return name in self._rejected
 
+    def valid_templates(self) -> tuple[Template, ...]:
+        """List non-rejected templates known to this stub.
+
+        Returns:
+            Templates whose names are in `_names` and not in `_rejected`.
+        """
+        found = (self.find(name) for name in self._names if name not in self._rejected)
+        return tuple(t for t in found if t is not None)
+
 
 def _template(files: MemoryFileSystem, name: str, actions: str) -> None:
     """Write the file of a template that has `[actions]`.

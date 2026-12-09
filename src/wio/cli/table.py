@@ -39,6 +39,7 @@ lazy from wio.log.review import ReviewCommand
 lazy from wio.log.sink import LogSink
 lazy from wio.models.frozen import freeze
 lazy from wio.next import NextCommand, WorkSummary
+lazy from wio.next.retired import RetiredDeliveryChecker
 lazy from wio.rules import RulesCommand, RuleSelector, RuleTopics
 lazy from wio.rules import Services as RulesServices
 lazy from wio.templates import TemplatesCatalog, TemplatesCommand
@@ -146,8 +147,9 @@ def _contracts_services() -> Services:
     files = io.LocalFileSystem()
     settings = ConfigSettings(repository, files)
     catalog = TemplatesCatalog(settings, repository, files)
+    retired = RetiredDeliveryChecker(io.GitHistory(environment))
     return Services(
-        settings, repository, files, catalog, env.SystemEntropy(), environment
+        settings, repository, files, catalog, env.SystemEntropy(), environment, retired
     )
 
 

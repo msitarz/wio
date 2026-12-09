@@ -228,6 +228,12 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "`check` validates the whole tree for duplicate ids, cycles and "
                 "broken dependencies."
             ),
+            (
+                "Retired `depends_on` ids pass `check` when effective `Wio-*` "
+                "records at `HEAD` (and any configured `completion_ref`) satisfy "
+                "each required `@dependencies:<action>` action under current "
+                "pipelines."
+            ),
         ),
     ),
     "describe": CommandDescription(

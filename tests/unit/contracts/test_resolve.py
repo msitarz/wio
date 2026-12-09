@@ -68,6 +68,18 @@ class _Catalog:
         """
         return name in self._rejected
 
+    def valid_templates(self) -> tuple[Template, ...]:
+        """List non-rejected templates known to this stub.
+
+        Returns:
+            Found templates not in `_rejected`.
+        """
+        return tuple(
+            template
+            for name, template in self._found.items()
+            if name not in self._rejected
+        )
+
 
 def _marks(*names: str) -> tuple[str, ...]:
     """Give the headings of a template that marks sections inheritable.
