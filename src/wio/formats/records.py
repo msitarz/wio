@@ -48,6 +48,8 @@ def read(message: str, reader: Reader) -> Reading:
         The records in the order of the message, and the rejected `Wio-` lines.
         It judges no form: a record with a wrong value is still a record.
     """
+    if "Wio-" not in message:
+        return Reading((), ())
     match reader:
         case "scan":
             return _paragraphs(message, last_only=False)
@@ -112,7 +114,11 @@ def _kept(message: str, *, skip_quoted: bool) -> Iterator[tuple[int, str] | None
     """Walk the lines of a message, marking where paragraphs end."""
     fenced = False
     for number, text in enumerate(message.splitlines(), start=1):
-        opens = skip_quoted and _FENCE.match(text) is not None
+        opens = (
+            skip_quoted
+            and ("```" in text or "~~~" in text)
+            and _FENCE.match(text) is not None
+        )
         fenced = fenced != opens
         if opens or not text.strip():
             yield None
@@ -127,6 +133,8 @@ def _dropped(text: str, *, fenced: bool, skip_quoted: bool) -> bool:
 
 def _parse(number: int, text: str) -> Trailer | None:
     """Read a line as a `Key: value` trailer."""
+    if ":" not in text:
+        return None
     match = _TRAILER.fullmatch(text)
     if match is None:
         return None
@@ -135,16 +143,19 @@ def _parse(number: int, text: str) -> Trailer | None:
 
 def _wio_lines(block: _Block) -> tuple[Trailer, ...]:
     """Find the `Wio-` trailers among the lines of a paragraph."""
-    parsed = (_parse(number, text) for number, text in block)
-    return tuple(t for t in parsed if t is not None and t.key.startswith("Wio-"))
+    parsed = (_parse(number, text) for number, text in block if text.startswith("Wio-"))
+    return tuple(t for t in parsed if t is not None)
 
 
 def _as_record(block: _Block) -> Record | None:
     """Take a paragraph as a record when every line is a trailer."""
-    parsed = [_parse(number, text) for number, text in block]
-    if any(t is None for t in parsed):
-        return None
-    wio = _wio_lines(block)
+    parsed: list[Trailer] = []
+    for number, text in block:
+        trailer = _parse(number, text)
+        if trailer is None:
+            return None
+        parsed.append(trailer)
+    wio = tuple(t for t in parsed if t.key.startswith("Wio-"))
     return Record(wio) if wio else None
 
 
