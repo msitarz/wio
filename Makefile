@@ -10,12 +10,16 @@ help: ## Show this help
 # A linked worktree gets its own hooks directory through a per-worktree
 # core.hooksPath, so installing there never rewrites the hooks of another
 # worktree, which would point at the venv of the worktree that ran it last.
+# Only enable extensions.worktreeConfig when not already set so worktree
+# installs do not touch the shared .git/config file.
 install: ## Sync the environment and install the git hooks
 	uv sync --locked
 	@if [ "$$(git rev-parse --absolute-git-dir)" != "$$(git rev-parse --path-format=absolute --git-common-dir)" ]; then \
 		hooks="$$(git rev-parse --absolute-git-dir)/hooks"; \
 		mkdir -p "$$hooks"; \
-		git config extensions.worktreeConfig true; \
+		if [ "$$(git config --type=bool --get extensions.worktreeConfig 2>/dev/null)" != "true" ]; then \
+			git config extensions.worktreeConfig true; \
+		fi; \
 		git config --worktree core.hooksPath "$$hooks"; \
 	fi
 	uv run prek install
