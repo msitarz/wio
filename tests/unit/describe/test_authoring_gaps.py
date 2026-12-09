@@ -22,8 +22,6 @@ from wio.describe.render import (
     render_engine_text,
 )
 
-STUB = pytest.mark.skip(reason="stub: enabled by the ft53c8 implementation stage")
-
 CONFIG = "config"
 CONTRACTS = "contracts"
 TEMPLATES = "templates"
@@ -107,7 +105,6 @@ def _model_text(name: str) -> str:
     return _flat(" ".join((*command.invariants, *rows)))
 
 
-@STUB
 @pytest.mark.parametrize(("name", "phrase"), PHRASES)
 def test_command_reference_states_phrase(name: str, phrase: str) -> None:
     """AC-2..AC-6: each bullet's semantics appear in the command description."""
@@ -119,7 +116,6 @@ def test_command_reference_states_phrase(name: str, phrase: str) -> None:
     assert phrase in text
 
 
-@STUB
 @pytest.mark.parametrize("name", [CONFIG, CONTRACTS, TEMPLATES, RULES, TRAILERS])
 def test_command_phrases_survive_both_renderings(name: str) -> None:
     """AC-2..AC-6: text and `--json` carry every phrase the model carries."""
@@ -136,7 +132,6 @@ def test_command_phrases_survive_both_renderings(name: str) -> None:
     assert all(phrase in as_json for phrase in phrases)
 
 
-@STUB
 def test_overview_directs_to_command_forms_and_env_controls() -> None:
     """AC-1: the overview names `wio describe <command> [--json]` and `WIO_*`."""
     # Given the engine overview in model, text, and JSON forms
@@ -159,7 +154,6 @@ def test_overview_directs_to_command_forms_and_env_controls() -> None:
         )
 
 
-@STUB
 def test_overview_keeps_existing_workflow_guidance() -> None:
     """AC-1: the existing workflow steps and `WIO_HOME`/`WIO_AUTO` details stay."""
     # Given the engine overview's workflow steps
