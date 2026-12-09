@@ -140,7 +140,15 @@ def run_hook_payload(
         "FAKE_CHECK_EXIT": str(exit_code),
         "FAKE_CHECK_OUTPUT": output,
         "FAKE_CHECK_CALLED": str(tmp_path / CALLED),
-        **({"WIO_COMMAND": wio, **_uv_cache()} if wio is not None else {}),
+        **(
+            {
+                "WIO_COMMAND": wio,
+                "UV_OFFLINE": os.environ.get("UV_OFFLINE") or "0",
+                **_uv_cache(),
+            }
+            if wio is not None
+            else {}
+        ),
     }
     done = subprocess.run(
         ["/bin/sh", "-c", _resolve_command(command, cwd)],
