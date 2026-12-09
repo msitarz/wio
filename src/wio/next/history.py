@@ -44,6 +44,33 @@ class EffectiveRecord:
     position: int = 0
 
 
+def effective_records_from_commits(
+    commits: Sequence[Commit],
+    reader: Reader,
+) -> tuple[EffectiveRecord, ...]:
+    """Derive effective `Wio-*` records from newest-first commits, oldest first.
+
+    Applies revert dropping (honoring revert-of-revert), parses `Wio-*`
+    records using `reader`, and skips commits without records, malformed
+    records, and `Wio-Work: none`.
+
+    Args:
+        commits: First-parent commits in newest-first order, as returned by
+            `History.first_parents`.
+        reader: Configured `trailers.reader` (`"scan"` or `"git"`).
+
+    Returns:
+        Effective records in oldest-to-newest commit order, preserving
+        in-commit record order, or `()` when `commits` is empty.
+    """
+    if not commits:
+        return ()
+    active = _active_commits(tuple(reversed(commits)))
+    return tuple(
+        record for commit in active for record in _commit_records(commit, reader)
+    )
+
+
 def read_effective_records(
     history: History,
     reader: Reader,
@@ -51,13 +78,8 @@ def read_effective_records(
 ) -> tuple[EffectiveRecord, ...]:
     """Read effective `Wio-*` records from first-parent history, oldest first.
 
-    Walks `history.first_parents(revision)`, drops commits whose changes were
-    reverted by a later `This reverts commit <sha>.` commit (restoring them if
-    a subsequent revert reverts the revert commit), parses each remaining
-    commit's `Wio-*` records using `reader`, and skips commits without records,
-    malformed records, and `Wio-Work: none`. When a single record lists
-    multiple comma-separated Work ids, emits one `EffectiveRecord` per id in
-    the listed order.
+    Walks `history.first_parents(revision)` and delegates revert filtering and
+    record parsing to `effective_records_from_commits`.
 
     Args:
         history: Read-only git history port.
@@ -68,13 +90,7 @@ def read_effective_records(
         Effective records in oldest-to-newest commit order, preserving
         in-commit record order, or `()` when history is empty.
     """
-    commits = tuple(reversed(history.first_parents(revision)))
-    if not commits:
-        return ()
-    active = _active_commits(commits)
-    return tuple(
-        record for commit in active for record in _commit_records(commit, reader)
-    )
+    return effective_records_from_commits(history.first_parents(revision), reader)
 
 
 def _active_commits(commits: Sequence[Commit]) -> tuple[Commit, ...]:
