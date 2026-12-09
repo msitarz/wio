@@ -7,7 +7,7 @@ and `component_entry` are required as written.
 
 import importlib
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Literal
 
@@ -38,16 +38,8 @@ lazy from wio.log.command import LogCommand
 lazy from wio.log.review import ReviewCommand
 lazy from wio.log.sink import LogSink
 lazy from wio.models.frozen import freeze
-lazy from wio.models.retired import (
-    AwaitingRef,
-    NoRecords,
-    RefUnavailable,
-    Satisfied,
-    Unsatisfied,
-)
 lazy from wio.next import NextCommand, WorkSummary
-lazy from wio.next.completion import RevisionSnapshots, evaluate_action_completion
-lazy from wio.next.state import evaluate_action_evidence
+lazy from wio.next.retired import RetiredDeliveryChecker
 lazy from wio.rules import RulesCommand, RuleSelector, RuleTopics
 lazy from wio.rules import Services as RulesServices
 lazy from wio.templates import TemplatesCatalog, TemplatesCommand
@@ -63,9 +55,7 @@ if TYPE_CHECKING:
     from wio.cli.ports import Command, CommandSpec
     from wio.env.ports import Directories, Environment
     from wio.io.ports import FileSystem, History, Repository
-    from wio.models.config import Config
     from wio.models.events import Event
-    from wio.models.retired import RetiredOutcome
     from wio.ports import EventSink, Settings
 
 type Component = Literal[
@@ -150,92 +140,6 @@ def _contracts() -> Command:
     return ContractsCommand(_contracts_services())
 
 
-@dataclass
-class _RetiredDeliveryChecker:
-    """Adapt `wio.next` history and completion checks to `RetiredDeliveryChecker`."""
-
-    history: History
-    _snapshots: RevisionSnapshots | None = field(default=None, init=False, repr=False)
-
-    def check_action(
-        self,
-        work_id: str,
-        action: str,
-        pipelines: Sequence[tuple[str, ...]],
-        config: Config,
-    ) -> RetiredOutcome:
-        """Verify whether `work_id` completed `action` under any candidate pipeline.
-
-        Args:
-            work_id: The absent `depends_on` Work id to verify.
-            action: The required dependency action name.
-            pipelines: Candidate resolved stage tuples.
-            config: Loaded project configuration.
-
-        Returns:
-            The `RetiredOutcome` variant for `(work_id, action)`.
-        """
-        snapshots = self._get_snapshots(config)
-        head = snapshots.head()
-        if not any(record.work == work_id for record in head):
-            return NoRecords()
-        action_cfg = config.actions.get(action)
-        if action_cfg is not None and action_cfg.completion_ref is not None:
-            return self._check_with_ref(work_id, action, pipelines, snapshots, config)
-        return self._check_head_only(work_id, action, pipelines, snapshots, config)
-
-    def _get_snapshots(self, config: Config) -> RevisionSnapshots:
-        """Return the single per-invocation `RevisionSnapshots` cache."""
-        if self._snapshots is None:
-            self._snapshots = RevisionSnapshots(self.history, config.trailers.reader)
-        return self._snapshots
-
-    def _check_head_only(
-        self,
-        work_id: str,
-        action: str,
-        pipelines: Sequence[tuple[str, ...]],
-        snapshots: RevisionSnapshots,
-        config: Config,
-    ) -> RetiredOutcome:
-        """Check candidate pipelines against `HEAD` effective records only."""
-        head = snapshots.head()
-        for stages in pipelines:
-            summary = WorkSummary(work_id, None, None, (), freeze({action: stages}))
-            complete, evidence = evaluate_action_evidence(
-                summary, action, head, config, frozenset(), auto=True
-            )
-            if complete and evidence:
-                return Satisfied()
-        return Unsatisfied()
-
-    def _check_with_ref(
-        self,
-        work_id: str,
-        action: str,
-        pipelines: Sequence[tuple[str, ...]],
-        snapshots: RevisionSnapshots,
-        config: Config,
-    ) -> RetiredOutcome:
-        """Check candidate pipelines against `HEAD` and configured `completion_ref`."""
-        best: RetiredOutcome = Unsatisfied()
-        for stages in pipelines:
-            summary = WorkSummary(work_id, None, None, (), freeze({action: stages}))
-            result = evaluate_action_completion(
-                summary, action, snapshots, config, frozenset(), auto=True
-            )
-            match result.outcome:
-                case "landed":
-                    return Satisfied()
-                case "awaiting_ref":
-                    best = AwaitingRef(result.ref)
-                case "ref_unavailable" if isinstance(best, Unsatisfied):
-                    best = RefUnavailable(result.ref)
-                case _:
-                    pass
-        return best
-
-
 def _contracts_services() -> Services:
     """Connect contract readers and writers to the current project."""
     environment = env.ProcessEnvironment()
@@ -243,7 +147,7 @@ def _contracts_services() -> Services:
     files = io.LocalFileSystem()
     settings = ConfigSettings(repository, files)
     catalog = TemplatesCatalog(settings, repository, files)
-    retired = _RetiredDeliveryChecker(io.GitHistory(environment))
+    retired = RetiredDeliveryChecker(io.GitHistory(environment))
     return Services(
         settings, repository, files, catalog, env.SystemEntropy(), environment, retired
     )

@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Unit tests for the CLI adapter wiring `RetiredDeliveryChecker` to `wio.next`."""
+"""Unit tests for `wio.next.retired.RetiredDeliveryChecker`."""
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from wio.cli.table import _RetiredDeliveryChecker
 from wio.models.commits import Commit
 from wio.models.config import Action, Config, Stage, Trailers
 from wio.models.frozen import freeze
@@ -15,6 +14,7 @@ from wio.models.retired import (
     Satisfied,
     Unsatisfied,
 )
+from wio.next.retired import RetiredDeliveryChecker
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -109,7 +109,7 @@ def test_adapter_returns_no_records_for_unknown_or_unborn_head() -> None:
     """AC-4: returns `NoRecords` when `HEAD` has no non-reverted records for the id."""
     # Given an empty first-parent history at `HEAD` and a configured `completion_ref`
     history = _FakeHistory(by_revision={"HEAD": []})
-    checker = _RetiredDeliveryChecker(history)
+    checker = RetiredDeliveryChecker(history)
     config = _config(completion_ref="refs/remotes/origin/main")
 
     # When `check_action` evaluates an unknown Work id
@@ -127,7 +127,7 @@ def test_adapter_bypasses_human_gates_without_wio_auto() -> None:
         "aaa111", "deliver", "review", result="pass", judge="agent"
     )
     history = _FakeHistory(by_revision={"HEAD": [Commit("a" * 40, msg)]})
-    checker = _RetiredDeliveryChecker(history)
+    checker = RetiredDeliveryChecker(history)
 
     # When `check_action` evaluates the retired Work
     outcome = checker.check_action(
@@ -152,7 +152,7 @@ def test_adapter_blocks_non_pass_human_gate_and_unpassed_agent_gate() -> None:
             "HEAD": [Commit("b" * 40, missing_agent), Commit("a" * 40, failed_human)]
         }
     )
-    checker = _RetiredDeliveryChecker(history)
+    checker = RetiredDeliveryChecker(history)
     pipelines = (("build", "review", "confirm"),)
 
     # When `check_action` evaluates both retired Works
@@ -169,8 +169,8 @@ def test_adapter_rejects_zero_record_human_gate_only_pipeline() -> None:
     # Given a human-gate-only pipeline and a Work with only an unrelated record
     msg = f"docs: other\n\n{_rec('aaa111', 'other', 'build')}"
     history = _FakeHistory(by_revision={"HEAD": [Commit("a" * 40, msg)]})
-    checker_no_ref = _RetiredDeliveryChecker(history)
-    checker_ref = _RetiredDeliveryChecker(history)
+    checker_no_ref = RetiredDeliveryChecker(history)
+    checker_ref = RetiredDeliveryChecker(history)
 
     # When `check_action` evaluates with and without `completion_ref`
     out_no_ref = checker_no_ref.check_action(
@@ -199,7 +199,7 @@ def test_adapter_honors_reverts_and_invalidated_by_cutoffs() -> None:
     history = _FakeHistory(
         by_revision={"HEAD": [amend_b, deliver_b, revert_a, deliver_a]}
     )
-    checker = _RetiredDeliveryChecker(history)
+    checker = RetiredDeliveryChecker(history)
 
     # When `check_action` evaluates both retired Works
     out_a = checker.check_action("aaa111", "deliver", (("build",),), _config())
@@ -235,7 +235,7 @@ def test_adapter_verifies_completion_ref_outcomes() -> None:
 
     # When `check_action` evaluates each scenario
     outcomes = {
-        name: _RetiredDeliveryChecker(hist).check_action(
+        name: RetiredDeliveryChecker(hist).check_action(
             "aaa111", "deliver", (("build",),), cfg
         )
         for name, hist in cases.items()
@@ -264,7 +264,7 @@ def test_adapter_caches_head_and_completion_ref_snapshots_per_invocation() -> No
     history = _FakeHistory(
         by_revision={"HEAD": [deliver], sha: [deliver]}, refs={ref: sha}
     )
-    checker = _RetiredDeliveryChecker(history)
+    checker = RetiredDeliveryChecker(history)
 
     # When `check_action` runs multiple times on the same checker instance
     out_a = checker.check_action(
