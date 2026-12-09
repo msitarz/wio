@@ -74,9 +74,14 @@ or reasoning about a complete `wio` setup from `wio describe` alone.
   `CommandDescription`, `ReferenceTable`, `Config` field descriptions in
   [src/wio/models/config.py](../../../../src/wio/models/config.py), existing
   `ReferenceEntry.value` tokens, and `trailers` `KEYS` row order unchanged is
-  required; the exact row grouping and wording of new `Config authoring` and
-  reference entries and invariant sentences are provisional until
-  `describe-review`.
+  required, verified by this Work locally through `make check` running the
+  full fast test suite (including
+  [config listing tests](../../../../tests/unit/config/test_listing.py),
+  [schema reference unit tests](../../../../tests/unit/describe/test_schema_references.py),
+  [describe workflow tests](../../../../tests/unit/describe/test_workflow.py),
+  and [describe sync tests](../../../../tests/tooling/test_describe_sync.py));
+  the exact row grouping and wording of new `Config authoring` and reference
+  entries and invariant sentences are provisional until `describe-review`.
 
 ## Visuals
 
