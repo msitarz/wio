@@ -85,7 +85,11 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "`wio init` writes minimal valid `.agents/wio/config.toml` "
         "with `[works.defaults.actions]`, allowing template-less Works via "
         "`wio contracts new`. Add templates, rulesets, roots, and "
-        "`.agents/wio/wio.lock` with `wio lock` incrementally.",
+        "`.agents/wio/wio.lock` with `wio lock` incrementally. Run `wio "
+        "describe <command> [--json]` for a command's forms, invariants, and "
+        "authoring references; `wio describe config` lists every `WIO_*` "
+        "environment control (`WIO_AUTO`, `WIO_HOME`, `WIO_LOG`, "
+        "`WIO_PREFER_HARNESS`).",
     ),
     WorkflowStep(
         "Runtime loop",
@@ -501,6 +505,22 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "`check --require` exempts git-generated subjects beginning `Merge `, "
                 "`Revert `, `Reapply `, `fixup! `, or `squash! `; `check` without "
                 "`--require` checks pull request bodies or ranges leniently."
+            ),
+            (
+                "wio trailers <work> accepts one Work id and refuses "
+                "comma-separated lists; folded or hand-authored multi-work "
+                "records read `Wio-Work: id1, id2`."
+            ),
+            (
+                "fold block <range> prints the folded `Wio-*` record paragraphs; "
+                "fold body <range> reads a pull request body on stdin and appends "
+                "the folded block at the end."
+            ),
+            (
+                "check --require fails on missing records outside exempt "
+                "subjects, unknown config names, or rejected `Wio-` lines; plain "
+                "check warns on unknown config names and validates record shape "
+                "so historical records stay valid."
             ),
         ),
     ),

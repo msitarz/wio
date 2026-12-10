@@ -33,6 +33,16 @@ the default log location and unconditional recording of set `WIO_*` variables.
 It distinguishes review events from committed results and explains that
 `WIO_AUTO` bypasses only unconfirmed human gates without forging a human record.
 These distinctions let an agent follow the workflow without project access.
+The overview also points to `wio describe <command> [--json]` and to the `WIO_*`
+controls listed under `wio describe config`.
+
+The authoring references define the bindings an author cannot infer from key
+names: stage continuity, action `after` versus `invalidated_by`, hierarchy
+modes, root-to-ruleset reachability, ignored contract keys, `--keep` refusals,
+template tables and kind resolution, rule file placement, and the `Wio-Work`,
+`fold`, and `check` boundaries. The
+[authoring gap tests](../../../tests/unit/describe/test_authoring_gaps.py) pin
+each statement in the model, the text, and the JSON.
 
 Command descriptions preserve the operational boundaries: init refuses to
 overwrite or run outside git; next uses git history, retries failed gates via

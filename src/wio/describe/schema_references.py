@@ -52,7 +52,40 @@ def _config() -> tuple[ReferenceEntry, ...]:
             "action references",
             f"{s.DEPENDENCIES_ACTION_PREFIX}<action>, "
             f"{s.DESCENDANTS_ACTION_PREFIX}<action>",
-            "Use in actions.<name>.after and invalidated_by.",
+            "Use in actions.<name>.after and invalidated_by; both accept "
+            "plain action names, @dependencies:<action>, and "
+            "@descendants:<action>.",
+        ),
+        _entry(
+            "stage continuity",
+            "continuable | session",
+            'stages.<name>.continuable = false emits advisory "do not continue '
+            'it" guidance in wio context even when session = "any", distinct '
+            'from session = "fresh".',
+        ),
+        _entry(
+            "action ordering",
+            "after | invalidated_by",
+            "after orders proposals: it refuses unknown @ scopes and a "
+            "same-Work on_demand action whose completion_ref is unset, but "
+            "allows a same-Work on_demand action with completion_ref set and "
+            "scoped @dependencies:/@descendants: targets. invalidated_by implies "
+            "no order and emits a non-blocking note for other @ entries.",
+        ),
+        _entry(
+            "hierarchy modes",
+            "flat | nesting",
+            "works.hierarchy: nesting derives parent-child relationships from "
+            "subdirectories and enables section inheritance and @descendants; "
+            "flat treats every Work as a leaf.",
+        ),
+        _entry(
+            "root-to-ruleset reachability",
+            "rule_presets | root_independent",
+            "A selected rule applies only when reached by a selected root's "
+            "rule_presets or when its ruleset sets root_independent = true. A "
+            "root's rule_presets must not reach a root_independent = true "
+            "ruleset: wio rules check errors.",
         ),
         _entry(
             "skill lookup",
@@ -96,6 +129,27 @@ def _contracts() -> tuple[ReferenceEntry, ...]:
             f"{s.DESCENDANTS_ROOT_TOKEN}. actions and x are tables.",
         ),
         _entry(
+            "ignored and table keys",
+            "tracks | [x] | [actions]",
+            "tracks accepts any value and is ignored by wio contracts check. "
+            "[x] is an exempt non-wio TOML table. [actions] maps action names "
+            "to a stage preset name or a list of stage names.",
+        ),
+        _entry(
+            "roots and sections",
+            f'roots = ["{s.DESCENDANTS_ROOT_TOKEN}"]',
+            f'roots = ["{s.DESCENDANTS_ROOT_TOKEN}"] unions the descendants\' '
+            "roots. Under works.hierarchy = nesting, inherit sections resolve "
+            "against ancestor contracts.",
+        ),
+        _entry(
+            "skeleton --keep",
+            "--keep <key>",
+            "--keep <key> carries the key from the existing Work's metadata "
+            "block. --keep refuses id, template, depends_on, and wio (exit 2) "
+            "because the skeleton manages them.",
+        ),
+        _entry(
             "layout",
             "flat | nesting",
             f"In nesting a marked file cannot sit directly in works.dir, and "
@@ -121,6 +175,20 @@ def _templates() -> tuple[ReferenceEntry, ...]:
             ", ".join(s.TEMPLATE_METADATA_KEYS),
             "kind is required; shape is a free string such as leaf or parent; "
             "actions and contract are tables.",
+        ),
+        _entry(
+            "metadata tables",
+            "[contract] | [actions]",
+            "[contract] holds default contract metadata keys copied into "
+            "generated skeletons; the skeleton ignores id and template. "
+            "[actions] maps action names to a stage preset name or a list of "
+            "stage names.",
+        ),
+        _entry(
+            "entry template resolution",
+            "[templates.kinds.<kind>]",
+            "wio contracts new [<kind>] resolves the entry template from "
+            "[templates.kinds.<kind>] when --template is omitted.",
         ),
         _entry(
             "template name",
@@ -152,6 +220,13 @@ def _rules() -> tuple[ReferenceEntry, ...]:
             "[rule_presets.<name>] is optional and accepts "
             f"{', '.join(s.RULESET_PRESET_KEYS)}.",
         ),
+        _entry(
+            "rule files",
+            f"{s.DEFAULT_RULES_DIR}/<ruleset>/",
+            f"rule files may sit anywhere inside {s.DEFAULT_RULES_DIR}/<ruleset>/; "
+            f"{s.RULESET_MANIFEST_FILENAME} sits at the ruleset root. wio rules "
+            "new creates <CODE>-<name>.md.",
+        ),
         _metadata(),
         _entry(
             "rule metadata keys",
@@ -175,7 +250,16 @@ def _rules() -> tuple[ReferenceEntry, ...]:
             "selection precedence",
             "roots presets → stage includes/excludes → rules_always_include → "
             "rules_always_exclude",
-            "Each layer applies after the previous layer.",
+            "Each layer applies after the previous layer: rules_always_include "
+            "then rules_always_exclude run last.",
+        ),
+        _entry(
+            "root binding",
+            "rule_presets | root_independent",
+            "A rule applies only when reached by a selected root's rule_presets "
+            "or when its ruleset sets root_independent = true. A root's "
+            "rule_presets must not reach a root_independent = true ruleset: "
+            "wio rules check errors.",
         ),
     )
 
