@@ -15,7 +15,8 @@ records the session and its parent like it does for Claude Code and Codex.
 ## Goals
 
 - A built-in `antigravity` harness identifies the current `agy` conversation.
-- A subagent conversation is linked to its parent conversation in the log.
+- A subagent conversation is linked to its root conversation in the log, which
+  is the parent for a first-level subagent.
 
 ## Glossary
 
@@ -37,7 +38,9 @@ records the session and its parent like it does for Claude Code and Codex.
   every `agy` session, subagents included.
 - **A-2**: `ANTIGRAVITY_SOURCE_METADATA` is a JSON object whose `conversationId`
   is the current conversation and whose `rootConversationId` is the top-level
-  one, and the two differ in a subagent.
+  one, and the two differ in a subagent (confirmed one level deep; whether a
+  nested subagent gets its direct parent or the top-level conversation is not
+  confirmed).
 - **A-3**: `agy` sets no plain environment variable for the parent conversation.
 
 ## Mechanisms
