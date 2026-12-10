@@ -9,147 +9,235 @@ depends_on = []
 
 ## Purpose
 
-An agent can learn how to configure and operate wio from `wio describe` alone,
-without reading repository files or having its output truncated.
+An agent can learn how to configure and operate `wio` from `wio describe`
+alone, without reading repository files, hitting stale guidance, or having long
+output truncated.
 
 ## Goals
 
-- Every `wio describe` form shows a complete, valid example on request.
-- A harness receives long `wio describe` output as a file path instead of
-  truncated inline text.
-- A human at a terminal receives the same output inline, as today.
-- The describe output defines the terms it uses but does not explain.
+- Every `wio describe` command and overview shows complete, valid, semantically
+  relevant examples on request, in text or JSON.
+- A harness receives long `wio describe` output (exceeding the byte threshold)
+  as a temporary file path instead of truncated inline text, even outside a
+  repository or when project config has errors.
+- A human caller and short harness outputs remain inline by default, with
+  explicit `--output [<path>]` and `--inline` overrides.
+- `wio describe` defines Work ids, action scheduling and staleness, stage
+  presets, `Wio-Items`, and `wio next` output shapes offline, verified against
+  live code and checks.
 
 ## Glossary
 
-- **Harness**: an agent runtime that wio already recognizes through the
-  `log.harnesses` session variables, and the same detection that `wio log` uses.
-- **Example**: a minimal, self-consistent set of files or command lines that
-  passes the matching `check` command.
+See [the source glossary](../../../../src/wio/GLOSSARY.md) for the shared
+definitions of `Harness`, `Harness session`, and `Environment` used here.
+
+- **Example**: a minimal, self-consistent set of commands and/or files that
+  passes `wio`'s checks and is verified against live source models.
+- **Size threshold**: the UTF-8 byte limit above which a harness caller
+  receives `wio describe` output in a file (`bundle.size_threshold` from config
+  when readable, otherwise `4096` bytes).
 
 ## Non-Goals
 
-- Rewriting existing `wio describe` sections beyond adding definitions.
-- Adding `--json` to `wio context`, `wio init` or `wio lock`.
-- Changing what `wio context --output` writes or where it writes it.
+- Modifying `wio context --output` path selection, worktree warnings, or
+  `bundle.size_threshold` warnings (`bundle.size_threshold` remains `None` by
+  default for `wio context`).
+- Adding `--json` to `wio context`, `wio init`, or `wio lock`.
+- Changing built-in harness definitions in `log.harnesses`.
 
 ## Assumptions
 
-- **A-1**: Harness detection through `log.harnesses` is reliable enough to
-  choose between inline and file output.
-- **A-2**: Agents can read a file at a printed temporary path.
+- **A-1**: Built-in `Log().harnesses` detection (augmented by config harnesses
+  only when `.agents/wio/config.toml` is readable) reliably distinguishes
+  harness callers from human callers.
+- **A-2**: A `4096`-byte UTF-8 fallback threshold keeps short `wio describe`
+  responses inline while redirecting `wio describe config` and `--example`
+  outputs before harness truncation occurs.
+- **A-3**: `$TMPDIR` or the system temporary directory is writable when
+  automatic or bare `--output` file delivery runs.
+- **A-4**: Harness agents can read a file at the printed temporary path.
 
 ## Mechanisms
 
-- `wio describe <topic> --example` prints the examples for that topic, and
-  `wio describe --example` prints the end-to-end one.
-- `wio describe --output [<path>]` follows `wio context --output`: bare
-  `--output` writes a temporary file and prints its path, and `<path>` writes
-  there.
-- The describe renderer chooses file output automatically when a harness is
-  detected and neither `--output` nor an explicit inline choice is given.
-- A `--inline` flag forces inline output, and `--output` forces file output, for
-  both human and harness callers.
+- `DescribeSpec` and `_COMMANDS["describe"]` expose
+  `wio describe [<command>] [--example] [--json] [--output [<path>] | --inline]`,
+  where `--output` and `--inline` are mutually exclusive and empty `--output ""`
+  fails at argument parsing like `wio context`.
+- `ExampleFile(path: str, content: str)` and `DescribeExample` (`title: str`,
+  `commands: tuple[str, ...]`, `files: tuple[ExampleFile, ...]`) supply
+  per-command and engine-level examples rendered as labeled `File: <path>`
+  fenced blocks in text and included under `"examples"` in JSON only when
+  `--example` is passed.
+- Best-effort config reading resolves `bundle.size_threshold` (defaulting to
+  `4096` bytes when unset, missing, or invalid) and harness detection from
+  `Log().harnesses` without requiring a git repository or valid config, writing
+  file output under `$TMPDIR/wio/describe/` (`.txt` or `.json`) when triggered.
+- Test suites validate every rendered example against `wio config check`,
+  `wio templates check`, `wio contracts check`, `wio rules check`,
+  `wio trailers check`, and `wio next`, and cross-check `AC-4` reference
+  definitions against live source definitions to prevent semantic drift.
 
 ## Constraints
 
-- Human use stays inline by default, with no behaviour change when no harness is
-  detected.
-- Examples are generated from fixtures that the test suite validates against
-  `wio config check`, `wio contracts check`, `wio templates check` and
-  `wio rules check`, so they cannot drift.
-- `wio describe` stays offline and read-only except for the temporary output
-  file.
-- The `--json` output of `describe` includes the examples under a stable key
-  when `--example` is given.
+- Human callers (`bool(matches)` is false) receive inline output by default,
+  preserving existing `wio describe` and `wio describe <command>` text and JSON
+  output when `--example` and `--output` are not given.
+- `wio describe` never writes clone log events and never requires a git
+  repository or valid `.agents/wio/config.toml` to succeed.
+- Rendered examples are deterministic, contain no timestamps, and pass live
+  validation in automated tests on every run.
 
 ## Acceptance criteria
 
 ### **AC-1** describe --example shows a valid end-to-end example
 
-`wio describe --example` prints a minimal project that covers a config with one
-action, two stages and a gate, a template, a contract, a rule and the trailers
-produced by a run.
+`wio describe --example` prints an end-to-end example containing
+`File: <relative-path>` blocks for config, template, contract, ruleset, and
+rule files plus sample commands and `Wio-*` trailers that pass live `wio`
+checks.
 
-#### Example checks clean
+#### Example files pass all checks
 
-- **Given** the printed files are written into an empty git repository.
-- **When** `wio config check`, `wio templates check`, `wio contracts check` and
-  `wio rules check` run.
-- **Then** each exits 0.
+- **Given** the `File: <path>` blocks printed by `wio describe --example` are
+  extracted into an empty git repository.
+- **When** `wio config check`, `wio templates check`, `wio contracts check`, and
+  `wio rules check` run in that repository.
+- **Then** every check exits `0`.
 
-#### Example reaches a ready stage
+#### Example repository reaches ready stages and valid trailers
 
-- **Given** the same repository.
-- **When** `wio next` runs.
-- **Then** it proposes the first stage of the example action.
+- **Given** the extracted example repository with its files committed using the
+  example's `Wio-Work: none` or initial Work trailers.
+- **When** `wio next` and `wio trailers check` run against the example's
+  commands and printed `Wio-*` trailers.
+- **Then** `wio next` proposes the example action's first stage (ready for
+  `wio context`), and `wio trailers check` exits `0`.
 
-### **AC-2** describe <command> --example shows command-specific examples
+### **AC-2** describe <command> --example shows valid command examples
 
-`wio describe <command> --example` prints examples that exercise that command's
-forms and file formats, for every command that has a form or format.
+`wio describe <command> --example` prints at least one semantically relevant
+example for every registered command, exercising that command's forms and file
+formats, and refuses unknown commands.
 
-#### Every command has an example
+#### Every registered command provides valid, drift-checked examples
 
-- **Given** each command listed by `wio describe`.
+- **Given** each command returned by `registered_commands()`.
 - **When** `wio describe <command> --example` runs.
-- **Then** it exits 0 and prints at least one example, or says the command has
-  none to show and exits 0.
+- **Then** it exits `0`, prints at least one example referencing that command's
+  actual `wio <command>` forms and valid syntax, and automated drift tests
+  verify that any printed config, template, contract, rule, or trailer snippets
+  pass the corresponding `wio ... check` command.
 
-#### Unknown command is refused
+#### Unknown command refusal matches CLI contract
 
-- **Given** a name that is not a command.
-- **When** `wio describe <name> --example` runs.
-- **Then** it exits 2 with the usage message and prints no example.
+- **Given** a command name `bogus` not in `registered_commands()`.
+- **When** `wio describe bogus --example` runs.
+- **Then** it exits `2` with
+  `error: unknown command 'bogus'; valid commands are: ...` on `stderr` and
+  nothing on `stdout`.
 
-### **AC-3** describe fills the documentation gaps named in the review
+### **AC-3** --example --json emits structured examples without breaking plain --json
 
-`wio describe` defines the Work id format and how it is generated, how `after`,
-`invalidated_by` and `@dependencies:<action>` select actions in `wio next`, how
-`stage_presets` relate to `works.defaults.actions`, how `Wio-Items` ties to
-contract item ids and section patterns, and the structure of the `wio next` and
-`--json` outputs.
+`wio describe [<command>] --example --json` emits valid single-line JSON with
+the `"examples"` schema while keeping plain `wio describe [<command>] --json`
+unchanged.
 
-#### Terms are defined
+#### Plain --json omits examples
 
-- **Given** the describe output of `config`, `contracts`, `next` and `trailers`.
-- **When** it is read without other files.
-- **Then** each listed term has a definition in the command that introduces it.
+- **Given** `wio describe --json` or `wio describe config --json` runs without
+  `--example`.
+- **When** the JSON line on `stdout` is parsed.
+- **Then** `"examples"` is not present in the JSON object, preserving backward
+  compatibility with `EngineDescription` and `CommandDescription`.
 
-### **AC-4** Harnesses receive long describe output as a file
+#### --example --json includes structured examples
 
-When a harness is detected, `wio describe` writes the output to a temporary file
-and prints only its path, so the output is never truncated by the harness.
+- **Given** `wio describe --example --json` and
+  `wio describe <command> --example --json` run.
+- **When** the JSON output is parsed.
+- **Then** `"examples"` is a non-empty list of objects with keys
+  `title: str`, `commands: list[str]`, and
+  `files: list[{"path": str, "content": str}]`, matching the text examples.
 
-#### Harness gets a path
+### **AC-4** describe defines lifecycle, schema, and output shapes offline
 
-- **Given** a harness session variable is set.
-- **When** `wio describe config` runs with neither `--output` nor `--inline`.
-- **Then** stdout is one line holding the path of a file containing the full
-  output, and the exit code is 0.
+`wio describe` defines Work ids, action scheduling and staleness, stage
+presets, `Wio-Items`, and `wio next` text/JSON shapes in the `invariants` and
+`references` of `config`, `contracts`, `next`, `trailers`, and `describe`,
+verified against live source code.
 
-#### Human gets inline output
+#### Missing terms and output shapes are defined and drift-tested
+
+- **Given** `wio describe` output (text and `--json`) for `config`, `contracts`,
+  `next`, `trailers`, and `describe`.
+- **When** inspected offline and checked by unit drift tests against
+  `ID_ALPHABET`/`ID_LENGTH`, `wio.next.state`, `wio.next.render`, and
+  `DescribeSpec`.
+- **Then** `contracts` defines the 6-character `ID_ALPHABET` Work id format and
+  collision-checked generation; `config` and `next` define how `after`,
+  `invalidated_by`, `@dependencies:<action>`, and `stage_presets` vs
+  `works.defaults.actions` work; `trailers` and `contracts` define how
+  `Wio-Items` ties to section `pattern=` item ids; `next` documents `wio next`
+  text fields and `--json` `NextStep` keys; and `describe` documents its
+  threshold, `--example`, `--output`, and `--inline` behavior.
+
+### **AC-5** Harnesses receive oversized output as a temp file without failing offline
+
+When a harness is detected and the rendered UTF-8 output exceeds the active
+size threshold, `wio describe` writes the output under `$TMPDIR/wio/describe/`
+and prints only the file path, while staying inline at or below threshold and
+for human callers.
+
+#### Harness receives a file above threshold and inline at or below threshold
+
+- **Given** at least one harness session variable is set (including ambiguous
+  multi-harness variables with `WIO_PREFER_HARNESS=none`).
+- **When** `wio describe config` (above `4096` bytes) and `wio describe init`
+  (at or below `4096` bytes) run with default config, and when
+  `bundle.size_threshold` in `.agents/wio/config.toml` is set to `100` vs
+  `100000`.
+- **Then** outputs strictly greater than the active threshold in UTF-8 bytes
+  write a `.txt` (or `.json` with `--json`) file under `$TMPDIR/wio/describe/`
+  and print only that one-line path to `stdout`, while outputs `<= threshold`
+  print inline to `stdout` without creating a file.
+
+#### Human caller stays inline and bare --output writes a temp file
 
 - **Given** no harness session variable is set.
-- **When** `wio describe config` runs.
-- **Then** the full output is printed to stdout and no file is created.
+- **When** `wio describe config` runs without `--output`, and when
+  `wio describe config --output` (bare `--output`) runs.
+- **Then** the default run prints the full output inline to `stdout` and creates
+  no file, while bare `--output` writes the full output under
+  `$TMPDIR/wio/describe/` and prints only its path.
 
-#### Explicit choice wins
+#### Explicit flags override and invalid combinations fail exit 2
 
-- **Given** a harness is detected.
-- **When** `wio describe config --inline` runs.
-- **Then** the full output is printed to stdout, and `--output <path>` writes
-  the same text to `<path>` instead.
+- **Given** any caller environment.
+- **When** `--inline` runs in a harness above threshold, `--output <path>` runs
+  (with text, `--json`, or `--example`), `--output` and `--inline` are passed
+  together, or `--output ""` is passed.
+- **Then** `--inline` prints full output to `stdout`; `--output <path>` writes
+  the rendered text or single-line JSON to `<path>` and prints `<path>`; and
+  both `--output` + `--inline` and `--output ""` exit `2` on `stderr` without
+  writing files or `stdout`.
 
-#### Unwritable path fails clearly
+#### Repo-free, broken-config, and unwritable-path boundaries
 
-- **Given** `--output` names a path that cannot be written.
-- **When** `wio describe config --output <path>` runs.
-- **Then** it exits 2 with a message naming the path and prints no output.
+- **Given** a working directory outside any git repository, a repository with a
+  malformed `.agents/wio/config.toml`, and an unwritable `--output <path>` or
+  unwritable `$TMPDIR`.
+- **When** `wio describe config` runs outside a repo or with broken config (with
+  or without a harness), and when file delivery targets an unwritable path or
+  `$TMPDIR`.
+- **Then** repo-free and broken-config runs exit `0` using built-in
+  `Log().harnesses` and the `4096`-byte fallback threshold, while unwritable
+  destination or `$TMPDIR` runs exit `2` with an error naming the path and
+  empty `stdout`.
 
 ## Additional context
 
-`wio context --output` already writes a bundle to a temporary file and prints
-its path. This Work gives `describe` the same convention and makes it the
-default for harness callers, because harness tool output is truncated in the
-middle and the middle of `wio describe config` is where the schema lives.
+`wio context --output` already writes bundles to a temporary file and prints
+its path; `wio describe` adopts the same path-printing delivery for harness
+callers whenever rendered output exceeds `bundle.size_threshold` (or `4096`
+UTF-8 bytes when unset, outside a repo, or when config is broken), without
+needing a git repository.
