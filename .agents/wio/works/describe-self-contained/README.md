@@ -19,8 +19,6 @@ without reading repository files or having its output truncated.
   truncated inline text.
 - A human at a terminal receives the same output inline, as today.
 - The describe output defines the terms it uses but does not explain.
-- Antigravity CLI (`agy`) sessions are recognized as a built-in harness, so they
-  get file output and their sessions are logged.
 
 ## Glossary
 
@@ -40,12 +38,6 @@ without reading repository files or having its output truncated.
 - **A-1**: Harness detection through `log.harnesses` is reliable enough to
   choose between inline and file output.
 - **A-2**: Agents can read a file at a printed temporary path.
-- **A-3**: `agy` sets `ANTIGRAVITY_CONVERSATION_ID` in every conversation,
-  subagents included, and sets no separate plain variable for the parent
-  conversation.
-- **A-4**: A subagent's parent is only available inside the JSON in
-  `ANTIGRAVITY_SOURCE_METADATA` (`rootConversationId`), which a list of variable
-  names cannot read.
 
 ## Mechanisms
 
@@ -56,9 +48,6 @@ without reading repository files or having its output truncated.
   there.
 - The describe renderer chooses file output automatically when a harness is
   detected and neither `--output` nor an explicit inline choice is given.
-- A built-in `antigravity` harness joins `claude-code` and `codex` in
-  `log.harnesses` with `session = ["ANTIGRAVITY_CONVERSATION_ID"]` and an empty
-  `parent`, and config can override it.
 - A `--inline` flag forces inline output, and `--output` forces file output, for
   both human and harness callers.
 
@@ -151,15 +140,6 @@ and prints only its path, so the output is never truncated by the harness.
 - **When** `wio describe config --inline` runs.
 - **Then** the full output is printed to stdout, and `--output <path>` writes
   the same text to `<path>` instead.
-
-#### Antigravity is a harness
-
-- **Given** `ANTIGRAVITY_CONVERSATION_ID` is set and no other harness variable
-  is.
-- **When** `wio describe config` runs.
-- **Then** stdout is the path of a file with the full output, and
-  `wio config show log.harnesses` lists `antigravity` with that session
-  variable.
 
 #### Unwritable path fails clearly
 
