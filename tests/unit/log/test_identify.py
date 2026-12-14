@@ -299,6 +299,8 @@ def test_lookup_is_limited_and_ids_keep_first_occurrence_order() -> None:
 
     # Then the override picks Cursor and only configured id values are retained.
     expected_reads = {
+        "ANTIGRAVITY_CONVERSATION_ID",
+        "ANTIGRAVITY_ROOT_CONVERSATION_ID",
         "CLAUDE_CODE_SESSION_ID",
         "CODEX_THREAD_ID",
         "CODEX_SESSION_ID",

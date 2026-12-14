@@ -323,6 +323,10 @@ class Log:
     harnesses: frozendict[str, Harness] = field(
         default=freeze(
             {
+                "antigravity": Harness(
+                    session=("ANTIGRAVITY_CONVERSATION_ID",),
+                    parent=("ANTIGRAVITY_ROOT_CONVERSATION_ID",),
+                ),
                 "claude-code": Harness(session=("CLAUDE_CODE_SESSION_ID",)),
                 "codex": Harness(
                     session=("CODEX_THREAD_ID", "CODEX_SESSION_ID"),

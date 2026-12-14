@@ -27,6 +27,14 @@ def test_built_in_harnesses_need_no_configuration(wio: Wio) -> None:
     # Then all built-in settings show their defaults and the config passes.
     assert shown.exit_code == checked.exit_code == 0
     assert shown.lines == [
+        (
+            'log.harnesses.antigravity.parent = ["ANTIGRAVITY_ROOT_CONVERSATION_ID"]'
+            "  # default"
+        ),
+        (
+            'log.harnesses.antigravity.session = ["ANTIGRAVITY_CONVERSATION_ID"]'
+            "  # default"
+        ),
         "log.harnesses.claude-code.parent = []  # default",
         'log.harnesses.claude-code.session = ["CLAUDE_CODE_SESSION_ID"]  # default',
         'log.harnesses.codex.parent = ["CODEX_SESSION_ID"]  # default',
@@ -56,15 +64,23 @@ def test_configured_harnesses_add_or_replace_entries(wio: Wio) -> None:
     listed = wio.run(["config", "list"])
     shown = wio.run(["config", "show", "log.harnesses"])
 
-    # Then list includes cursor, codex and claude-code. Show reports the two
-    # cursor lists with source file, an empty codex parent list, and
-    # ["CLAUDE_CODE_SESSION_ID"] with source default for claude-code.
+    # Then list includes antigravity, cursor, codex and claude-code. Show reports
+    # the two cursor lists with source file, an empty codex parent list, and
+    # the built-in defaults for antigravity and claude-code.
     assert listed.exit_code == shown.exit_code == 0
     assert all(
         f"log.harnesses.{name}.session" in listed.stdout
-        for name in ("cursor", "codex", "claude-code")
+        for name in ("antigravity", "cursor", "codex", "claude-code")
     )
     assert shown.lines == [
+        (
+            'log.harnesses.antigravity.parent = ["ANTIGRAVITY_ROOT_CONVERSATION_ID"]'
+            "  # default"
+        ),
+        (
+            'log.harnesses.antigravity.session = ["ANTIGRAVITY_CONVERSATION_ID"]'
+            "  # default"
+        ),
         "log.harnesses.claude-code.parent = []  # default",
         'log.harnesses.claude-code.session = ["CLAUDE_CODE_SESSION_ID"]  # default',
         "log.harnesses.codex.parent = []  # default",
