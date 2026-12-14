@@ -1,11 +1,8 @@
 # AGENTS.md
 
 wio (work-it-out) is a configurable, stage-gated workflow engine for AI agents.
-Use the terms in [GLOSSARY.md](GLOSSARY.md) (nearest `GLOSSARY.md` wins;
-nearer `README.md` adds to farther ones). See [README.md](README.md) for the
-overview, [docs/workflow.md](docs/workflow.md) for this repo's workflow,
-[src/wio/README.md](src/wio/README.md) for the architecture, and
-[tests/README.md](tests/README.md) for the test strategy.
+Use the terms in `GLOSSARY.md` (nearest `GLOSSARY.md` wins; nearer `README.md`
+adds to farther ones).
 
 ## Starting a session
 
@@ -27,8 +24,10 @@ Use `make` (`make help` lists all targets) and `uv run` for single tools:
 - `make install`: sync the environment (`uv sync --locked`) and install git
   hooks.
 - `make check`: run every hook (`ruff`, `pyrefly`, `complexipy`, `tach`,
-  `jscpd`, `rumdl`, `typos`) and the fast tests (95% coverage gate). Run before
-  declaring work done.
+  `jscpd`, `rumdl`, `typos`) and the fast tests (95% coverage gate). Prefer
+  targeted `uv run --no-sync` checks while iterating, let `git commit` hooks
+  check each commit, and run `make check` once before pushing or declaring
+  work done.
 - `make slow`: slow subprocess and packaging tests (CI runs this).
 - `uv add [--dev] <package>`: change dependencies; never edit `uv.lock` by hand.
 
