@@ -32,8 +32,13 @@ The component behind `wio config` (`list`, `show`, `check`) and the
 
 [`log_settings.py`](log_settings.py) validates `[log]` settings, including the
 environment variables by which
-[session identification](../log/README.md#harness-session) recognizes a
-harness.
+[session identification](../log/README.md#harness-session) recognizes a harness.
+[`shape.py`](shape.py) merges the built-in defaults from
+[`Log.harnesses`](../models/config.py) in alphabetical order while letting an
+explicit `[log.harnesses.<name>]` table replace its built-in entry as a whole
+(verified by
+[log settings tests](../../../tests/acceptance/config/test_log_settings.py) and
+[Antigravity acceptance tests](../../../tests/acceptance/log/test_antigravity.py)).
 
 ## Finding a skill
 
