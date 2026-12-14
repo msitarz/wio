@@ -33,8 +33,8 @@ Repeat until delivery reaches a human gate or finishes:
    and wait passively for reactive wakeup (never poll):
    - **Author stage (`gate == false`)** with `Model: "inherit"`: instruct it
      to run `wio context <work> <action> <stage>`, complete only that stage in
-     the worktree, verify with targeted `ruff` / `pytest` (or `make check` on
-     `implementation`), and commit using `wio trailers` output.
+     the worktree, verify with targeted `ruff` / `pytest` while iterating, and
+     commit using `wio trailers` output so `prek` checks the commit.
    - **Agent gate (`gate == true`, `judge == "agent"`)**:
      - Pass `Model: "flash"` for `review-amendment`, `describe-review`, and
        `docs-review`.
@@ -42,10 +42,10 @@ Repeat until delivery reaches a human gate or finishes:
        `wiring-review`, `implementation-review`, `system-review`, and
        `fix-review`.
      - Instruct the reviewer to run `wio context <work> <action> <stage>`,
-       inspect `HEAD` read-only (no edits or commits), verify without repeating
-       `make check` when `HEAD` already passed `prek` (except
-       `implementation-review`), and return `pass`/`fail` plus exact qualified
-       `wio trailers --cite` flags copied from the `--- rules ---` header.
+       inspect `HEAD` read-only (no edits, commits, or `wio trailers` runs),
+       verify without repeating `make check` when `HEAD` already passed `prek`
+       (except `implementation-review`), and return `pass`/`fail`, findings, and
+       the item/qualified rule IDs from `--- rules ---` for `--cite`.
      - Once the reviewer replies, commit `--allow-empty` from the root using
        `wio trailers` output.
 
