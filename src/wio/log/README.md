@@ -14,7 +14,14 @@ See [`wio.env`](../env/README.md) for home-directory resolution.
 [`identify.py`](identify.py) identifies the active harness and session id from
 the environment variables configured in
 [log settings](../config/README.md#log-settings), falling back to time window
-and working directory when unavailable. It also merges every set `WIO_*`
+and working directory when unavailable. Built-in
+[`Log.harnesses`](../models/config.py) detection covers `antigravity` alongside
+`claude-code` and `codex`, resolving conversation and root-conversation ids from
+plain environment variables while ignoring per-tool-call metadata payloads and
+recording `parent` only when it differs from `session` (verified by
+[Antigravity unit tests](../../../tests/unit/log/test_antigravity.py) and
+[Antigravity acceptance tests](../../../tests/acceptance/log/test_antigravity.py)).
+It also merges every set `WIO_*`
 variable via `Environment.with_prefix("WIO_")` in sorted key order after
 configured harness and `log.record_env_vars` entries without duplicating keys
 already present, because `WIO_*` variables carry control state (such as
