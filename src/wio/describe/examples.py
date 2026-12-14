@@ -17,6 +17,138 @@ _SUFFIX_LANGUAGES: dict[str, str] = {
     ".toml": "toml",
 }
 
+_CONFIG_BODY = """\
+[works]
+dir = ".agents/wio/works"
+hierarchy = "nesting"
+
+[templates]
+dir = ".agents/wio/templates"
+
+[templates.kinds]
+feature = "feature.leaf"
+
+[stage_presets]
+deliver-feature = ["implement", "review"]
+
+[works.defaults.actions]
+deliver = "deliver-feature"
+
+[actions.deliver]
+description = "Implement the Work and review the result."
+
+[stages.implement]
+goal = "Implement what the Work contract specifies and verify all checks."
+roots = ["@work"]
+
+[stages.review]
+gate = true
+session = "fresh"
+goal = "Review the implementation against the Work contract."
+roots = ["@work"]
+"""
+
+_STANDALONE_CONFIG = f"""\
+# Minimal project configuration with a template, root, preset, and deliver action.
+
+[roots.docs]
+paths = ["."]
+
+{_CONFIG_BODY}"""
+
+_SAMPLE_CONFIG = f"""\
+# Minimal project configuration with a template, root, preset, and deliver action.
+
+[roots.docs]
+paths = ["."]
+rule_presets = ["demo.all"]
+
+{_CONFIG_BODY}"""
+
+_SAMPLE_TEMPLATE = """\
+<!-- wio
+kind = "feature"
+shape = "leaf"
+description = "A leaf feature Work."
+
+[actions]
+deliver = "deliver-feature"
+
+[contract]
+roots = []
+depends_on = []
+-->
+
+# <Work title>
+
+## Purpose <!-- wio: required -->
+
+<!-- Why this change is needed. -->
+
+## Goals <!-- wio: required, items>=1 -->
+
+<!-- Outcomes this Work delivers. -->
+
+## Acceptance criteria <!-- wio: required, items>=1, pattern=AC-\\d+ -->
+
+<!-- Verifiable acceptance criteria. -->
+"""
+
+_SAMPLE_CONTRACT = """\
++++
+wio = 1
+id = "aaa111"
+template = "feature.leaf"
+roots = ["docs"]
+depends_on = []
++++
+
+# Sample feature
+
+## Purpose
+
+Demonstrate a complete, validated Work contract.
+
+## Goals
+
+- Deliver the documented sample capability.
+
+## Acceptance criteria
+
+### **AC-1** First verifiable outcome
+
+- **Given** an initialized sample repository.
+- **When** `wio next` evaluates the Work.
+- **Then** the `deliver` action proposes `implement`.
+"""
+
+_SAMPLE_RULESET = """\
+# Demo ruleset manifest.
+description = "Documentation rules for the sample root."
+
+[families]
+DOC = "Documentation"
+"""
+
+_SAMPLE_RULE = """\
+<!-- wio
+code = "DOC001"
+name = "describe-the-work"
+description = "Keep Work descriptions concise and verifiable."
+-->
+
+State the verifiable outcome for every Work before committing.
+"""
+
+_SAMPLE_COMMIT_MSG = """\
+feat: implement sample Work
+
+Wio-Work: aaa111
+Wio-Action: deliver
+Wio-Stage: implement
+Wio-Items: AC-1
+"""
+
 
 @dataclass(frozen=True)
 class ExampleFile:
@@ -46,6 +178,160 @@ class DescribeExample:
     files: tuple[ExampleFile, ...] = ()
 
 
+_STANDALONE_CONFIG_FILE = ExampleFile(".agents/wio/config.toml", _STANDALONE_CONFIG)
+_CONFIG_FILE = ExampleFile(".agents/wio/config.toml", _SAMPLE_CONFIG)
+_TEMPLATE_FILE = ExampleFile(".agents/wio/templates/feature.leaf.md", _SAMPLE_TEMPLATE)
+_CONTRACT_FILE = ExampleFile(".agents/wio/works/sample/README.md", _SAMPLE_CONTRACT)
+_RULESET_FILE = ExampleFile(".agents/wio/rules/demo/ruleset.toml", _SAMPLE_RULESET)
+_RULE_FILE = ExampleFile(
+    ".agents/wio/rules/demo/DOC001-describe-the-work.md", _SAMPLE_RULE
+)
+_COMMIT_MSG_FILE = ExampleFile("commit-msg.txt", _SAMPLE_COMMIT_MSG)
+
+_PROJECT_FILES: tuple[ExampleFile, ...] = (
+    _CONFIG_FILE,
+    _TEMPLATE_FILE,
+    _CONTRACT_FILE,
+    _RULESET_FILE,
+    _RULE_FILE,
+)
+
+_COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
+    "config": (
+        DescribeExample(
+            title="Inspect and validate project configuration",
+            commands=(
+                "wio config check",
+                "wio config list --json",
+                "wio config show works.dir --json",
+            ),
+            files=(_STANDALONE_CONFIG_FILE,),
+        ),
+    ),
+    "context": (
+        DescribeExample(
+            title="Compile a stage context bundle inline or to a temporary file",
+            commands=(
+                "wio context aaa111 deliver implement",
+                "wio context aaa111 deliver implement --output",
+            ),
+            files=_PROJECT_FILES,
+        ),
+    ),
+    "contracts": (
+        DescribeExample(
+            title="Create, inspect, and validate Work contracts",
+            commands=(
+                'wio contracts new feature --title "Sample feature" --root docs',
+                "wio contracts list --json",
+                "wio contracts show aaa111 --json",
+                "wio contracts skeleton feature.leaf --work aaa111",
+                "wio contracts check",
+            ),
+            files=(_STANDALONE_CONFIG_FILE, _TEMPLATE_FILE, _CONTRACT_FILE),
+        ),
+    ),
+    "describe": (
+        DescribeExample(
+            title="Inspect offline engine and command documentation",
+            commands=(
+                "wio describe --example",
+                "wio describe config --json --inline",
+                "wio describe next --example --output",
+            ),
+        ),
+    ),
+    "init": (
+        DescribeExample(
+            title="Initialize a minimal wio repository",
+            commands=("wio init",),
+        ),
+    ),
+    "lock": (
+        DescribeExample(
+            title="Write and verify the workflow lockfile",
+            commands=(
+                "wio lock",
+                "wio lock check",
+            ),
+            files=_PROJECT_FILES,
+        ),
+    ),
+    "log": (
+        DescribeExample(
+            title="Record a gate review and inspect clone log events",
+            commands=(
+                (
+                    "wio log review aaa111 deliver review --result pass "
+                    "--judge agent --cite AC-1=pass --json"
+                ),
+                "wio log show aaa111 --json",
+            ),
+            files=(_STANDALONE_CONFIG_FILE, _TEMPLATE_FILE, _CONTRACT_FILE),
+        ),
+    ),
+    "next": (
+        DescribeExample(
+            title="Evaluate ready stages across Works or for one Work",
+            commands=(
+                "wio next",
+                "wio next aaa111 --json",
+            ),
+            files=(_STANDALONE_CONFIG_FILE, _TEMPLATE_FILE, _CONTRACT_FILE),
+        ),
+    ),
+    "rules": (
+        DescribeExample(
+            title="Author, select, and validate project rules",
+            commands=(
+                "wio rules check",
+                "wio rules list --root docs --stage implement --explain",
+                "wio rules show demo.DOC001 --json",
+                (
+                    "wio rules new demo DOC --name cite-sources "
+                    '--description "Cite sources."'
+                ),
+            ),
+            files=(_CONFIG_FILE, _RULESET_FILE, _RULE_FILE),
+        ),
+    ),
+    "templates": (
+        DescribeExample(
+            title="Inspect template directives, skeletons, and validation",
+            commands=(
+                "wio templates check",
+                "wio templates list --kind feature --json",
+                "wio templates show feature.leaf",
+                "wio templates directives --json",
+            ),
+            files=(_STANDALONE_CONFIG_FILE, _TEMPLATE_FILE),
+        ),
+    ),
+    "trailers": (
+        DescribeExample(
+            title="Emit, validate, and fold Wio-* commit trailers",
+            commands=(
+                "wio trailers none",
+                "wio trailers aaa111 deliver implement --items AC-1",
+                (
+                    "wio trailers aaa111 deliver review --result pass "
+                    "--judge agent --cite AC-1=pass"
+                ),
+                "wio trailers check --require commit-msg.txt",
+                "wio trailers fold block main..HEAD",
+                "wio trailers fold body main..HEAD",
+            ),
+            files=(
+                _STANDALONE_CONFIG_FILE,
+                _TEMPLATE_FILE,
+                _CONTRACT_FILE,
+                _COMMIT_MSG_FILE,
+            ),
+        ),
+    ),
+}
+
+
 def engine_examples() -> tuple[DescribeExample, ...]:
     """Return the end-to-end example(s) for `wio describe --example`.
 
@@ -54,8 +340,26 @@ def engine_examples() -> tuple[DescribeExample, ...]:
     """
     return (
         DescribeExample(
-            title="End-to-end wio workflow (stub)",
-            commands=("wio init", "wio next"),
+            title="End-to-end wio project workflow",
+            commands=(
+                "wio config check",
+                "wio templates check",
+                "wio contracts check",
+                "wio rules check",
+                "wio lock",
+                "wio trailers none",
+                ("git commit -m 'chore: bootstrap wio project' -m 'Wio-Work: none'"),
+                "wio next",
+                "wio context aaa111 deliver implement",
+                "wio trailers aaa111 deliver implement --items AC-1",
+                (
+                    "printf 'feat: implement sample\\n\\n"
+                    "Wio-Work: aaa111\\nWio-Action: deliver\\n"
+                    "Wio-Stage: implement\\nWio-Items: AC-1\\n' "
+                    "| wio trailers check --require -"
+                ),
+            ),
+            files=_PROJECT_FILES,
         ),
     )
 
@@ -78,12 +382,7 @@ def command_examples(name: str) -> tuple[DescribeExample, ...]:
         choices = ", ".join(valid)
         message = f"unknown command {name!r}; valid commands are: {choices}"
         raise WioError(message)
-    return (
-        DescribeExample(
-            title=f"Using wio {name} (stub)",
-            commands=(f"wio {name}",),
-        ),
-    )
+    return _COMMAND_EXAMPLES[name]
 
 
 def _fence_for(content: str) -> str:

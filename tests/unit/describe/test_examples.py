@@ -10,37 +10,102 @@ from wio.describe import (
     describe_engine,
     registered_commands,
     render_command_json,
+    render_command_text,
     render_engine_json,
+    render_engine_text,
 )
 from wio.describe.examples import (
     DescribeExample,
     ExampleFile,
     command_examples,
+    engine_examples,
     examples_payload,
     render_examples_text,
 )
 from wio.errors import WioError
 
 
+def _assert_rendered_examples(
+    examples: tuple[DescribeExample, ...],
+    text: str,
+    payload: dict[str, object],
+) -> None:
+    """Verify rendered `File: <path>` blocks and JSON `examples` schema."""
+    for file in (file for ex in examples for file in ex.files):
+        assert f"File: {file.path}" in text
+    assert payload["examples"] == examples_payload(examples)
+
+
+def _assert_command_forms_covered(
+    command: str,
+    commands: list[str],
+) -> None:
+    """Verify every documented form prefix for `command` appears in `commands`."""
+    desc = describe_command(command)
+    for form in desc.forms:
+        prefix = " ".join(token for token in form.usage.split() if token[0].isalpha())
+        assert any(prefix in cmd for cmd in commands), (command, prefix)
+
+
+def _assert_end_to_end_files_present(examples: tuple[DescribeExample, ...]) -> None:
+    """Verify config, template, contract, ruleset, and rule files exist."""
+    paths = {file.path for example in examples for file in example.files}
+    expected = {
+        ".agents/wio/config.toml",
+        ".agents/wio/templates/feature.leaf.md",
+        ".agents/wio/works/sample/README.md",
+        ".agents/wio/rules/demo/ruleset.toml",
+        ".agents/wio/rules/demo/DOC001-describe-the-work.md",
+    }
+    assert expected <= paths
+
+
 def test_engine_examples_include_end_to_end_files_commands_and_trailers() -> None:
     """AC-1: `engine_examples` gives config, template, contract, ruleset, and rule."""
     # Given the engine-level describe example boundary
-    pytest.skip("Stub: pending g1ar6y implementation")
+    engine = describe_engine()
 
-    # When engine_examples() is queried
+    # When engine_examples() is queried twice and rendered in text and JSON
+    first = engine_examples()
+    second = engine_examples()
+    text = render_engine_text(engine, first)
+    payload = json.loads(render_engine_json(engine, first))
+
     # Then it returns deterministic examples with config, template, contract,
     # ruleset, rule files, sample commands, and Wio-* trailers
+    assert first
+    assert first == second
+    _assert_end_to_end_files_present(first)
+    joined_commands = "\n".join(cmd for ex in first for cmd in ex.commands)
+    assert "Wio-Work: none" in joined_commands
+    assert "Wio-Work:" in joined_commands
+    assert "wio next" in joined_commands
+    assert "wio trailers check" in joined_commands
+    _assert_rendered_examples(first, text, payload)
 
 
 @pytest.mark.parametrize("command", registered_commands())
 def test_command_examples_cover_every_registered_command(command: str) -> None:
     """AC-2: `command_examples` returns valid examples referencing `wio <command>`."""
-    # Given a registered command name
-    del command
-    pytest.skip("Stub: pending g1ar6y implementation")
+    # Given a registered command name and its live CommandDescription
+    desc = describe_command(command)
 
-    # When command_examples(command) is queried
+    # When command_examples(command) is queried twice and rendered
+    first = command_examples(command)
+    second = command_examples(command)
+    text = render_command_text(desc, first)
+    payload = json.loads(render_command_json(desc, first))
+
     # Then it returns non-empty deterministic examples referencing its forms
+    assert first
+    assert first == second
+    assert all(ex.title for ex in first)
+    all_commands = [cmd for ex in first for cmd in ex.commands]
+    assert all_commands
+    assert all(f"wio {command}" in cmd for cmd in all_commands)
+    _assert_command_forms_covered(command, all_commands)
+    assert "Examples:" in text
+    _assert_rendered_examples(first, text, payload)
 
 
 def test_command_examples_raises_wio_error_for_unknown_command() -> None:

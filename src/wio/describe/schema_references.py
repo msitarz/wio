@@ -73,6 +73,23 @@ def _config() -> tuple[ReferenceEntry, ...]:
             "no order and emits a non-blocking note for other @ entries.",
         ),
         _entry(
+            "scheduling and staleness",
+            f"after | invalidated_by | {s.DEPENDENCIES_ACTION_PREFIX}<action>",
+            "after orders non-on_demand actions (ties alphabetically) and blocks "
+            "until listed targets complete, including @dependencies:<action> "
+            "across depends_on Works. invalidated_by discards records up to the "
+            "latest matching direct, @dependencies:<action>, or "
+            "@descendants:<action> record so older runs become stale.",
+        ),
+        _entry(
+            "stage_presets vs works.defaults.actions",
+            "[stage_presets.<name>] | [works.defaults.actions]",
+            "stage_presets defines named stage lists; works.defaults.actions "
+            "maps actions to a stage preset name or inline stage list for "
+            "Works without a template, overridden by template or contract "
+            "[actions] ([] removes an action).",
+        ),
+        _entry(
             "hierarchy modes",
             "flat | nesting",
             "works.hierarchy: nesting derives parent-child relationships from "
@@ -157,11 +174,20 @@ def _contracts() -> tuple[ReferenceEntry, ...]:
             f"<works.dir>/<slug>/{s.DEFAULT_CONTRACT_FILENAME}.",
         ),
         _entry(
+            "work id",
+            "6 chars from 0123456789abcdefghjkmnpqrstvwxyz",
+            "ID_LENGTH = 6 from the 32-character ID_ALPHABET (excluding i, l, "
+            "o, u); wio contracts new draws candidates and collision-checks "
+            f"against all existing Work ids in the tree; id = "
+            f"{s.RESERVED_WORK_ID!r} is reserved.",
+        ),
+        _entry(
             "items and item ids",
             "heading | list item",
             "Items are headings one level below a section, or top-level list "
             "items when there are no such headings; item ids match the "
-            "section's pattern.",
+            "section's pattern=<regex> directive and back Wio-Items "
+            "(wio trailers --items) and --cite <KEY=RESULT>.",
         ),
     )
 
@@ -278,7 +304,7 @@ def _trailers() -> tuple[ReferenceEntry, ...]:
         "none allows no other key.",
         "Action name.",
         "Stage name.",
-        "Item ids separated by comma and space.",
+        "Item ids separated by comma and space, matching section pattern= ids.",
         "A result from gates.results.",
         "The gate's judge.",
     )
@@ -301,11 +327,86 @@ def _trailers() -> tuple[ReferenceEntry, ...]:
     )
 
 
+def _next() -> tuple[ReferenceEntry, ...]:
+    """Describe action scheduling, staleness, and `wio next` output shapes."""
+    return (
+        _entry(
+            "scheduling and staleness",
+            f"after | invalidated_by | {s.DEPENDENCIES_ACTION_PREFIX}<action>",
+            "after orders non-on_demand actions (ties alphabetically) and blocks "
+            "proposing an action until targets complete, including "
+            "@dependencies:<action> across depends_on Works. invalidated_by "
+            "discards records up to the latest matching direct, "
+            "@dependencies:<action>, or @descendants:<action> record so older "
+            "runs become stale.",
+        ),
+        _entry(
+            "pipeline resolution",
+            "stage_presets | works.defaults.actions",
+            "Resolves contract [actions], then template [actions], then "
+            "works.defaults.actions, expanding stage_presets names.",
+        ),
+        _entry(
+            "text fields",
+            "stage | reason | command | follow-up | status | blocked by",
+            "Aggregate empty prints 'No Works are ready.'. Ready blocks show "
+            "'stage: <action> / <stage>' with optional '[gate]', '[session: "
+            "fresh]', '[judge: human]', 'reason:', optional 'prolog:', "
+            "'command:', and 'follow-up:'. Blocked shows 'status: blocked', "
+            "optional 'blocked by:', 'reason:', and optional 'awaiting ref:'; "
+            "done shows 'status: done' and 'reason:'.",
+        ),
+        _entry(
+            "--json NextStep keys",
+            "work_id, title, status, action, stage, gate, session, judge, "
+            "reason, blocked_by, command, follow_up",
+            "wio next --json emits a single-line JSON array ([] when empty); "
+            "wio next <work> --json emits one NextStep object. Optional keys "
+            "prolog, epilogs, and completion_blockers appear when present.",
+        ),
+    )
+
+
+def _describe() -> tuple[ReferenceEntry, ...]:
+    """Describe `wio describe` delivery thresholds and override flags."""
+    return (
+        _entry(
+            "--example",
+            "File: <path> | examples",
+            "Appends deterministic usage examples as File: <path> fenced blocks "
+            "in text and under 'examples' in --json (omitted without --example).",
+        ),
+        _entry(
+            "harness threshold",
+            "4096 UTF-8 bytes | bundle.size_threshold",
+            "Reads bundle.size_threshold and log.harnesses best-effort without "
+            "requiring git or valid config (default 4096 bytes and built-in "
+            "Log().harnesses). Harness outputs > threshold write .txt or .json "
+            "under $TMPDIR/wio/describe/ and print only the path.",
+        ),
+        _entry(
+            "--output [<path>]",
+            "mutually exclusive with --inline",
+            "Bare --output writes under $TMPDIR/wio/describe/ and prints its "
+            "path; --output <path> writes to <path> and prints <path>; "
+            '--output "" or combining --output and --inline exits 2.',
+        ),
+        _entry(
+            "--inline",
+            "stdout override",
+            "Forces inline stdout output even in a harness above threshold; "
+            "never writes clone log events.",
+        ),
+    )
+
+
 def schema_references(name: str) -> tuple[ReferenceTable, ...]:
     """Return the file-format reference tables associated with a command."""
     tables = {
         "config": ("Config authoring", _config),
         "contracts": ("Contract file format", _contracts),
+        "describe": ("Describe delivery and flags", _describe),
+        "next": ("Next scheduling and output shapes", _next),
         "templates": ("Template file format", _templates),
         "rules": ("Rules file format", _rules),
         "trailers": ("Trailer format", _trailers),
