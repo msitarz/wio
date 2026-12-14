@@ -87,9 +87,11 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "`wio contracts new`. Add templates, rulesets, roots, and "
         "`.agents/wio/wio.lock` with `wio lock` incrementally. Run `wio "
         "describe <command> [--json]` for a command's forms, invariants, and "
-        "authoring references; `wio describe config` lists every `WIO_*` "
-        "environment control (`WIO_AUTO`, `WIO_HOME`, `WIO_LOG`, "
-        "`WIO_PREFER_HARNESS`).",
+        "authoring references; pass `--example` to `wio describe [<command>]` "
+        "for complete, valid examples (oversized harness output writes to "
+        "`$TMPDIR/wio/describe/` and prints the path). `wio describe config` "
+        "lists every `WIO_*` environment control (`WIO_AUTO`, `WIO_HOME`, "
+        "`WIO_LOG`, `WIO_PREFER_HARNESS`).",
     ),
     WorkflowStep(
         "Runtime loop",

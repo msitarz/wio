@@ -110,6 +110,15 @@ def _config() -> tuple[ReferenceEntry, ...]:
             f"Searched after skills.paths for <skill>/{s.SKILL_FILE}.",
         ),
         _entry(
+            "size threshold",
+            "bundle.size_threshold",
+            "Optional integer UTF-8 byte limit: warns when wio context bundles "
+            "exceed it (unset by default), and sets the automatic temp-file "
+            "delivery threshold under $TMPDIR/wio/describe/ for harness "
+            "wio describe calls (4096 bytes when unset, outside a repo, or on "
+            "broken config).",
+        ),
+        _entry(
             "built-in log harnesses",
             ", ".join(Log().harnesses),
             "Built-in harness definitions; config can override them.",
@@ -354,7 +363,8 @@ def _next() -> tuple[ReferenceEntry, ...]:
             "fresh]', '[judge: human]', 'reason:', optional 'prolog:', "
             "'command:', and 'follow-up:'. Blocked shows 'status: blocked', "
             "optional 'blocked by:', 'reason:', and optional 'awaiting ref:'; "
-            "done shows 'status: done' and 'reason:'.",
+            "done shows 'status: done' and 'reason:'. Any status may include "
+            "'epilog (<action>, ...):'.",
         ),
         _entry(
             "--json NextStep keys",

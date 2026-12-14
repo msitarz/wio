@@ -66,9 +66,9 @@ def test_config_and_next_descriptions_define_scheduling_staleness_and_presets() 
     )
 
     # When inspected in model, text, and JSON
-    # Then after, invalidated_by, @dependencies:<action>, and stage_presets vs
-    # works.defaults.actions are defined
-    _assert_terms_in_all_forms("config", terms)
+    # Then after, invalidated_by, @dependencies:<action>, stage_presets vs
+    # works.defaults.actions, and bundle.size_threshold are defined
+    _assert_terms_in_all_forms("config", (*terms, "bundle.size_threshold"))
     _assert_terms_in_all_forms("next", terms)
 
 
@@ -114,6 +114,7 @@ def test_next_description_matches_live_next_step_json_and_text_fields() -> None:
         "blocked by:",
         "awaiting ref:",
         "status: done",
+        "epilog (",
     )
 
     # When next description is inspected in model, text, and JSON
