@@ -245,11 +245,14 @@ _COMMANDS: dict[str, CommandDescription] = {
         summary="Describe the wio engine or one subcommand offline.",
         forms=(
             CommandForm(
-                "wio describe [--json]",
+                "wio describe [--example] [--json] [--output [<path>] | --inline]",
                 "Show version, exit codes, core concepts and registered subcommands.",
             ),
             CommandForm(
-                "wio describe <command> [--json]",
+                (
+                    "wio describe <command> [--example] [--json] "
+                    "[--output [<path>] | --inline]"
+                ),
                 (
                     "Show one subcommand's forms, invariants and code-derived "
                     "reference data."

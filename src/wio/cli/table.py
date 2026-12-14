@@ -27,7 +27,7 @@ lazy from wio.contracts import (
 )
 lazy from wio.contracts.discovery import discover_works
 lazy from wio.contracts.hierarchy import build_hierarchy
-lazy from wio.describe import DescribeCommand
+lazy from wio.describe import DescribeCommand, DescribeServices
 lazy from wio.env import adapters as env
 lazy from wio.init import InitCommand
 lazy from wio.io import adapters as io
@@ -382,8 +382,16 @@ def _root(repository: Repository) -> Path:
 
 
 def _describe() -> Command:
-    """Wire `wio describe` with no external adapters."""
-    return DescribeCommand()
+    """Wire `wio describe` with best-effort local ports."""
+    environment = env.ProcessEnvironment()
+    return DescribeCommand(
+        DescribeServices(
+            io.GitRepository(environment),
+            io.LocalFileSystem(),
+            environment,
+            env.ProcessDirectories(environment),
+        )
+    )
 
 
 def _init() -> Command:

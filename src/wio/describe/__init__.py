@@ -3,7 +3,11 @@
 
 from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from argparse import ArgumentParser
+
 lazy from wio.describe.command import DescribeCommand
+lazy from wio.describe.delivery import DescribeServices
 lazy from wio.describe.models import (
     CommandDescription,
     CommandForm,
@@ -27,9 +31,6 @@ lazy from wio.describe.render import (
     render_engine_text,
 )
 
-if TYPE_CHECKING:
-    from argparse import ArgumentParser
-
 
 class DescribeSpec:
     """What the usage needs to know about `wio describe`, and nothing more."""
@@ -38,7 +39,7 @@ class DescribeSpec:
     help = "Describe the wio engine or one subcommand offline."
 
     def configure(self, parser: ArgumentParser) -> None:
-        """Add `[<command>]` and `--json` to the `describe` subparser.
+        """Add `[<command>]`, `--example`, `--json`, `--output`, and `--inline`.
 
         Args:
             parser: The subparser that `wio.cli` created for `describe`.
@@ -51,10 +52,40 @@ class DescribeSpec:
             help="Subcommand to describe; omit for the engine overview.",
         )
         parser.add_argument(
+            "--example",
+            action="store_true",
+            help="Include complete, valid examples for the engine or subcommand.",
+        )
+        parser.add_argument(
             "--json",
             action="store_true",
             help="Write the description as a single-line JSON object.",
         )
+        delivery = parser.add_mutually_exclusive_group()
+        delivery.add_argument(
+            "--output",
+            nargs="?",
+            const=None,
+            default=False,
+            type=_output_path,
+            metavar="<path>",
+            help="Write the description to a file and print its path.",
+        )
+        delivery.add_argument(
+            "--inline",
+            action="store_true",
+            help="Write the description inline to stdout even in a harness.",
+        )
+
+
+def _output_path(value: str) -> str:
+    """Accept only a non-empty path string for `--output`."""
+    if value:
+        return value
+    from argparse import ArgumentTypeError
+
+    message = "output path cannot be empty"
+    raise ArgumentTypeError(message)
 
 
 def describe() -> DescribeSpec:
@@ -72,6 +103,7 @@ __all__ = [
     "CommandSummary",
     "Concept",
     "DescribeCommand",
+    "DescribeServices",
     "DescribeSpec",
     "EngineDescription",
     "ExitCode",
