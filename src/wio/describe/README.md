@@ -1,19 +1,28 @@
 # `wio.describe`
 
 `wio.describe` provides the offline, deterministic self-description command
-`wio describe [<command>] [--json]`: immutable descriptor models
-([models.py](models.py)), a code-derived registry ([registry.py](registry.py)),
-text and JSON renderers ([render.py](render.py)), and the CLI command handler
-([command.py](command.py)).
+`wio describe [<command>] [--example] [--json] [--output [<path>] | --inline]`:
+CLI option parsing ([`__init__.py`](__init__.py)), immutable descriptor models
+([`models.py`](models.py)), a code-derived registry
+([`registry.py`](registry.py)), reference tables
+([`schema_references.py`](schema_references.py)), validated examples
+([`examples.py`](examples.py), [`examples.pyi`](examples.pyi)), text and JSON
+renderers ([`render.py`](render.py)), best-effort harness/file delivery
+([`delivery.py`](delivery.py), [`delivery.pyi`](delivery.pyi)), and the CLI
+command handler ([`command.py`](command.py)). Terms owned by this package live
+in [the `wio.describe` glossary](GLOSSARY.md).
 
-The five schema-bearing commands (`config`, `contracts`, `templates`, `rules`,
-and `trailers`) expose authoring references alongside their command forms. The
-[config model](../models/config.py) supplies field descriptions, open-table
-value types, and built-in harnesses. The [shared formats](../formats/README.md)
-supply the metadata keys, special tokens, template directives, and trailer keys
-used by their owning components. The [schema references](schema_references.py)
-add the binding rules and environment controls an agent needs to author and
-extend a project using the command output.
+The five authoring-format commands (`config`, `contracts`, `templates`, `rules`,
+and `trailers`) expose authoring references alongside their command forms, while
+`next` exposes scheduling, staleness, pipeline resolution, and output-shape
+references and `describe` exposes `--example`, threshold, and output-override
+references. The [config model](../models/config.py) supplies field descriptions,
+open-table value types, and built-in harnesses. The
+[shared formats](../formats/README.md) supply the metadata keys, special tokens,
+template directives, and trailer keys used by their owning components. The
+[schema references](schema_references.py) add the binding rules, output shapes,
+and environment controls an agent needs to author and operate a project from
+`wio describe` alone.
 
 The [registry](registry.py) owns the workflow overview and per-command
 invariants: together they explain bootstrap, stage progression, state
@@ -24,7 +33,7 @@ the additive JSON `workflow` field.
 descriptions aligned with the supported workflow semantics.
 
 The overview describes actions as project-configured and gates as
-result-bearing, with freshness optional and human gates excluding goals, skills
+result-bearing, with freshness optional and human gates excluding goals, skills,
 and fresh sessions. It explains the minimal init config and incremental setup,
 the loop from next through context, work, trailers and commit back to next, and
 the special trailers for unrelated commits and squash merges. It separates
@@ -33,16 +42,22 @@ the default log location and unconditional recording of set `WIO_*` variables.
 It distinguishes review events from committed results and explains that
 `WIO_AUTO` bypasses only unconfirmed human gates without forging a human record.
 These distinctions let an agent follow the workflow without project access.
-The overview also points to `wio describe <command> [--json]` and to the `WIO_*`
+The overview also points to `wio describe <command> [--json]`, `--example` (with
+oversized harness output written to `$TMPDIR/wio/describe/`), and the `WIO_*`
 controls listed under `wio describe config`.
 
-The authoring references define the bindings an author cannot infer from key
-names: stage continuity, action `after` versus `invalidated_by`, hierarchy
-modes, root-to-ruleset reachability, ignored contract keys, `--keep` refusals,
-template tables and kind resolution, rule file placement, and the `Wio-Work`,
-`fold`, and `check` boundaries. The
-[authoring gap tests](../../../tests/unit/describe/test_authoring_gaps.py) pin
-each statement in the model, the text, and the JSON.
+The authoring and operational references define bindings an agent cannot infer
+from key names alone: stage continuity, action `after` versus `invalidated_by`
+and `@dependencies:<action>`, `stage_presets` versus `works.defaults.actions`,
+hierarchy modes, root-to-ruleset reachability, `ID_ALPHABET`/`ID_LENGTH` Work
+ids and collision checks, ignored contract keys, `--keep` refusals, template
+tables and kind resolution, rule file placement, `Wio-Items` tied to section
+`pattern=` item ids, `wio next` text fields and `NextStep` JSON keys, `describe`
+delivery controls, and the `Wio-Work`, `fold`, and `check` boundaries. The
+[authoring gap tests](../../../tests/unit/describe/test_authoring_gaps.py) and
+[self-contained gap tests](../../../tests/unit/describe/test_self_contained_gaps.py)
+pin those definitions in the model, text, and JSON against live source types
+and renderers.
 
 Command descriptions preserve the operational boundaries: init refuses to
 overwrite or run outside git; next uses git history, retries failed gates via
@@ -56,22 +71,60 @@ drift or invalid configuration with distinct exit codes. Keeping these rules in
 the descriptions makes each command useful in isolation as well as in the
 overview.
 
+## Examples and delivery
+
+- **Self-contained examples (`--example`).** [`examples.pyi`](examples.pyi)
+  defines the contracts for `ExampleFile`, `DescribeExample`,
+  `engine_examples`, and `command_examples`. [`render.py`](render.py) appends
+  `Examples:` (`File: <path>` fenced blocks) in text and `"examples"` in JSON
+  only when `--example` is requested; plain `--json` omits `"examples"` to
+  keep `EngineDescription` and `CommandDescription` payloads backward
+  compatible.
+  [Example unit tests](../../../tests/unit/describe/test_examples.py) and
+  [self-contained acceptance tests](../../../tests/acceptance/describe/test_self_contained.py)
+  verify every snippet against `wio`'s live checks (`config`, `templates`,
+  `contracts`, `rules`, `trailers`) and `wio next`.
+- **Harness redirection and explicit overrides.** Harnesses truncate long
+  inline output, whereas short harness outputs and human callers expect inline
+  `stdout` by default. [`delivery.pyi`](delivery.pyi) specifies
+  `resolve_delivery_target` and `deliver_output`: harness outputs strictly
+  greater than the active [size threshold](GLOSSARY.md) write a deterministic,
+  timestamp-free `.txt` or `.json` file under `$TMPDIR/wio/describe/` and print
+  only its path, while human callers and outputs at or below the threshold stay
+  inline. [`__init__.py`](__init__.py) enforces `--output` and `--inline` mutual
+  exclusion and rejects `--output ""` at parse time, and failed file or
+  `$TMPDIR` writes fail closed with exit 2 naming the path and leaving `stdout`
+  empty (verified by
+  [delivery unit tests](../../../tests/unit/describe/test_delivery.py) and
+  [self-contained acceptance tests](../../../tests/acceptance/describe/test_self_contained.py)).
+
 ## Guarantees
 
-- **Offline and config-free.** The engine version comes from the installed
-  distribution metadata. Building and rendering descriptions otherwise use
-  the bundled definitions, so the command runs without access to project
-  files, git, or the network.
-- **Deterministic output.** Descriptions are frozen dataclasses with sorted
-  command lists and no timestamps; text and single-line JSON (via
-  `wio.formats.encode_json`) end in a single newline and are byte-for-byte
-  identical for identical installed versions.
-- **Lazy CLI wiring.** `wio.cli.table` loads `DescribeCommand` lazily so other
-  subcommands pay no startup cost.
+- **Repo-free and broken-config tolerant without logging.** The engine version
+  comes from installed distribution metadata, and descriptions build from
+  bundled definitions without requiring git, valid project config, or network
+  access. When wired with [`DescribeServices`](delivery.pyi) in
+  [`wio.cli.table`](../cli/table.py), [`delivery.py`](delivery.py) reads
+  `.agents/wio/config.toml` best-effort solely for `bundle.size_threshold` and
+  `[log.harnesses.*]` and inspects environment variables via
+  `has_harness_session` (matching `wio.log.identify` variable-presence semantics
+  without emitting warnings or log events), falling back to
+  `DEFAULT_SIZE_THRESHOLD` and built-in [`Log.harnesses`](../models/config.py)
+  outside a repo or when config is missing, unreadable, or invalid.
+  `wio describe` never writes clone log events or mutates the repository.
+- **Deterministic output.** Descriptions and examples are frozen dataclasses
+  with sorted command lists and no timestamps; text, single-line JSON (via
+  `wio.formats.encode_json`), and generated temp-file names under
+  `$TMPDIR/wio/describe/` are deterministic and byte-for-byte identical for
+  identical installed versions.
+- **Lazy CLI wiring.** `wio.cli.table` loads `DescribeCommand` and
+  `DescribeServices` lazily so other subcommands pay no startup cost.
 - **No sibling or CLI imports.** To keep the [component dependency
   direction](../README.md#dependency-direction) acyclic, `wio.describe` derives
-  live reference data from `wio.models` and `wio.formats`, without importing
-  sibling components or `wio.cli`. Shared schema vocabulary belongs to its
+  live reference data from `wio.models` and `wio.formats` and reaches the
+  repository, filesystem, environment, and temp directories only through shared
+  `wio.io.ports` and `wio.env.ports` ports, without importing sibling components
+  or `wio.cli`. Shared schema vocabulary belongs to its
   [format owner](../formats/schema.py) so the component and the reference use
   the same constants.
 - **Reference synchronization.** The
@@ -88,10 +141,11 @@ overview.
   affect these forms require corresponding descriptor changes.
 
 [The CLI authoring test](../../../tests/acceptance/describe/test_authoring.py)
-starts with a fresh repository and uses the five references to extend the
-project initialized by `wio init`. The real project validators, lockfile
+starts with a fresh repository and uses the five authoring references to extend
+the project initialized by `wio init`. The real project validators, lockfile
 commands, and commit message check keep the references usable together. The
 [determinism scenario](../../../tests/acceptance/describe/test_describe.py)
 compares repeated text and single-line JSON output for the overview and every
 command outside a repository. The [unit tests](../../../tests/unit/describe/)
-cover rendering and reference synchronization at the component boundary.
+cover rendering, examples, delivery, and reference synchronization at the
+component boundary.
