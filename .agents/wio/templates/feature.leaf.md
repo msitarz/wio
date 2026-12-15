@@ -20,9 +20,9 @@ depends_on = []
 <!--
 Write each section for the rules this stage's bundle lists.
 Delete a section or a heading that has nothing under it, unless it is
-required. For small, declarative, or single-boundary changes that need no
-separate architecture or wiring stages, set `[actions]` in the metadata block
-above with `deliver = "direct"`.
+required. Use the `direct` template for small, declarative, or single-boundary
+changes that need no architecture or wiring stages, or `minimal` when neither
+`wio describe` nor `README.md` / `GLOSSARY.md` needs updates.
 -->
 
 ## Purpose <!-- wio: required -->

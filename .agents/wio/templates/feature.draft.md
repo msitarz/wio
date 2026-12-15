@@ -14,8 +14,9 @@ depends_on = []
 
 <!--
 A draft is working space while an intent is captured. Its define stage
-shapes the intent into a feature.leaf or a feature.parent contract and switches
-`template`; the Intent section does not carry over.
+shapes the intent into a `feature.leaf`, `direct`, `minimal`, or
+`feature.parent` contract and switches `template`; the Intent section does not
+carry over.
 -->
 
 ## Purpose <!-- wio: required -->
