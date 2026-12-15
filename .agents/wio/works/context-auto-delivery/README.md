@@ -76,7 +76,7 @@ per-harness thresholds consistent across `wio context` and `wio describe`.
 - **Required `wio describe` best-effort settings
   (`src/wio/describe/delivery.py`, `src/wio/describe/command.py`)**:
   `read_describe_settings` parses `[bundle.harnesses.<name>].size_threshold` and
-  `[log.prefer_harness]` best-effort alongside `bundle.size_threshold` and feeds
+  `log.prefer_harness` best-effort alongside `bundle.size_threshold` and feeds
   the shared threshold resolver.
 - **Required documentation and workflow rules (`src/wio/describe/registry.py`,
   `src/wio/describe/schema_references.py`, `src/wio/describe/examples.py`,
@@ -105,8 +105,10 @@ per-harness thresholds consistent across `wio context` and `wio describe`.
   `tests/unit/context/test_command.py`.
 - **Intentional test baseline update**: The requirement in AC-5 to suppress
   `size_warning` on file delivery supersedes the previous `--output` warning
-  behavior tested in `tests/acceptance/context/test_delivery.py`, which delivery
-  updates to assert suppressed `size_warning`.
+  behavior tested in `tests/acceptance/context/test_delivery.py` and
+  `tests/acceptance/context/test_context.py`
+  (`test_all_seven_warnings_come_in_exact_order`), which delivery updates to
+  match inline-only `size_warning`.
 
 ## Visuals
 
@@ -171,14 +173,15 @@ class Bundle:
   `[bundle.harnesses.antigravity] size_threshold = true` (or `"big"`) or
   declaring `[bundle.harnesses.unknown_tool]`.
 - **When** `wio config check` runs.
-- **Then** it exits `2`, reporting a shape type error for the non-integer value
+- **Then** it exits `1`, reporting a shape type error for the non-integer value
   or a check error naming `unknown_tool` under `bundle.harnesses`.
 
 ### **AC-2** Shared harness detection and threshold precedence resolve consistently
 
 Both `wio context` and `wio describe` compute `harness_detected`,
 `auto_threshold`, and `explicit_threshold` identically from `Bundle`, `Log`, and
-`Environment`.
+`Environment` (provisional internal module path and helper signatures; required
+constants, fields, and resolution semantics).
 
 ```python
 DEFAULT_SIZE_THRESHOLD: int = 4096
@@ -212,7 +215,7 @@ def resolve_delivery_thresholds(
 
 - **Given** an environment matching one harness `h` in `log.harnesses`, or
   matching multiple harnesses where `WIO_PREFER_HARNESS` (taking precedence over
-  `log.prefer_harness` unless set to `"none"`) selects `h`.
+  `log.prefer_harness`, with `"none"` clearing preference) selects `h`.
 - **When** `resolve_delivery_thresholds` runs.
 - **Then** `harness_detected` is `True`, `explicit_threshold` is
   `bundle.harnesses[h].size_threshold` when set (else `bundle.size_threshold`),
@@ -233,7 +236,7 @@ def resolve_delivery_thresholds(
 
 - **Given** a call to `wio describe` outside a git repository, without
   `.agents/wio/config.toml`, or with malformed TOML or invalid
-  `[bundle.harnesses.<name>]` / `[log.prefer_harness]` fields.
+  `[bundle.harnesses.<name>]` / `log.prefer_harness` fields.
 - **When** `wio describe` resolves delivery settings.
 - **Then** valid entries are kept best-effort, invalid fields fall back
   individually to `4096` and built-in `Log().harnesses`, and no config error or
@@ -305,9 +308,11 @@ threshold.
 
 - **Given** any file delivery target (`--output`, `--output <path>`, or harness
   auto-delivery) and an explicit threshold smaller than `compiled.bundle.size`.
-- **When** `wio context` runs (whether the write succeeds or fails).
-- **Then** `stderr` omits `size_warning`, while compiler, lockfile,
-  inside-worktree `--output <path>`, and gate-read warnings still emit in order.
+- **When** `wio context` runs.
+- **Then** `stderr` omits `size_warning`; compiler and lockfile warnings still
+  emit before delivery regardless of write outcome, and inside-worktree
+  `--output <path>` and gate-read warnings emit in order when the write succeeds
+  (and are omitted if file delivery fails).
 
 #### Inline delivery compares `bundle.size` against `explicit_threshold`
 
@@ -358,5 +363,7 @@ and hygiene rule reflect automatic `wio context` file delivery, `--inline`, and
   `WIO_PREFER_HARNESS` and `log.prefer_harness` resolution semantics shared with
   threshold resolution.
 - [tests/acceptance/context/test_delivery.py](../../../../tests/acceptance/context/test_delivery.py)
-  asserts the prior `--output` `size_warning` behavior and is updated under
-  AC-5.
+  and
+  [tests/acceptance/context/test_context.py](../../../../tests/acceptance/context/test_context.py)
+  (`test_all_seven_warnings_come_in_exact_order`) assert the prior `--output`
+  `size_warning` behavior and are updated under AC-5.
