@@ -2,6 +2,7 @@
 """Tests of the shared post-edit hook script and harness hook configurations."""
 
 import json
+import shutil
 import stat
 import subprocess
 import sys
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from scripts import post_edit_hook as hook
+from tests.support import enter, git
 from tests.tooling.hooks import (
     POST_EDIT_SCRIPT,
     ROOT,
@@ -21,7 +23,11 @@ from tests.tooling.hooks import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from tests.sandbox import Sandbox
+
 DIAGNOSTIC = "error: .agents/wio/rules/docs/DOC001.md: bad rule"
+NEEDS_GIT = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+LAUNCHER = ROOT / "scripts" / "post-edit-hook.sh"
 
 
 class _FakeRunner:
@@ -218,22 +224,23 @@ def test_codex_hooks_config_wires_patch_edit_and_bash_to_shared_script() -> None
     assert command == "./scripts/post-edit-hook.sh codex"
 
 
-def test_python_edit_runs_per_file_checks_and_targeted_pytest(tmp_path: Path) -> None:
+def test_python_edit_runs_per_file_checks_and_targeted_pytest(
+    sandbox: Sandbox,
+) -> None:
     """Editing a repo module runs ruff, complexipy, pyrefly, and matching unit tests."""
     # Given a repo with a module and matching unit test whose checks fail
-    repo = tmp_path / "repo"
-    mod = repo / "src" / "wio" / "demo" / "mod.py"
-    unit = repo / "tests" / "unit" / "demo" / "test_mod.py"
+    mod = sandbox.root / "src" / "wio" / "demo" / "mod.py"
+    unit = sandbox.root / "tests" / "unit" / "demo" / "test_mod.py"
     mod.parent.mkdir(parents=True)
     unit.parent.mkdir(parents=True)
     mod.write_text("x = 1\n")
     unit.write_text("def test_ok() -> None:\n    assert True\n")
-    (repo / "pyproject.toml").write_text("[project]\nname = 'demo'\n")
+    (sandbox.root / "pyproject.toml").write_text("[project]\nname = 'demo'\n")
     runner = _FakeRunner(failing=frozenset({"ruff", "complexipy", "pyrefly", "pytest"}))
 
     # When `process_payload` runs in Claude mode for an edit to the module
     code, out, err = hook.process_payload(
-        "claude", {"tool_input": {"file_path": str(mod)}}, repo, runner
+        "claude", {"tool_input": {"file_path": str(mod)}}, sandbox.root, runner
     )
 
     # Then it exits 2, reports all four diagnostics, and targeted the matching unit test
@@ -250,19 +257,18 @@ def test_python_edit_runs_per_file_checks_and_targeted_pytest(tmp_path: Path) ->
 
 
 def test_editing_unit_test_file_runs_targeted_pytest_on_that_file(
-    tmp_path: Path,
+    sandbox: Sandbox,
 ) -> None:
     """Editing a non-packaging test file runs targeted `pytest` on that file."""
     # Given a unit test file inside the repository and a failing `pytest` runner
-    repo = tmp_path / "repo"
-    unit = repo / "tests" / "unit" / "test_demo.py"
+    unit = sandbox.root / "tests" / "unit" / "test_demo.py"
     unit.parent.mkdir(parents=True)
     unit.write_text("def test_demo() -> None:\n    assert False\n")
     runner = _FakeRunner(failing=frozenset({"pytest"}))
 
     # When `process_payload` runs on that test file
     code, out, err = hook.process_payload(
-        "claude", {"tool_input": {"file_path": str(unit)}}, repo, runner
+        "claude", {"tool_input": {"file_path": str(unit)}}, sandbox.root, runner
     )
 
     # Then it exits 2 with `[pytest]` diagnostics targeting the edited test file
@@ -274,18 +280,16 @@ def test_editing_unit_test_file_runs_targeted_pytest_on_that_file(
     )
 
 
-def test_markdown_edit_reports_remaining_rumdl_diagnostics(tmp_path: Path) -> None:
+def test_markdown_edit_reports_remaining_rumdl_diagnostics(sandbox: Sandbox) -> None:
     """Editing a Markdown file inside the repo surfaces unfixable `rumdl` errors."""
     # Given a Markdown file inside the repository and a failing `rumdl` check
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    doc = repo / "notes.md"
+    doc = sandbox.root / "notes.md"
     doc.write_text("# Title\n\n### Skipped\n")
     runner = _FakeRunner(failing=frozenset({"rumdl"}))
 
     # When `process_payload` runs in Antigravity mode
     code, out, err = hook.process_payload(
-        "antigravity", {"toolCall": {"args": {"Path": str(doc)}}}, repo, runner
+        "antigravity", {"toolCall": {"args": {"Path": str(doc)}}}, sandbox.root, runner
     )
 
     # Then Antigravity exits 0 with the `rumdl` diagnostic in `overwriteResult`
@@ -295,12 +299,12 @@ def test_markdown_edit_reports_remaining_rumdl_diagnostics(tmp_path: Path) -> No
     assert "MD001" in result["overwriteResult"]
 
 
-def test_file_outside_repo_skips_per_file_checks(tmp_path: Path) -> None:
+def test_file_outside_repo_skips_per_file_checks(
+    sandbox: Sandbox, tmp_path: Path
+) -> None:
     """Files outside the repository root are not formatted or checked."""
     # Given a Python file outside the repository directory
-    repo = tmp_path / "repo"
     outside = tmp_path / "outside"
-    repo.mkdir()
     outside.mkdir()
     external = outside / "scratch.py"
     external.write_text("x = 1  # noqa: F401\n")
@@ -308,7 +312,7 @@ def test_file_outside_repo_skips_per_file_checks(tmp_path: Path) -> None:
 
     # When `process_payload` runs for that external file
     code, out, err = hook.process_payload(
-        "claude", {"tool_input": {"file_path": str(external)}}, repo, runner
+        "claude", {"tool_input": {"file_path": str(external)}}, sandbox.root, runner
     )
 
     # Then it exits silently without invoking any linter or suppression check
@@ -324,18 +328,16 @@ def test_file_outside_repo_skips_per_file_checks(tmp_path: Path) -> None:
     ],
     ids=["noqa", "type-ignore", "pyrefly-ignore"],
 )
-def test_new_suppression_comment_is_reported(tmp_path: Path, line: str) -> None:
+def test_new_suppression_comment_is_reported(sandbox: Sandbox, line: str) -> None:
     """New `# noqa`, `# type: ignore`, and `# pyrefly: ignore` comments are flagged."""
     # Given a new Python file inside the repo with a suppression comment
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    target = repo / "sample.py"
+    target = sandbox.root / "sample.py"
     target.write_text(line)
     runner = _FakeRunner()
 
     # When `process_payload` runs on that file
     code, out, err = hook.process_payload(
-        "claude", {"tool_input": {"file_path": str(target)}}, repo, runner
+        "claude", {"tool_input": {"file_path": str(target)}}, sandbox.root, runner
     )
 
     # Then it reports the new suppression citing `python.PYT005`
@@ -346,13 +348,11 @@ def test_new_suppression_comment_is_reported(tmp_path: Path, line: str) -> None:
 
 
 def test_preexisting_suppression_and_multiline_strings_are_not_flagged(
-    tmp_path: Path,
+    sandbox: Sandbox,
 ) -> None:
     """Committed suppressions and string literals do not trigger warnings."""
     # Given a tracked file with a committed suppression on line 1 and added lines 2-5
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    target = repo / "tracked.py"
+    target = sandbox.root / "tracked.py"
     target.write_text(
         "a = 1  # noqa: F401\n"
         'msg = "ignore # noqa: F401 in string"\n'
@@ -368,7 +368,7 @@ def test_preexisting_suppression_and_multiline_strings_are_not_flagged(
 
     # When `process_payload` runs on that tracked file
     code, out, err = hook.process_payload(
-        "claude", {"tool_input": {"file_path": str(target)}}, repo, runner
+        "claude", {"tool_input": {"file_path": str(target)}}, sandbox.root, runner
     )
 
     # Then neither the committed suppression nor quoted strings are flagged
@@ -417,18 +417,16 @@ def test_preexisting_suppression_and_multiline_strings_are_not_flagged(
     ],
 )
 def test_shell_edit_commands_run_checks_and_suppression_guard(
-    tmp_path: Path, command: str
+    sandbox: Sandbox, command: str
 ) -> None:
     """Shell file-editing commands trigger per-file checks and suppression guard."""
     # Given a repo file modified by a shell editing command adding a suppression
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    (repo / "edited.py").write_text("x = 1  # noqa: F401\n")
+    (sandbox.root / "edited.py").write_text("x = 1  # noqa: F401\n")
     runner = _FakeRunner(failing=frozenset({"ruff"}))
 
     # When `process_payload` runs on that shell command in Claude mode
     code, out, err = hook.process_payload(
-        "claude", {"tool_input": {"command": command}}, repo, runner
+        "claude", {"tool_input": {"command": command}}, sandbox.root, runner
     )
 
     # Then both the suppression guard and per-file lint diagnostics are reported
@@ -440,12 +438,11 @@ def test_shell_edit_commands_run_checks_and_suppression_guard(
 
 
 def test_python_c_dynamic_path_falls_back_to_git_modified_files(
-    tmp_path: Path,
+    sandbox: Sandbox,
 ) -> None:
     """A `python -c` edit with a constructed path still checks git-changed files."""
     # Given a git repo where `python3 -c` wrote `sub/edited.py` via joined parts
-    repo = tmp_path / "repo"
-    target = repo / "sub" / "edited.py"
+    target = sandbox.root / "sub" / "edited.py"
     target.parent.mkdir(parents=True)
     target.write_text("x = 1  # noqa: F401\n")
     cmd = (
@@ -460,7 +457,10 @@ def test_python_c_dynamic_path_falls_back_to_git_modified_files(
 
     # When `process_payload` runs in Antigravity mode
     code, out, err = hook.process_payload(
-        "antigravity", {"toolCall": {"args": {"CommandLine": cmd}}}, repo, runner
+        "antigravity",
+        {"toolCall": {"args": {"CommandLine": cmd}}},
+        sandbox.root,
+        runner,
     )
 
     # Then the git fallback discovers `sub/edited.py` and reports diagnostics
@@ -508,20 +508,18 @@ def test_python_c_dynamic_path_falls_back_to_git_modified_files(
     ],
 )
 def test_non_edit_shell_commands_exit_silently_without_invoking_tools(
-    tmp_path: Path, command: str
+    sandbox: Sandbox, command: str
 ) -> None:
     """Non-edit shell commands short-circuit without invoking any tool."""
     # Given a repo with a Python file and a non-edit shell command payload
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    (repo / "sample.py").write_text("x = 1  # noqa: F401\n")
+    (sandbox.root / "sample.py").write_text("x = 1  # noqa: F401\n")
     runner = _FakeRunner(failing=frozenset({"ruff"}))
 
     # When `process_payload` runs in Antigravity mode on that command
     code, out, err = hook.process_payload(
         "antigravity",
         {"toolCall": {"args": {"CommandLine": command}}},
-        repo,
+        sandbox.root,
         runner,
     )
 
@@ -708,3 +706,95 @@ def test_post_edit_script_defaults_uv_to_offline_no_sync(tmp_path: Path) -> None
     # Then it exits 0 and invokes `uv` with both offline/no-sync defaults enabled
     assert done.returncode == 0
     assert recorded.read_text().strip() == "1 1"
+
+
+@NEEDS_GIT
+@pytest.mark.slow
+def test_real_git_suppression_guard_checks_only_added_lines(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Against real `git`, suppression detection ignores committed lines."""
+    # Given a git repository in the sandbox with a committed suppression on line 1
+    git(sandbox, "init", "-q", check=True)
+    target = sandbox.root / "tracked.py"
+    target.write_text("a = 1  # noqa: F401\n")
+    git(sandbox, "add", "tracked.py", check=True)
+    git(sandbox, "commit", "-qm", "init", check=True)
+    enter(sandbox, monkeypatch)
+
+    # When a clean line and a multiline docstring containing `# type: ignore` are added,
+    # and then a real `# pyrefly: ignore` comment is appended
+    target.write_text('a = 1  # noqa: F401\ndoc = """\n    # type: ignore[misc]\n"""\n')
+    clean = hook.check_suppressions(target, sandbox.root, hook.run_subprocess)
+    target.write_text(
+        'a = 1  # noqa: F401\ndoc = """\n    # type: ignore[misc]\n"""\n'
+        "b = 2  # pyrefly: ignore [bad-return]\n"
+    )
+    flagged = hook.check_suppressions(target, sandbox.root, hook.run_subprocess)
+
+    # Then only the newly added real suppression comment is reported
+    assert clean is None
+    assert flagged is not None
+    assert "b = 2  # pyrefly: ignore [bad-return]" in flagged
+    assert "a = 1  # noqa: F401" not in flagged
+
+
+@NEEDS_GIT
+@pytest.mark.slow
+def test_real_git_shell_edit_fallback_discovers_modified_and_untracked_files(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Against real `git`, dynamic shell edits fall back to modified and new files."""
+    # Given a sandboxed git repo with a modified tracked file and an untracked file
+    git(sandbox, "init", "-q", check=True)
+    tracked = sandbox.root / "mod.py"
+    tracked.write_text("x = 1\n")
+    git(sandbox, "add", "mod.py", check=True)
+    git(sandbox, "commit", "-qm", "init", check=True)
+    tracked.write_text("x = 2\n")
+    created = sandbox.root / "sub" / "new.py"
+    created.parent.mkdir()
+    created.write_text("y = 3\n")
+    enter(sandbox, monkeypatch)
+    cmd = (
+        "python3 -c 'from pathlib import Path; "
+        '(Path("sub") / "new.py").write_text("y = 3\\n")\''
+    )
+
+    # When `extract_shell_edit_paths` runs against real `git`
+    found = hook.extract_shell_edit_paths(
+        {"tool_input": {"command": cmd}}, sandbox.root, hook.run_subprocess
+    )
+
+    # Then both the modified tracked file and untracked file are discovered
+    assert set(found) == {str(tracked), str(created)}
+
+
+@pytest.mark.slow
+def test_launcher_runs_under_minimal_path_in_sandbox(sandbox: Sandbox) -> None:
+    """The POSIX launcher prefers `.venv/bin/python` even under `PATH=/usr/bin:/bin`."""
+    # Given a sandboxed repo with a file containing a suppression and a minimal PATH
+    target = sandbox.root / "edited.py"
+    target.write_text("x = 1  # noqa: F401\n")
+    env = {**sandbox.env, "PATH": "/usr/bin:/bin"}
+    cmd = 'python3 -c \'from pathlib import Path; Path("edited.py").write_text("x")\''
+    payload = json.dumps(
+        {"cwd": str(sandbox.root), "toolCall": {"args": {"CommandLine": cmd}}}
+    )
+
+    # When the launcher executes in Antigravity mode under minimal PATH
+    done = subprocess.run(
+        [str(LAUNCHER), "antigravity"],
+        input=payload,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+        cwd=ROOT / ".agents",
+    )
+
+    # Then it exits 0 with valid JSON reporting the suppression comment
+    assert (done.returncode, done.stderr) == (0, "")
+    report = json.loads(done.stdout)["overwriteResult"]
+    assert "[suppression]" in report
+    assert "python.PYT005" in report

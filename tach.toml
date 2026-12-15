@@ -233,4 +233,13 @@ depends_on = [
 # and the test setup, such as the channel marker of the acceptance tests.
 [[modules]]
 path = "tests.tooling"
-depends_on = ["scripts", "tests.acceptance", "wio.cli", "wio.describe", "wio.models", "wio.trailers"]
+depends_on = [
+    "scripts",
+    "tests.acceptance",
+    "tests.sandbox",
+    "tests.support",
+    "wio.cli",
+    "wio.describe",
+    "wio.models",
+    "wio.trailers",
+]
