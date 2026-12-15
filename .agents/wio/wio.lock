@@ -2,7 +2,7 @@ version = 1
 
 [config]
 path = ".agents/wio/config.toml"
-sha256 = "a23c4add0d9e3cb178c492bb1ff40f1a038e91f97a1f8bb0c1375440386d41a0"
+sha256 = "a5fe865379042e37623cf95e57c51f8a270860a69da8887f88e2705352b6ab79"
 
 [[templates]]
 name = "feature.draft"
@@ -12,7 +12,7 @@ sha256 = "03747ec70920d99173baebcf883bbaf90831aab60bd43d83781c8ce2976fdd8b"
 [[templates]]
 name = "feature.leaf"
 path = ".agents/wio/templates/feature.leaf.md"
-sha256 = "a72fcfe5b4cfc220992575cf46ecb87ad55f3047433a30744c0a23069b54167d"
+sha256 = "bf6905383c1efb9645396c30cb8f182359296e4a198ee82e43991abb47cbe4dd"
 
 [[templates]]
 name = "feature.parent"

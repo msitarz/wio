@@ -61,14 +61,17 @@ the `contract` root so they receive the `contracts` and `writing` rulesets.
 
 ## 4. Delivering a Work
 
-### Typed boundaries for a leaf
+### Delivery pipelines
 
-A leaf's `deliver` pipeline runs `architecture` → `architecture-review` →
-`wiring` → `wiring-review` → `implementation` → `implementation-review`,
-catching boundary mistakes before implementation starts. A parent runs
-`integration` → `system-review`. Both then run `promote-describe` →
-`describe-review` → `promote-docs` → `docs-review` → `confirm`, with `confirm`
-subject to automatic bypass.
+A leaf defaults to `typed-boundary` (`architecture` → `architecture-review` →
+`wiring` → `wiring-review` → `implementation` → `implementation-review`),
+catching boundary mistakes before implementation starts. For small, declarative,
+or single-boundary leaves that introduce no new module boundaries or `.pyi`
+stubs, override `[actions]` in the contract with `deliver = "direct"` to go
+straight to `implementation` → `implementation-review`. A parent runs
+`integrate` (`integration` → `system-review`). Every delivery preset ends with
+`promote-describe` → `describe-review` → `promote-docs` → `docs-review` →
+`confirm`, with `confirm` subject to automatic bypass.
 
 ### Keeping CLI guidance current
 

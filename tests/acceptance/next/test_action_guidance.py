@@ -426,7 +426,7 @@ def _stage_fixture(stage: dict[str, object]) -> dict[str, object]:
 
 
 @pytest.mark.channels(Channel.CLI)
-@pytest.mark.parametrize("preset", ["typed-boundary", "integrate"])
+@pytest.mark.parametrize("preset", ["typed-boundary", "direct", "integrate"])
 @pytest.mark.parametrize("auto", [True, False])
 def test_retirement_follows_delivery_completion(
     wio: Wio, sandbox: Sandbox, preset: str, *, auto: bool
@@ -462,7 +462,7 @@ def test_retirement_follows_delivery_completion(
 
 
 @pytest.mark.channels(Channel.CLI)
-@pytest.mark.parametrize("preset", ["typed-boundary", "integrate"])
+@pytest.mark.parametrize("preset", ["typed-boundary", "direct", "integrate"])
 def test_failed_docs_review_retains_contract_and_drops_preview(
     wio: Wio, sandbox: Sandbox, preset: str
 ) -> None:
