@@ -4,19 +4,85 @@
 import re
 import subprocess
 import tomllib
+from collections import defaultdict
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.tooling.own import ROOT, SCRIPT, hash_files
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 pytestmark = pytest.mark.slow
 
 TEMPLATES = ROOT / ".agents" / "wio" / "templates"
-NAMES = tuple(sorted(path.stem for path in TEMPLATES.glob("*.md")))
 _CONFIG = tomllib.loads((ROOT / ".agents" / "wio" / "config.toml").read_text("utf-8"))
 KINDS: dict[str, str] = _CONFIG["templates"]["kinds"]
-SAMPLE_KIND, SAMPLE_ENTRY = next(iter(KINDS.items()))
-SAMPLE_TEMPLATE = NAMES[-1]
+
+
+def _template_block(path: Path) -> dict[str, object]:
+    """Read and decode one template file's leading metadata TOML block.
+
+    Args:
+        path: Path to the template Markdown file.
+
+    Returns:
+        Decoded metadata mapping from either a comment or TOML frontmatter block.
+    """
+    text = path.read_text(encoding="utf-8")
+    if text.startswith("<!-- wio\n"):
+        raw = text.removeprefix("<!-- wio\n").split("\n-->\n", maxsplit=1)[0]
+    else:
+        raw = text.removeprefix("+++\n").split("\n+++\n", maxsplit=1)[0]
+    return tomllib.loads(raw)
+
+
+def _templates_by_kind() -> dict[str, list[str]]:
+    """Group repository template stems by declared metadata `kind`, sorted by both."""
+    grouped: dict[str, list[str]] = defaultdict(list)
+    for path in sorted(TEMPLATES.rglob("*.md"), key=lambda item: item.stem):
+        kind = str(_template_block(path)["kind"])
+        grouped[kind].append(path.stem)
+    return {kind: grouped[kind] for kind in sorted(grouped)}
+
+
+def _parse_listing(stdout: str) -> dict[str, list[tuple[str, str]]]:
+    """Parse `wio templates list` text output into `{kind: [(name, line)]}`.
+
+    Args:
+        stdout: Standard output emitted by `wio templates list`.
+
+    Returns:
+        Ordered mapping from each kind header to `(template_name, raw_line)`
+        pairs, ignoring description lines indented by four spaces.
+    """
+    grouped: dict[str, list[tuple[str, str]]] = {}
+    current: str | None = None
+    for line in stdout.splitlines():
+        if line and not line.startswith(" "):
+            current = line.strip()
+            grouped[current] = []
+        elif (
+            current is not None and line.startswith("  ") and not line.startswith("   ")
+        ):
+            name = line.split(maxsplit=1)[0]
+            grouped[current].append((name, line))
+    return grouped
+
+
+def _assert_kind_group(
+    rows: list[tuple[str, str]], expected_names: list[str], entry: str | None
+) -> None:
+    """Assert one listed kind group matches its expected template order and entry."""
+    assert [name for name, _ in rows] == expected_names
+    marked = [name for name, row in rows if "[entry]" in row]
+    assert marked == ([entry] if entry is not None else [])
+
+
+TEMPLATES_BY_KIND = _templates_by_kind()
+NAMES = tuple(sorted(name for names in TEMPLATES_BY_KIND.values() for name in names))
+SAMPLE_TEMPLATE = NAMES[0]
 
 
 def test_the_repository_lists_its_templates_by_their_files() -> None:
@@ -32,15 +98,12 @@ def test_the_repository_lists_its_templates_by_their_files() -> None:
         check=False,
     )
 
-    # Then it lists every template file and marks the configured entry
-    lines = done.stdout.splitlines()
-    names = [
-        line.split()[0] for line in lines if line.startswith("  ") and line[2] != " "
-    ]
+    # Then it groups every template file by kind and marks each configured entry
+    listed = _parse_listing(done.stdout)
     assert NAMES
-    assert lines[0] == SAMPLE_KIND
-    assert lines[1].split()[:2] == [SAMPLE_ENTRY, "[entry]"]
-    assert names == list(NAMES)
+    assert list(listed) == list(TEMPLATES_BY_KIND)
+    for kind, expected_names in TEMPLATES_BY_KIND.items():
+        _assert_kind_group(listed[kind], expected_names, KINDS.get(kind))
     assert (done.returncode, done.stderr) == (0, "")
 
 
@@ -48,11 +111,10 @@ def test_the_repository_lists_its_templates_by_their_files() -> None:
 def test_a_template_of_the_repository_has_no_name_key(name: str) -> None:
     """AC-7: the file names the template, so its block has no `name` key."""
     # Given the block of a template of this repository
-    text = (TEMPLATES / f"{name}.md").read_text(encoding="utf-8")
-    block = text.removeprefix("<!-- wio\n").split("\n-->\n", maxsplit=1)[0]
+    (path,) = TEMPLATES.rglob(f"{name}.md")
 
     # When the block is read as TOML
-    data = tomllib.loads(block)
+    data = _template_block(path)
 
     # Then it has no `name` key
     assert "name" not in data
@@ -77,19 +139,20 @@ def _wio(*arguments: str) -> tuple[str, str, int]:
     return done.stdout, done.stderr, done.returncode
 
 
-def test_the_repository_lists_the_configured_kind_with_its_entry() -> None:
+@pytest.mark.parametrize(("kind", "entry"), sorted(KINDS.items()))
+def test_the_repository_lists_the_configured_kind_with_its_entry(
+    kind: str, entry: str
+) -> None:
     """Parent AC-3: `list --kind <kind>` shows the kind's templates and entry."""
     # Given this repository and a configured template kind
 
     # When `wio templates list --kind <kind>` runs
-    out, err, code = _wio("list", "--kind", SAMPLE_KIND)
+    out, err, code = _wio("list", "--kind", kind)
 
-    # Then it lists the configured entry marked `[entry]` and all templates of the kind
-    lines = out.splitlines()
-    names = [line.split()[0] for line in lines if line.startswith("  ")]
-    expected = [name for name in NAMES if name.startswith(f"{SAMPLE_KIND}.")]
-    assert lines[1].split()[:2] == [SAMPLE_ENTRY, "[entry]"]
-    assert [name for name in names if name.startswith(f"{SAMPLE_KIND}.")] == expected
+    # Then it lists all templates of the kind and marks the configured entry
+    listed = _parse_listing(out)
+    assert list(listed) == [kind]
+    _assert_kind_group(listed[kind], TEMPLATES_BY_KIND[kind], entry)
     assert (err, code) == ("", 0)
 
 
