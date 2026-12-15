@@ -61,7 +61,7 @@ def find_hook(check: str) -> dict[str, object]:
 
     Returns:
         The one hook whose script runs it, after asserting that it is the only
-        one and that it runs after `Edit`, `Write` and `MultiEdit`.
+        one and that it runs after `Edit`, `Write`, `MultiEdit` and `Bash`.
     """
     settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
     found = [
@@ -72,7 +72,7 @@ def find_hook(check: str) -> dict[str, object]:
     ]
     assert len(found) == 1
     matcher, hook = found[0]
-    assert set(matcher.split("|")) == {"Edit", "Write", "MultiEdit"}
+    assert set(matcher.split("|")) == {"Edit", "Write", "MultiEdit", "Bash"}
     topic = check.removeprefix("uv run wio ").removesuffix(" check")
     assert f"run_wio_check {topic}" in POST_EDIT_SCRIPT.read_text()
     return hook
