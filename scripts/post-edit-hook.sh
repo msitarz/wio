@@ -4,11 +4,12 @@
 # Usage: scripts/post-edit-hook.sh <claude|codex|antigravity>
 #
 # Reads the harness's PostToolUse JSON payload from stdin, auto-formats edited
-# Python and Markdown files (including in-place `sed` edits), runs fast per-file
-# checks (`ruff`, `complexipy`, `pyrefly`, targeted `pytest`, `rumdl`, new
-# lint/type suppression detection), and runs matching wio checks (`config`,
-# `rules`, `templates`, `contracts`). Reports issues using each harness's native
-# protocol:
+# Python and Markdown files (including shell edits via `sed`/`gsed`,
+# `awk`/`gawk`, `perl`, `sd`, `python -c`, `tee`, `mv`, `cp`, or redirection),
+# runs fast per-file checks (`ruff`, `complexipy`, `pyrefly`, targeted `pytest`,
+# `rumdl`, new lint/type suppression detection), and runs matching wio checks
+# (`config`, `rules`, `templates`, `contracts`). Reports issues using each
+# harness's native protocol:
 #   - antigravity: prints JSON (`{}` or `{"overwriteResult": "..."}`) and exits 0.
 #   - claude/codex: writes diagnostics to stderr and exits 2 (exit 0 on pass).
 
@@ -66,12 +67,127 @@ extract_shell_command() {
   ' 2>/dev/null || true
 }
 
-is_inplace_sed() {
-  printf '%s\n' "$1" | grep -Eq '(^|[;&|(])[[:space:]]*sed[[:space:]]+([^;&|]*[[:space:]])?(-[[:alpha:]]*i([[:space:]'"'"'".=]|$)|--in-place([[:space:]=]|$))'
+has_unquoted_redirection() {
+  printf '%s\n' "$1" | awk '
+    BEGIN { found = 0 }
+    {
+      s = $0
+      n = length(s)
+      q = ""
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
+        if (q != "") {
+          if (q == "\"" && c == "\\" && i < n) {
+            i++
+          } else if (c == q) {
+            q = ""
+          }
+        } else if (c == "'"'"'" || c == "\"") {
+          q = c
+        } else if (c == "\\" && i < n) {
+          i++
+        } else if (c == ">") {
+          if (i < n && substr(s, i + 1, 1) == ">") {
+            i++
+          }
+          if (i < n && substr(s, i + 1, 1) == "&") {
+            continue
+          }
+          j = i + 1
+          while (j <= n && substr(s, j, 1) ~ /[ \t]/) {
+            j++
+          }
+          target = ""
+          tq = ""
+          while (j <= n) {
+            tc = substr(s, j, 1)
+            if (tq != "") {
+              if (tc == tq) {
+                tq = ""
+              } else {
+                target = target tc
+              }
+            } else if (tc == "'"'"'" || tc == "\"") {
+              tq = tc
+            } else if (tc ~ /[ \t\r\n;|&()<>]/) {
+              break
+            } else {
+              target = target tc
+            }
+            j++
+          }
+          if (target != "" && target !~ /^\/dev\//) {
+            found = 1
+            exit 0
+          }
+        }
+      }
+    }
+    END { exit(found ? 0 : 1) }
+  '
 }
 
-tokenize_shell_command() {
+is_python_file_edit() {
+  printf '%s\n' "$1" | grep -Eq '(^|[;&|(])[[:space:]]*(uv[[:space:]]+run[[:space:]]+([^;&|]*[[:space:]])?)?python([0-9.]*)?[[:space:]]+' \
+    && printf '%s\n' "$1" | grep -Eq '(\.write_text\(|\.write_bytes\(|\.write\(|\.writelines\(|open\([^)]*['"'"'"][wax]|open\([^)]*mode=['"'"'"][wax]|open\([^)]*['"'"'"]r\+|os\.replace\(|shutil\.(move|copy)|fileinput|inplace[[:space:]]*=[[:space:]]*True)'
+}
+
+is_shell_edit_command() {
+  flat=$(printf '%s' "$1" | tr '\n' ' ')
+  # In-place sed / gsed
+  if printf '%s\n' "$flat" | grep -Eq '(^|[;&|(])[[:space:]]*g?sed[[:space:]]+([^;&|]*[[:space:]])?(-[[:alpha:]]*i([[:space:]'"'"'".=]|$)|--in-place([[:space:]=]|$))'; then
+    return 0
+  fi
+  # In-place awk / gawk
+  if printf '%s\n' "$flat" | grep -Eq '(^|[;&|(])[[:space:]]*g?awk[[:space:]]+([^;&|]*[[:space:]])?(-i[[:space:]]*inplace|--include[[:space:]=]inplace)([^[:alnum:]_]|$)'; then
+    return 0
+  fi
+  # In-place perl
+  if printf '%s\n' "$flat" | grep -Eq '(^|[;&|(])[[:space:]]*perl[[:space:]]+([^;&|]*[[:space:]])?-[[:alpha:]]*i([[:space:]'"'"'".=]|$)'; then
+    return 0
+  fi
+  # In-place sd (excluding preview mode)
+  if printf '%s\n' "$flat" | grep -Eq '(^|[;&|(])[[:space:]]*sd[[:space:]]+' \
+    && ! printf '%s\n' "$flat" | grep -Eq '(^|[;&|(])[[:space:]]*sd[[:space:]]+([^;&|]*[[:space:]])?(-[[:alpha:]]*p|--preview)([^[:alnum:]_-]|$)'; then
+    return 0
+  fi
+  # Python one-liners or heredocs writing files
+  if is_python_file_edit "$flat"; then
+    return 0
+  fi
+  # tee, mv, cp at command boundary
+  if printf '%s\n' "$flat" | grep -Eq '(^|[;&|(])[[:space:]]*(tee|mv|cp)[[:space:]]+'; then
+    return 0
+  fi
+  # Unquoted output redirection (> or >>) to a non-/dev/ file
+  has_unquoted_redirection "$1"
+}
+
+extract_candidate_tokens() {
   printf '%s\n' "$1" | awk '
+    function emit_inner_quotes(str,   m, k, ch, iq, buf) {
+      m = length(str)
+      iq = ""
+      buf = ""
+      for (k = 1; k <= m; k++) {
+        ch = substr(str, k, 1)
+        if (iq != "") {
+          if (ch == "\\" && k < m) {
+            k++
+            buf = buf substr(str, k, 1)
+          } else if (ch == iq) {
+            if (buf != "") print buf
+            buf = ""
+            iq = ""
+          } else {
+            buf = buf ch
+          }
+        } else if (ch == "'"'"'" || ch == "\"") {
+          iq = ch
+          buf = ""
+        }
+      }
+    }
     {
       s = $0
       n = length(s)
@@ -94,9 +210,10 @@ tokenize_shell_command() {
         } else if (c == "'"'"'" || c == "\"") {
           q = c
           in_tok = 1
-        } else if (c ~ /[ \t\r\n;|&()]/) {
+        } else if (c ~ /[ \t\r\n;|&()<>]/) {
           if (in_tok) {
             print tok
+            emit_inner_quotes(tok)
             tok = ""
             in_tok = 0
           }
@@ -110,33 +227,43 @@ tokenize_shell_command() {
         }
         i++
       }
-      if (in_tok) print tok
+      if (in_tok) {
+        print tok
+        emit_inner_quotes(tok)
+      }
     }
   '
 }
 
-extract_sed_paths() {
+is_checkable_file() {
+  case "$1" in
+    *.py|*.pyi|*.md|*/.agents/wio/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+extract_shell_edit_paths() {
   case "$payload" in
-    *sed*) ;;
+    *sed*|*awk*|*perl*|*python*|*sd*|*tee*|*\>*|*mv*|*cp*) ;;
     *) return 0 ;;
   esac
 
   shell_cmd=$(extract_shell_command)
   [ -n "$shell_cmd" ] || return 0
-  is_inplace_sed "$shell_cmd" || return 0
+  is_shell_edit_command "$shell_cmd" || return 0
 
   found_tokens=""
-  tokens=$(tokenize_shell_command "$shell_cmd")
+  tokens=$(extract_candidate_tokens "$shell_cmd")
   while IFS= read -r tok; do
     [ -n "$tok" ] || continue
     case "$tok" in
-      sed|-*) continue ;;
+      -*) continue ;;
     esac
     case "$tok" in
       /*) candidate="$tok" ;;
       *) candidate="$PWD/$tok" ;;
     esac
-    if [ -f "$candidate" ]; then
+    if [ -f "$candidate" ] && is_checkable_file "$candidate" && is_in_repo "$candidate"; then
       if [ -n "$found_tokens" ]; then
         found_tokens=$(printf '%s\n%s' "$found_tokens" "$candidate")
       else
@@ -153,9 +280,15 @@ EOF
   fi
 
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    git diff --name-only 2>/dev/null | while IFS= read -r rel; do
+    {
+      git diff --name-only 2>/dev/null
+      git ls-files --others --exclude-standard 2>/dev/null
+    } | awk '!seen[$0]++' | while IFS= read -r rel; do
       [ -n "$rel" ] || continue
-      printf '%s/%s\n' "$repo_root" "$rel"
+      candidate="$repo_root/$rel"
+      if [ -f "$candidate" ] && is_checkable_file "$candidate"; then
+        printf '%s\n' "$candidate"
+      fi
     done
   fi
 }
@@ -330,7 +463,7 @@ check_contracts=0
 
 paths=$(extract_paths)
 if [ -z "$paths" ]; then
-  paths=$(extract_sed_paths)
+  paths=$(extract_shell_edit_paths)
 fi
 
 if [ -n "$paths" ]; then
