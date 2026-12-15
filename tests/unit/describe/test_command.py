@@ -5,11 +5,14 @@ import argparse
 import io
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TextIO
 
 import pytest
 
-from wio.describe import DescribeCommand, describe
+from tests.fakes import FakeEnvironment
+from tests.unit.fakes import ROOT, FakeDirectories, FakeRepository, MemoryFileSystem
+from wio.describe import DescribeCommand, DescribeServices, describe
 from wio.errors import WioError
 
 
@@ -82,3 +85,57 @@ def test_describe_command_raises_wio_error_on_unknown_command() -> None:
         DescribeCommand().run(args, fake_io)
 
     # Then WioError is raised for the CLI dispatcher to exit 2
+
+
+def test_describe_command_supports_examples_and_delivery_services() -> None:
+    """`DescribeCommand` handles `--example`, `--output`, `--inline`, and threshold."""
+    # Given DescribeCommand wired with fake DescribeServices in a harness environment
+    files = MemoryFileSystem()
+    services = DescribeServices(
+        repository=FakeRepository(top=None),
+        files=files,
+        environment=FakeEnvironment(ROOT, {"CLAUDE_CODE_SESSION_ID": "s1"}),
+        directories=FakeDirectories(home=Path("/home/wio"), temporary=Path("/tmp")),
+    )
+    cmd = DescribeCommand(services)
+    ex_io, ex_out = _stdio()
+    ex_json_io, ex_json_out = _stdio()
+    cmd_ex_io, cmd_ex_out = _stdio()
+    cmd_ex_json_io, cmd_ex_json_out = _stdio()
+    harness_io, harness_out = _stdio()
+    inline_io, inline_out = _stdio()
+    out_file_io, out_file_out = _stdio()
+
+    # When running with --example, harness threshold, --inline, and --output
+    assert cmd.run(_parse(["--example", "--inline"]), ex_io) == 0
+    assert cmd.run(_parse(["--example", "--json", "--inline"]), ex_json_io) == 0
+    assert cmd.run(_parse(["init", "--example"]), cmd_ex_io) == 0
+    assert cmd.run(_parse(["init", "--example", "--json"]), cmd_ex_json_io) == 0
+    assert cmd.run(_parse(["config"]), harness_io) == 0
+    assert cmd.run(_parse(["config", "--inline"]), inline_io) == 0
+    assert cmd.run(_parse(["init", "--output", "init.txt"]), out_file_io) == 0
+
+    # Then examples appear when requested and delivery targets match the rules
+    assert "Examples:" in ex_out.getvalue()
+    assert json.loads(ex_json_out.getvalue())["examples"]
+    assert "Examples:" in cmd_ex_out.getvalue()
+    assert json.loads(cmd_ex_json_out.getvalue())["examples"]
+    written_path = harness_out.getvalue().strip()
+    assert written_path.startswith("/tmp/wio/describe/config-")
+    assert Path(written_path) in files.files
+    assert "wio config -" in inline_out.getvalue()
+    assert out_file_out.getvalue() == "init.txt\n"
+    assert Path("init.txt") in files.files
+
+
+def test_describe_command_without_services_rejects_output_flag() -> None:
+    """`DescribeCommand()` without services raises `WioError` on `--output`."""
+    # Given DescribeCommand constructed with no DescribeServices
+    fake_io, fake_out = _stdio()
+
+    # When run with --output
+    with pytest.raises(WioError, match="DescribeServices"):
+        DescribeCommand().run(_parse(["--output", "out.txt"]), fake_io)
+
+    # Then WioError is raised without writing stdout
+    assert fake_out.getvalue() == ""

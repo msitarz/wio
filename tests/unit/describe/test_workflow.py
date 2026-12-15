@@ -83,6 +83,8 @@ def test_describe_engine_workflow_covers_bootstrap_loop_boundaries_and_gates() -
         "rulesets",
         "roots",
         "wio lock",
+        "--example",
+        "$TMPDIR/wio/describe/",
     ):
         assert term in steps["Bootstrap"]
     for term in (

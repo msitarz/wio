@@ -79,7 +79,9 @@ class UsageSurface:
 _HELP_FLAGS = frozenset({"-h", "--help"})
 _OPTION = re.compile(r"(?<![^\s\[(])(--?[\w-]+)(?: (\[<[^>]+>\]|<[^>]+>))?(\]?\.\.\.)?")
 _POSITIONAL = re.compile(r"(?P<bracket>\[)?<([^>]+)>( \.\.\.)?(?(bracket)\])")
-_EXCLUSIVE_GROUP = re.compile(r"([\[(])([^\[\]()]*\|[^\[\]()]*)[\])]")
+_EXCLUSIVE_GROUP = re.compile(
+    r"([\[(])((?:[^\[\]()]|\[<[^>]+>\])*\|(?:[^\[\]()]|\[<[^>]+>\])*)[\])]"
+)
 _POSITIONAL_LABELS: dict[tuple[str, tuple[str, ...], str], str] = {
     ("contracts", ("show",), "id-or-path"): "work",
     ("rules", ("show",), "rule-id"): "reference",
@@ -563,6 +565,7 @@ def test_parser_sync_reports_drift_in_both_directions() -> None:
         ),
         ("log", "--result <r>", "[--result <r>]", "flag shape for --result"),
         ("rules", " | ", "] [", "mutually exclusive groups"),
+        ("describe", " | ", "] [", "mutually exclusive groups"),
     ],
 )
 def test_parser_sync_reports_argument_shape_drift(
