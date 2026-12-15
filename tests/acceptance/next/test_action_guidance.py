@@ -395,8 +395,8 @@ def test_invalidated_run_drops_available_handoff(wio: Wio) -> None:
     assert targeted["epilogs"] == [_DELIVER]
 
 
-def _setup_delivery_review(wio: Wio, preset: str) -> None:
-    """Reach docs-review with the repository's delivery stages and guidance."""
+def _setup_delivery_review(wio: Wio, preset: str) -> tuple[str, str]:
+    """Reach the final agent review with the repository's delivery guidance."""
     path = Path(__file__).resolve().parents[3] / _CONFIG_PATH
     source = tomllib.loads(path.read_text(encoding="utf-8"))
     pipeline = source["stage_presets"][preset]
@@ -411,9 +411,11 @@ def _setup_delivery_review(wio: Wio, preset: str) -> None:
         "works": {"defaults": {"actions": {"deliver": pipeline}}},
     }
     _setup(wio, tomli_w.dumps(config).encode())
-    for name in pipeline[: pipeline.index("docs-review")]:
+    final_review, redo_stage = pipeline[-2], pipeline[-3]
+    for name in pipeline[: pipeline.index(final_review)]:
         result = "pass" if stages[name].get("gate") else ""
         _record(wio, "deliver", name, result)
+    return final_review, redo_stage
 
 
 def _stage_fixture(stage: dict[str, object]) -> dict[str, object]:
@@ -426,24 +428,24 @@ def _stage_fixture(stage: dict[str, object]) -> dict[str, object]:
 
 
 @pytest.mark.channels(Channel.CLI)
-@pytest.mark.parametrize("preset", ["typed-boundary", "integrate"])
+@pytest.mark.parametrize("preset", ["typed-boundary", "direct", "minimal", "integrate"])
 @pytest.mark.parametrize("auto", [True, False])
 def test_retirement_follows_delivery_completion(
     wio: Wio, sandbox: Sandbox, preset: str, *, auto: bool
 ) -> None:
     """AC-7: Handoff is previewed before retirement in either confirmation mode."""
-    # Given the repository's delivery pipeline awaiting docs-review
-    _setup_delivery_review(wio, preset)
+    # Given the repository's delivery pipeline awaiting its final agent review
+    final_review, _ = _setup_delivery_review(wio, preset)
     if auto:
         sandbox.env["WIO_AUTO"] = "1"
 
     # When a successful delivery reaches its completion commit
     _, review = _both_json(wio)
     if not auto:
-        _record(wio, "deliver", "docs-review", "pass")
+        _record(wio, "deliver", final_review, "pass")
         assert (sandbox.root / _WORK_PATH).is_file()
     listed, final = _both_json(wio)
-    completion = "docs-review" if auto else "confirm"
+    completion = final_review if auto else "confirm"
     (sandbox.root / _WORK_PATH).unlink()
     _record(wio, "deliver", completion, "pass")
     retired = json.loads(wio.run(["next", "--json"]).stdout)
@@ -462,25 +464,25 @@ def test_retirement_follows_delivery_completion(
 
 
 @pytest.mark.channels(Channel.CLI)
-@pytest.mark.parametrize("preset", ["typed-boundary", "integrate"])
-def test_failed_docs_review_retains_contract_and_drops_preview(
+@pytest.mark.parametrize("preset", ["typed-boundary", "direct", "minimal", "integrate"])
+def test_failed_final_review_retains_contract_and_drops_preview(
     wio: Wio, sandbox: Sandbox, preset: str
 ) -> None:
-    """AC-7: A failed review under automatic mode keeps the Work and reopens docs."""
-    # Given a review that would complete delivery with auto mode enabled
-    _setup_delivery_review(wio, preset)
+    """AC-7: A failed final review under auto mode keeps the Work and reopens work."""
+    # Given a final review that would complete delivery with auto mode enabled
+    final_review, redo_stage = _setup_delivery_review(wio, preset)
     sandbox.env["WIO_AUTO"] = "1"
 
     # When review fails
     _, preview = _both_json(wio)
-    _record(wio, "deliver", "docs-review", "fail")
+    _record(wio, "deliver", final_review, "fail")
     listed, redo = _both_json(wio)
 
-    # Then the contract is retained and next proposes redoing docs without handoff
+    # Then the contract is retained and next proposes redoing the prior stage
     assert preview["epilogs"] == [
         {**_DELIVER, "instruction": "Open or update the delivery PR."}
     ]
     assert listed == [redo]
-    assert redo["stage"] == "promote-docs"
+    assert redo["stage"] == redo_stage
     assert "epilogs" not in redo
     assert (sandbox.root / _WORK_PATH).is_file()

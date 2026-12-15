@@ -43,9 +43,12 @@ sections and item-id patterns checked by `wio contracts check`.
 ### From draft to leaf or parent
 
 Every Work starts from `feature.draft` via
-`wio contracts new feature --title <title>`. The `define` stage interviews the
-driver, then rewrites the contract into either `feature.leaf` (one deliverable)
-or `feature.parent` (integrates children).
+`wio contracts new feature --title <title>` (or directly from a leaf template
+via `--template`). The `define` stage interviews the driver, then rewrites the
+contract into `feature.leaf` (new module boundaries or `.pyi` stubs), `direct`
+(small, declarative, or single-boundary changes that still promote docs and
+`wio describe`), `minimal` (small internal changes or bug fixes that change
+neither `wio describe` nor docs), or `feature.parent` (integrates children).
 
 ### When to split
 
@@ -61,14 +64,25 @@ the `contract` root so they receive the `contracts` and `writing` rulesets.
 
 ## 4. Delivering a Work
 
-### Typed boundaries for a leaf
+### Delivery pipelines
 
-A leaf's `deliver` pipeline runs `architecture` → `architecture-review` →
-`wiring` → `wiring-review` → `implementation` → `implementation-review`,
-catching boundary mistakes before implementation starts. A parent runs
-`integration` → `system-review`. Both then run `promote-describe` →
-`describe-review` → `promote-docs` → `docs-review` → `confirm`, with `confirm`
-subject to automatic bypass.
+- `typed-boundary` (`feature.leaf`): `architecture` → `architecture-review` →
+  `wiring` → `wiring-review` → `implementation` → `implementation-review`,
+  catching boundary mistakes before implementation starts, followed by
+  `promote-describe` → `describe-review` → `promote-docs` → `docs-review` →
+  `confirm`.
+- `direct` (`direct`): `implementation` → `implementation-review`, followed by
+  `promote-describe` → `describe-review` → `promote-docs` → `docs-review` →
+  `confirm`, for small, declarative, or single-boundary changes with no new
+  module boundaries or `.pyi` stubs.
+- `minimal` (`minimal`): `implementation` → `implementation-review` →
+  `confirm`, for small internal changes or bug fixes that affect neither
+  `wio describe` nor `README.md` / `GLOSSARY.md`.
+- `integrate` (`feature.parent`): `integration` → `system-review`, followed by
+  `promote-describe` → `describe-review` → `promote-docs` → `docs-review` →
+  `confirm`.
+
+In every pipeline, `confirm` is subject to automatic bypass under `WIO_AUTO`.
 
 ### Keeping CLI guidance current
 
@@ -82,15 +96,17 @@ check at `fix-review`.
 
 ### Retiring a contract
 
-`promote-docs` carries lasting rules, reasons, and diagrams into the touched
-`README.md` and `GLOSSARY.md` files. Keep the selected contracts available for
-`docs-review`. On failure, keep them and redo `promote-docs`.
+In pipelines that include `promote-docs`, that stage carries lasting rules,
+reasons, and diagrams into the touched `README.md` and `GLOSSARY.md` files.
+Keep the selected contracts available for `docs-review`; on failure, keep them
+and redo `promote-docs`.
 
-With human confirmation required, record a `docs-review` pass and keep the
-contracts until the commit that records a `confirm` pass. When `WIO_AUTO`
-bypasses `confirm`, retire the contracts in the commit that records a
-`docs-review` pass. Generate the final commit trailers while the contracts
-still exist, then delete the contracts in that commit. Run `wio next` before
+With human confirmation required, record the final agent review pass
+(`docs-review`, or `implementation-review` in `minimal`) and keep the contracts
+until the commit that records a `confirm` pass. When `WIO_AUTO` bypasses
+`confirm`, retire the contracts in the commit that records that final agent
+review pass. Generate the completion commit trailers while the contracts still
+exist, then delete the contracts in that commit. Run `wio next` before
 committing to see the delivery PR handoff.
 
 ### Action guidance

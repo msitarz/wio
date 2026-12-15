@@ -2510,7 +2510,7 @@ deliver = "reviewed"
 
 Any stage preset is equally valid: a single `implement` stage, a flow that
 starts with high-level acceptance tests in a readable DSL, the typed-boundary
-flow of [wio's own workflow](workflow.md#typed-boundaries-for-a-leaf), or an
+flow of [wio's own workflow](workflow.md#delivery-pipelines), or an
 organization-specific procedure with extra approval stages. Stage presets and
 rulesets can live in their own repositories and be used or forked by anyone.
 Joining stage presets, so that one is built from others, may come later.

@@ -48,8 +48,11 @@ after = ["define", "@dependencies:deliver", "@descendants:deliver"]
 invalidated_by = ["define", "amend", "@descendants:deliver"]
 description = """\
 Build what a Work contract says, one stage at a time, with a review after each \
-stage. A leaf goes from typed boundaries through wiring to implementation; a \
-parent integrates its delivered children."""
+stage. A leaf goes from typed boundaries through wiring to implementation \
+(`typed-boundary`), straight to implementation (`direct`) when no new \
+boundaries are needed, or implementation and review only (`minimal`) when \
+neither `wio describe` nor docs change; a parent integrates its delivered \
+children."""
 
 [actions.amend]
 # Only when the driver asks for it. `deliver` lists it in `invalidated_by`.
@@ -111,13 +114,18 @@ root_independent = true
 [stages.define]
 goal = """\
 Interview the driver until the intent is clear, using the draft's Purpose and \
-Intent as working space. Decide whether the Work is a leaf or a parent, print \
-that template with `wio templates show <name>`, and rewrite the contract in \
-its shape, keeping the Work's id and its dependencies and not its roots or \
-actions, so that the new template's roots and actions apply; the Intent \
-section does not carry over. Ask the driver for anything still missing. For a parent, \
-create its children with `wio contracts new feature --parent <id> --title \
-<title>`. Check the result with `wio contracts check`."""
+Intent as working space. Decide whether the Work is a leaf (`feature.leaf` for \
+new module boundaries or `.pyi` stubs, `direct` for small/declarative or \
+single-boundary changes that still promote `wio describe` and docs, or \
+`minimal` for small internal changes or bug fixes that change neither \
+`wio describe` nor docs) or a parent (`feature.parent`). Print that template \
+with `wio templates show <name>` (or `wio contracts skeleton <name> --work \
+<id>`), and rewrite the contract in its shape, keeping the Work's id and its \
+dependencies and not its roots or actions, so that the new template's roots \
+and actions apply; the Intent section does not carry over. Ask the driver for \
+anything still missing. For a parent, create its children with `wio contracts \
+new feature --parent <id> --title <title>`. Check the result with `wio \
+contracts check`."""
 roots = ["contract"]
 
 [stages.review-contract]
@@ -174,7 +182,9 @@ rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
 [stages.implementation]
-goal = "Implement the stubbed leaves until the tests and checks pass."
+goal = """\
+Implement the Work's changes and tests (filling in any stubbed leaves) until \
+the tests and checks pass."""
 # Writing code needs no rule for writing docs, which the repo root brings.
 rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
@@ -183,7 +193,9 @@ rules_exclude = ["docs.DOC", "writing.WRT"]
 gate = true
 goal = """\
 Judge the implementation against the contract, and record the result \
-with `wio trailers --result`."""
+with `wio trailers --result`. On pass, if this stage completes delivery (such \
+as in `minimal` when `WIO_AUTO` bypasses `confirm`), generate the trailers \
+while the contract still exists and retire the contract in that commit."""
 # A review judges the code against the contract, so it needs no rule for
 # writing code or docs, which the Work's roots bring.
 rules_include = ["verification.VER002"]
@@ -333,6 +345,20 @@ typed-boundary = [
     "describe-review",
     "promote-docs",
     "docs-review",
+    "confirm",
+]
+direct = [
+    "implementation",
+    "implementation-review",
+    "promote-describe",
+    "describe-review",
+    "promote-docs",
+    "docs-review",
+    "confirm",
+]
+minimal = [
+    "implementation",
+    "implementation-review",
     "confirm",
 ]
 integrate = [

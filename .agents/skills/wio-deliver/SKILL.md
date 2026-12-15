@@ -57,6 +57,8 @@ Repeat until delivery reaches a human gate or finishes:
 
 ## 3. Slow tests and completion
 
-After `docs-review` passes, run `UV_NO_SYNC=1 UV_OFFLINE=1 make slow` in the
-worktree (waiting passively or overlapping with the `confirm` prompt) before
-retiring the contract and opening the PR per [AGENTS.md](../../../AGENTS.md).
+After the final agent review passes (such as `docs-review`, or
+`implementation-review` in `minimal`), run `UV_NO_SYNC=1 UV_OFFLINE=1 make slow`
+in the worktree (waiting passively or overlapping with the `confirm` prompt)
+before retiring the contract and opening the PR per
+[AGENTS.md](../../../AGENTS.md).

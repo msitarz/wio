@@ -34,9 +34,16 @@ _ISOLATED_VARIABLES = frozenset(
     }
 )
 
-# An empty global config that also stops git reading the developer's global
-# ignore and attributes files, which its defaults would find under `~/.config`.
-_GITCONFIG = "[core]\n\texcludesFile = /dev/null\n\tattributesFile = /dev/null\n"
+# Minimal global config that stops git from reading developer ignore/attributes
+# files under `~/.config` or spawning background maintenance that races with
+# read-only repository fingerprint checks.
+_GITCONFIG = (
+    "[core]\n"
+    "\texcludesFile = /dev/null\n"
+    "\tattributesFile = /dev/null\n"
+    "[maintenance]\n"
+    "\tauto = false\n"
+)
 
 _IDENTITY = {
     "NAME": "Wio Test",

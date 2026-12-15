@@ -2,22 +2,32 @@ version = 1
 
 [config]
 path = ".agents/wio/config.toml"
-sha256 = "a23c4add0d9e3cb178c492bb1ff40f1a038e91f97a1f8bb0c1375440386d41a0"
+sha256 = "78364bbcc63514c2ad09f846093cf047996c98a0876b4afca93d4a8f89e04019"
+
+[[templates]]
+name = "direct"
+path = ".agents/wio/templates/direct.md"
+sha256 = "cbcb10606dc22184eef42f5232922efbb3b13022c1e199d5e3f6d2edacf3a184"
 
 [[templates]]
 name = "feature.draft"
 path = ".agents/wio/templates/feature.draft.md"
-sha256 = "03747ec70920d99173baebcf883bbaf90831aab60bd43d83781c8ce2976fdd8b"
+sha256 = "a30209023a0047865094ccf791ef20acd74f4c04f1db18602a283b95563fe0a0"
 
 [[templates]]
 name = "feature.leaf"
 path = ".agents/wio/templates/feature.leaf.md"
-sha256 = "a72fcfe5b4cfc220992575cf46ecb87ad55f3047433a30744c0a23069b54167d"
+sha256 = "9ddbdffd8d30999e05d5fd64faf87d6b35f49ae2fc6d1e8d6d8e1c6a340063a5"
 
 [[templates]]
 name = "feature.parent"
 path = ".agents/wio/templates/feature.parent.md"
 sha256 = "708ce59fbbcba6836c64e7c73a57811dc6b91fe97ce2a43e33f5787a367de0ac"
+
+[[templates]]
+name = "minimal"
+path = ".agents/wio/templates/minimal.md"
+sha256 = "36512e6ee87c127adf73925c1467551887a854eaefc02524c0433d79164451cd"
 
 [[rules]]
 ruleset = "contract-upkeep"
