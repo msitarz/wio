@@ -30,6 +30,9 @@ FORWARDING_UV = """#!/bin/sh
 # A stand-in for `uv run wio ...` that runs the `wio` command given in WIO_COMMAND.
 [ "$1 $2" = "run wio" ] || exit 70
 shift 2
+if [ -n "${WIO_UV_OFFLINE:-}" ]; then
+  export UV_OFFLINE="$WIO_UV_OFFLINE"
+fi
 eval "exec $WIO_COMMAND \\"\\$@\\""
 """
 CALLED = "check-called"
@@ -260,7 +263,14 @@ def run_prek(
         "PREK_HOME": str(tmp_path / "prek-home"),
         "NO_COLOR": "1",
         "WIO_COMMAND": wio or shlex.quote(str(bin_dir / "wio")),
-        **({} if wio is None else _uv_cache()),
+        **(
+            {}
+            if wio is None
+            else {
+                "WIO_UV_OFFLINE": os.environ.get("UV_OFFLINE") or "0",
+                **_uv_cache(),
+            }
+        ),
     }
     (tmp_path / "home").mkdir()
     subprocess.run(["git", "init", "-q"], cwd=repo, env=env, check=True)
