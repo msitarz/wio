@@ -2,7 +2,7 @@ version = 1
 
 [config]
 path = ".agents/wio/config.toml"
-sha256 = "40cf5f1efd301ef34b2dade029e7715e3b58e5203cd9535456685c803a07e8b4"
+sha256 = "a23c4add0d9e3cb178c492bb1ff40f1a038e91f97a1f8bb0c1375440386d41a0"
 
 [[templates]]
 name = "feature.draft"
@@ -305,6 +305,34 @@ code = "PYT005"
 name = "fix-the-cause"
 path = ".agents/wio/rules/python/PYT005-fix-the-cause.md"
 sha256 = "c4044923f5ac5d8f8dce469ff5404227fd394bcd418ca01982dc50aca6ed92b1"
+
+[[rules]]
+ruleset = "verification"
+code = "VER001"
+name = "iterate-with-targeted-checks"
+path = ".agents/wio/rules/verification/VER001-iterate-with-targeted-checks.md"
+sha256 = "da5a178eb5ec2b7d40abd4962db635cea136bde43e1ca0bb478d730601a7c527"
+
+[[rules]]
+ruleset = "verification"
+code = "VER002"
+name = "review-implementation-once"
+path = ".agents/wio/rules/verification/VER002-review-implementation-once.md"
+sha256 = "52bb981d7890a7b9abd6d5cb28df33a474fd33dca4d6ff4b43cf562d653365b4"
+
+[[rules]]
+ruleset = "verification"
+code = "VER003"
+name = "markdown-only-docs-checks"
+path = ".agents/wio/rules/verification/VER003-markdown-only-docs-checks.md"
+sha256 = "3ceb2d643467693fa3d1556a746fa6fbcd2df9f5ba39bf5f57600e30662a91e8"
+
+[[rules]]
+ruleset = "verification"
+code = "VER004"
+name = "verify-clean-head-targeted"
+path = ".agents/wio/rules/verification/VER004-verify-clean-head-targeted.md"
+sha256 = "9e169489dcd3d5ef179073fbaf6c1134035a8b5dd65decb0d0ebd09dc4e6deb4"
 
 [[rules]]
 ruleset = "writing"

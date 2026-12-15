@@ -92,6 +92,10 @@ rule_presets = ["contract-upkeep.all", "python.all"]
 paths = ["."]
 rule_presets = ["contract-upkeep.all", "docs.all", "writing.all"]
 
+# Verification rules apply across roots when a stage selects them directly.
+[rulesets.verification]
+root_independent = true
+
 # Stages. A stage marked `gate` judges an artifact, and each of its records
 # carries a result. `session = "fresh"` asks for a new agent session, so the
 # reviewer does not share the author's context. The define, amend and ratify
@@ -138,6 +142,7 @@ roots = ["contract"]
 [stages.architecture]
 goal = "Write the typed boundaries and the test stubs the contract needs."
 # Writing code needs no rule for writing docs, which the repo root brings.
+rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
 
 [stages.architecture-review]
@@ -147,12 +152,14 @@ Judge the typed boundaries and test stubs against the contract, and record \
 the result with `wio trailers --result`."""
 # A review judges the code against the contract, so it needs no rule for
 # writing code or docs, which the Work's roots bring.
+rules_include = ["verification.VER004"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
 [stages.wiring]
 goal = "Compose the boundaries into a running skeleton with stubbed leaves."
 # Writing code needs no rule for writing docs, which the repo root brings.
+rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
 
 [stages.wiring-review]
@@ -162,12 +169,14 @@ Judge the wired skeleton against the contract and the boundaries, and record \
 the result with `wio trailers --result`."""
 # A review judges the code against the contract, so it needs no rule for
 # writing code or docs, which the Work's roots bring.
+rules_include = ["verification.VER004"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
 [stages.implementation]
 goal = "Implement the stubbed leaves until the tests and checks pass."
 # Writing code needs no rule for writing docs, which the repo root brings.
+rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
 
 [stages.implementation-review]
@@ -177,6 +186,7 @@ Judge the implementation against the contract, and record the result \
 with `wio trailers --result`."""
 # A review judges the code against the contract, so it needs no rule for
 # writing code or docs, which the Work's roots bring.
+rules_include = ["verification.VER002"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
@@ -185,6 +195,7 @@ goal = """\
 Join the delivered children and add the tests for the parent's system-level \
 criteria."""
 # Writing code needs no rule for writing docs, which the repo root brings.
+rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
 
 [stages.system-review]
@@ -194,6 +205,7 @@ Judge the integrated result against the parent's criteria, and record the \
 result with `wio trailers --result`."""
 # A review judges the code against the contract, so it needs no rule for
 # writing code or docs, which the Work's roots bring.
+rules_include = ["verification.VER002"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
@@ -231,6 +243,9 @@ Compare the verified changes against `wio describe` and the affected command \
 descriptions. Update the overview, invariants, examples and authoring references \
 where an agent needs different guidance. Preserve offline, deterministic output. \
 If the guidance still holds, record the stage without changing the descriptors."""
+roots = ["wio"]
+rules_include = ["verification.VER001"]
+rules_exclude = ["contract-upkeep.UPK"]
 
 [stages.describe-review]
 gate = true
@@ -239,6 +254,9 @@ Check the affected claims in `wio describe` against the verified behavior and \
 check the changed entries in text and JSON. Pass when the guidance covers the \
 change, including when the existing guidance still holds. Record the result \
 with `wio trailers --result`. On `fail`, promote-describe is done again."""
+roots = []
+rules_include = ["verification.VER004"]
+rules_exclude = ["contract-upkeep.UPK", "python.PYT", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
 [stages.promote-docs]
@@ -252,6 +270,7 @@ them in the commit that completes delivery (docs-review when WIO_AUTO bypasses \
 confirm, otherwise confirm)."""
 # The docs are written after the code, so the rules for keeping the contract
 # true while writing code, which the repo root brings, do not apply.
+rules_include = ["verification.VER003"]
 rules_exclude = ["contract-upkeep.UPK"]
 roots = ["repo"]
 
@@ -269,6 +288,7 @@ until the commit recording a confirm pass, and retire them in that commit. \
 Generate the completion commit trailers while the contracts still exist."""
 # The docs are written after the code, so the rules for keeping the contract
 # true while writing code, which the repo root brings, do not apply.
+rules_include = ["verification.VER003"]
 rules_exclude = ["contract-upkeep.UPK"]
 roots = ["repo"]
 session = "fresh"
@@ -282,6 +302,7 @@ goal = """\
 Apply a targeted ad-hoc fix (such as a CI failure or review comment) for this \
 Work without changing its contract, until tests and checks pass."""
 # Writing code needs no rule for writing docs, which the repo root brings.
+rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
 
 [stages.fix-review]
@@ -292,6 +313,7 @@ by `wio describe`, check that the guidance reflects the fix. Record the result \
 with `wio trailers --result`."""
 # A review judges the code against the contract, so it needs no rule for
 # writing code or docs, which the Work's roots bring.
+rules_include = ["verification.VER004"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 

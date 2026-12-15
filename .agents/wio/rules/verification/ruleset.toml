@@ -1,0 +1,7 @@
+# Stage-scoped verification and iteration discipline. Marked root_independent
+# in config.toml so stages include only the rule for their own verification
+# scope without binding the ruleset to a code root.
+description = "Targeted verification and iteration discipline per stage."
+
+[families]
+VER = "Stage verification"
