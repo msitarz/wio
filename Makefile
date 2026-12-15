@@ -2,7 +2,7 @@
 # pyproject.toml (tool settings), so local runs and CI use the same commands.
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint test check build slow audit secrets clean
+.PHONY: help install lint changed test check build slow audit secrets clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-8s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -22,25 +22,39 @@ install: ## Sync the environment and install the git hooks
 		fi; \
 		git config --worktree core.hooksPath "$$hooks"; \
 	fi
-	uv run prek install
+	uv run --no-sync prek install
 
 # Extra hook ids to skip, e.g. `make lint SKIP=gitleaks` (prek's --skip flag
 # replaces the SKIP environment variable, so lint forwards it explicitly).
 SKIP ?=
+FILES ?=
+BASE ?= main
 
-lint: ## Run every hook except pytest on all files
-	uv run prek run --all-files --skip pytest $(addprefix --skip ,$(SKIP)) --show-diff-on-failure
+lint: ## Run lint hooks on all files (or FILES=...)
+ifeq ($(strip $(FILES)),)
+	uv run --no-sync prek run --all-files --skip pytest $(addprefix --skip ,$(SKIP)) --show-diff-on-failure
+else
+	uv run --no-sync prek run --files $(FILES) --skip pytest $(addprefix --skip ,$(SKIP)) --show-diff-on-failure
+endif
+
+changed: ## Run lint hooks on files changed against BASE (default: main)
+	@files=$$(git diff --name-only --diff-filter=d $(BASE) 2>/dev/null; git ls-files --others --exclude-standard); \
+	if [ -n "$$files" ]; then \
+		printf '%s\n' "$$files" | sort -u | tr '\n' '\0' | xargs -0 uv run --no-sync prek run --skip pytest $(addprefix --skip ,$(SKIP)) --show-diff-on-failure --files; \
+	else \
+		echo "No changed files against $(BASE)."; \
+	fi
 
 test: ## Run the fast tests with coverage
-	uv run prek run pytest --all-files --show-diff-on-failure
+	uv run --no-sync prek run pytest --all-files --show-diff-on-failure
 
 check: lint test ## Run lint and tests
 
 build: ## Build the package and verify the artifacts
-	uv run pytest -m slow tests/packaging
+	uv run --no-sync pytest -m slow tests/packaging
 
 slow: ## Run every slow test: subprocesses and packaging
-	uv run pytest -m slow -n auto
+	uv run --no-sync pytest -m slow -n auto
 
 audit: ## Check the locked dependencies for known vulnerabilities
 	uv audit --locked --preview-features audit-command
