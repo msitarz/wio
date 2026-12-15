@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.tooling.hooks import NEEDS_JQ, ROOT, find_hook, run_hook, run_prek
+from tests.tooling.hooks import ROOT, find_hook, run_hook, run_prek
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -68,7 +68,6 @@ def _repository(tmp_path: Path, work: str) -> Path:
     return root
 
 
-@NEEDS_JQ
 def test_the_hook_of_an_edit_runs_the_installed_check(tmp_path: Path, wio: str) -> None:
     """Parent AC-9: an edit of a contract fails with the diagnostic, or is silent."""
     # Given a repository with this repository's hook, a minimal config and a Work,

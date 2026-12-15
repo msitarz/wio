@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 import pytest
 
 from tests.tooling.hooks import (
-    NEEDS_JQ,
     POST_EDIT_SCRIPT,
     ROOT,
     find_hook,
@@ -65,8 +64,9 @@ def test_claude_settings_run_the_check_beside_the_formatter() -> None:
     # Then it runs the shared script after `Edit`, `Write` and `MultiEdit`,
     # and the script runs both `ruff format` and `wio config check`
     assert "./scripts/post-edit-hook.sh claude" in str(hook["command"])
-    assert "ruff format" in script
-    assert "run_wio_check config" in script
+    assert '"ruff", "format"' in script
+    assert '"config"' in script
+    assert "def run_wio_check(" in script
 
 
 def _run_hook(tmp_path: Path, file_path: str, check_exit: int) -> tuple[int, str, str]:
@@ -90,7 +90,6 @@ def _run_hook(tmp_path: Path, file_path: str, check_exit: int) -> tuple[int, str
     )
 
 
-@NEEDS_JQ
 @pytest.mark.slow
 def test_the_hook_returns_the_errors_of_an_edit_of_the_config(tmp_path: Path) -> None:
     """AC-3: the command of the hook exits 2 with the diagnostics on stderr."""
@@ -106,7 +105,6 @@ def test_the_hook_returns_the_errors_of_an_edit_of_the_config(tmp_path: Path) ->
     assert err == f"{DIAGNOSTIC}\n"
 
 
-@NEEDS_JQ
 @pytest.mark.slow
 @pytest.mark.parametrize(
     ("file_path", "check_exit"),

@@ -11,16 +11,13 @@ never called the check.
 import json
 import os
 import shlex
-import shutil
 import stat
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[2]
-POST_EDIT_SCRIPT = ROOT / "scripts" / "post-edit-hook.sh"
+POST_EDIT_SCRIPT = ROOT / "scripts" / "post_edit_hook.py"
 """The shared post-edit hook script used by Claude Code, Codex, and Antigravity."""
 FAKE_UV = """#!/bin/sh
 # A stand-in for `uv run wio <check>`: prints a message, exits as told.
@@ -37,8 +34,6 @@ eval "exec $WIO_COMMAND \\"\\$@\\""
 """
 CALLED = "check-called"
 """The name of the marker that the fake `uv` leaves in the directory it is in."""
-NEEDS_JQ = pytest.mark.skipif(shutil.which("jq") is None, reason="needs jq")
-"""Skips a test that runs the hook's command, which reads its input with `jq`."""
 
 
 def check_was_called(tmp_path: Path) -> bool:
@@ -74,7 +69,9 @@ def find_hook(check: str) -> dict[str, object]:
     matcher, hook = found[0]
     assert set(matcher.split("|")) == {"Edit", "Write", "MultiEdit", "Bash"}
     topic = check.removeprefix("uv run wio ").removesuffix(" check")
-    assert f"run_wio_check {topic}" in POST_EDIT_SCRIPT.read_text()
+    script = POST_EDIT_SCRIPT.read_text()
+    assert f'"{topic}"' in script
+    assert "def run_wio_check(" in script
     return hook
 
 
@@ -130,9 +127,9 @@ def run_hook_payload(
     uv = tmp_path / "uv"
     uv.write_text(FAKE_UV if wio is None else FORWARDING_UV)
     uv.chmod(uv.stat().st_mode | stat.S_IXUSR)
-    jq = Path(shutil.which("jq") or "/usr/bin/jq").parent
+    python_dir = Path(sys.executable).parent
     real = wio is not None
-    path = os.environ["PATH"] if real else f"{jq}:/usr/bin:/bin"
+    path = os.environ["PATH"] if real else f"{python_dir}:/usr/bin:/bin"
     env = {
         **(os.environ if real else {}),
         "PATH": f"{tmp_path}:{path}",
