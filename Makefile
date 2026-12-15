@@ -40,7 +40,7 @@ build: ## Build the package and verify the artifacts
 	uv run pytest -m slow tests/packaging
 
 slow: ## Run every slow test: subprocesses and packaging
-	uv run pytest -m slow
+	uv run pytest -m slow -n auto
 
 audit: ## Check the locked dependencies for known vulnerabilities
 	uv audit --locked --preview-features audit-command
