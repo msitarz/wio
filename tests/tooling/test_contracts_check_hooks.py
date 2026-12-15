@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 import pytest
 
 from tests.tooling.hooks import (
-    NEEDS_JQ,
     ROOT,
     check_was_called,
     find_hook,
@@ -35,7 +34,6 @@ _RUN = partial(run_hook, check="contracts check")
 """Runs the command of a hook with a fake `uv` that stands for the contracts check."""
 
 
-@NEEDS_JQ
 @pytest.mark.slow
 @pytest.mark.parametrize(
     "file_path",
@@ -66,7 +64,6 @@ def test_the_hook_returns_the_errors_of_an_edit_of_a_contract(
     assert check_was_called(tmp_path)
 
 
-@NEEDS_JQ
 @pytest.mark.slow
 @pytest.mark.parametrize(
     "file_path",
@@ -109,7 +106,6 @@ def test_the_hook_is_silent_when_the_edit_is_not_a_contract(
     assert not check_was_called(tmp_path)
 
 
-@NEEDS_JQ
 @pytest.mark.slow
 @pytest.mark.parametrize(
     "output",
@@ -133,7 +129,6 @@ def test_the_hook_is_silent_for_a_check_that_passes(
     assert (code, out, err) == (0, "", "")
 
 
-@NEEDS_JQ
 @pytest.mark.slow
 @pytest.mark.parametrize("check_exit", [2, 127], ids=["refused", "not found"])
 def test_the_hook_does_not_block_an_edit_when_the_check_cannot_run(
