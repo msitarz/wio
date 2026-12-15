@@ -688,6 +688,28 @@ def _resolve_source_unit_target(
     return candidate if candidate.is_file() else None
 
 
+def _resolve_script_tooling_target(
+    file_path: Path, parts: tuple[str, ...], repo_root: Path
+) -> Path | None:
+    """Return the matching `tests/tooling/` file for a `scripts/` module, if present.
+
+    Args:
+        file_path: Edited script module path.
+        parts: Repo-relative path components.
+        repo_root: Repository root directory.
+
+    Returns:
+        Matching tooling test file when it exists on disk, else `None`.
+    """
+    if len(parts) < 2 or parts[0] != "scripts":
+        return None
+    if file_path.suffix != ".py" or file_path.name == "__init__.py":
+        return None
+    sub = Path(*parts[1:-1])
+    candidate = repo_root / "tests" / "tooling" / sub / f"test_{file_path.name}"
+    return candidate if candidate.is_file() else None
+
+
 def resolve_pytest_target(file_path: Path, repo_root: Path) -> Path | None:
     """Resolve a fast single-file `pytest` target for an edited Python file.
 
@@ -702,9 +724,11 @@ def resolve_pytest_target(file_path: Path, repo_root: Path) -> Path | None:
         rel = file_path.resolve().relative_to(repo_root.resolve())
     except ValueError:
         return None
-    return _resolve_test_file_target(
-        file_path, rel.parts
-    ) or _resolve_source_unit_target(file_path, rel.parts, repo_root)
+    return (
+        _resolve_test_file_target(file_path, rel.parts)
+        or _resolve_source_unit_target(file_path, rel.parts, repo_root)
+        or _resolve_script_tooling_target(file_path, rel.parts, repo_root)
+    )
 
 
 def _run_tool_check(
