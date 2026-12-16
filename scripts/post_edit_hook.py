@@ -12,6 +12,7 @@ runs fast per-file checks (`ruff`, `complexipy`, `pyrefly`, targeted `pytest`,
 checks (`config`, `rules`, `templates`, `contracts`).
 """
 
+import hashlib
 import io
 import json
 import os
@@ -20,8 +21,10 @@ import shlex
 import subprocess
 import sys
 import tokenize
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -434,6 +437,34 @@ def extract_candidate_tokens(command: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(candidates))
 
 
+def resolve_file_repo_root(file_path: Path, repo_root: Path) -> Path:
+    """Resolve the nearest git worktree root for `file_path` within `repo_root`.
+
+    Walks upward from `file_path.parent` looking for a `.git` file or
+    directory and stops at `repo_root` so paths outside or above it never
+    walk past the root project repository.
+
+    Args:
+        file_path: Edited file path.
+        repo_root: Outer repository root directory.
+
+    Returns:
+        Nearest worktree root inside `repo_root`, or `repo_root` as fallback.
+    """
+    base = repo_root.resolve()
+    try:
+        current = file_path.resolve().parent
+    except OSError:
+        return repo_root
+    if not current.is_relative_to(base):
+        return repo_root
+    while current != base:
+        if (current / ".git").exists():
+            return current
+        current = current.parent
+    return repo_root
+
+
 def is_in_repo(path: Path, repo_root: Path) -> bool:
     """Tell whether `path` resolves inside `repo_root`.
 
@@ -752,47 +783,131 @@ def _run_tool_check(
     return None
 
 
+def _tool_prefix(tool: str, file_root: Path, repo_root: Path) -> list[str]:
+    """Resolve direct `.venv/bin/<tool>` invocation with `uv run` fallback.
+
+    Args:
+        tool: Executable name inside `.venv/bin` (for example `ruff`).
+        file_root: Worktree root directory for the edited file.
+        repo_root: Outer repository root directory for `.venv` fallback.
+
+    Returns:
+        Command prefix using `.venv/bin/<tool>` or `["uv", "run", tool]`.
+    """
+    roots = (file_root,) if file_root == repo_root else (file_root, repo_root)
+    for root in roots:
+        candidate = root / ".venv" / "bin" / tool
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return [str(candidate)]
+    return ["uv", "run", tool]
+
+
+def _file_digest(file_path: Path) -> bytes | None:
+    """Compute a content digest for `file_path`, or `None` on read error.
+
+    Args:
+        file_path: File path to hash.
+
+    Returns:
+        BLAKE2b digest bytes, or `None` if reading fails.
+    """
+    try:
+        return hashlib.blake2b(file_path.read_bytes()).digest()
+    except OSError:
+        return None
+
+
+def _format_notice(file_path: Path, before: bytes | None) -> str | None:
+    """Return a one-line notice when auto-formatting modified `file_path`.
+
+    Args:
+        file_path: Formatted file path.
+        before: Pre-formatting content digest from `_file_digest`.
+
+    Returns:
+        `[formatted]` notice line when file contents changed, else `None`.
+    """
+    if before is None or (after := _file_digest(file_path)) is None:
+        return None
+    if before != after:
+        return f"[formatted] {file_path} was reformatted — re-read before editing"
+    return None
+
+
+def _run_concurrent_checks(tasks: Sequence[partial[str | None]]) -> list[str]:
+    """Execute independent read-only check callables concurrently in order.
+
+    Args:
+        tasks: Zero-argument check callables returning an optional diagnostic.
+
+    Returns:
+        Non-empty diagnostics in the same order as `tasks`.
+    """
+    if not tasks:
+        return []
+    with ThreadPoolExecutor(max_workers=min(len(tasks), 5)) as executor:
+        futures = [executor.submit(task) for task in tasks]
+        return [msg for future in futures if (msg := future.result()) is not None]
+
+
 def _python_check_commands(
-    file_path: Path, repo_root: Path
+    file_path: Path,
+    file_root: Path,
+    repo_root: Path,
+    *,
+    include_ruff: bool = True,
 ) -> list[tuple[str, Sequence[str]]]:
     """Build the ordered per-file check commands for an edited Python or stub file.
 
     Args:
         file_path: Edited `.py` or `.pyi` file.
-        repo_root: Repository root directory.
+        file_root: Worktree root directory for `file_path`.
+        repo_root: Outer repository root directory.
+        include_ruff: Whether to include a follow-up `ruff check` pass.
 
     Returns:
         `(label, argv)` pairs for `ruff`, `complexipy`, `pyrefly`, and `pytest`.
     """
     target = str(file_path)
-    pyrefly_cmd = ["uv", "run", "pyrefly", "check"]
-    pyproject = repo_root / "pyproject.toml"
+    pyrefly_cmd = [*_tool_prefix("pyrefly", file_root, repo_root), "check"]
+    pyproject = file_root / "pyproject.toml"
     if pyproject.is_file():
         pyrefly_cmd.extend(["--config", str(pyproject)])
     pyrefly_cmd.extend(["--output-format", "min-text", "--color", "never", target])
 
-    checks: list[tuple[str, Sequence[str]]] = [
-        (
-            "ruff",
-            [
-                "uv",
-                "run",
+    checks: list[tuple[str, Sequence[str]]] = []
+    if include_ruff:
+        checks.append(
+            (
                 "ruff",
-                "check",
-                "--force-exclude",
-                "--output-format",
-                "concise",
-                target,
-            ],
-        ),
-        (
-            "complexipy",
-            ["uv", "run", "complexipy", "-f", "--plain", "--color", "no", target],
-        ),
-        ("pyrefly", pyrefly_cmd),
-    ]
+                [
+                    *_tool_prefix("ruff", file_root, repo_root),
+                    "check",
+                    "--force-exclude",
+                    "--output-format",
+                    "concise",
+                    target,
+                ],
+            )
+        )
+    checks.extend(
+        [
+            (
+                "complexipy",
+                [
+                    *_tool_prefix("complexipy", file_root, repo_root),
+                    "-f",
+                    "--plain",
+                    "--color",
+                    "no",
+                    target,
+                ],
+            ),
+            ("pyrefly", pyrefly_cmd),
+        ]
+    )
     test_target = (
-        resolve_pytest_target(file_path, repo_root)
+        resolve_pytest_target(file_path, file_root)
         if file_path.suffix == ".py"
         else None
     )
@@ -801,9 +916,7 @@ def _python_check_commands(
             (
                 "pytest",
                 [
-                    "uv",
-                    "run",
-                    "pytest",
+                    *_tool_prefix("pytest", file_root, repo_root),
                     "-q",
                     "--no-header",
                     "--tb=line",
@@ -814,58 +927,68 @@ def _python_check_commands(
     return checks
 
 
-def check_python_file(file_path: Path, repo_root: Path, runner: Runner) -> list[str]:
+def check_python_file(
+    file_path: Path, file_root: Path, repo_root: Path, runner: Runner
+) -> list[str]:
     """Auto-format and run fast per-file checks on an edited Python or stub file.
 
     Args:
         file_path: Existing `.py` or `.pyi` file inside `repo_root`.
-        repo_root: Repository root directory.
+        file_root: Worktree root directory for `file_path`.
+        repo_root: Outer repository root directory.
         runner: Subprocess runner.
 
     Returns:
-        Diagnostics reported by suppression, ruff, complexipy, pyrefly, and pytest.
+        Diagnostics reported by formatting, suppression, ruff, complexipy,
+        pyrefly, and pytest.
     """
     target = str(file_path)
-    runner(
-        ["uv", "run", "ruff", "check", "--force-exclude", "--fix", "--quiet", target],
-        repo_root,
+    ruff = _tool_prefix("ruff", file_root, repo_root)
+    before = _file_digest(file_path)
+    fix_result = runner(
+        [*ruff, "check", "--force-exclude", "--fix", "--quiet", target], file_root
     )
-    runner(
-        ["uv", "run", "ruff", "format", "--force-exclude", "--quiet", target], repo_root
+    runner([*ruff, "format", "--force-exclude", "--quiet", target], file_root)
+    formatted = _format_notice(file_path, before)
+    commands = _python_check_commands(
+        file_path, file_root, repo_root, include_ruff=fix_result.returncode != 0
     )
-    diagnostics = [
-        msg
-        for msg in (check_suppressions(file_path, repo_root, runner),)
-        if msg is not None
+    tasks = [
+        partial(check_suppressions, file_path, file_root, runner),
+        *(
+            partial(_run_tool_check, label, cmd, file_root, runner)
+            for label, cmd in commands
+        ),
     ]
-    diagnostics.extend(
-        msg
-        for label, cmd in _python_check_commands(file_path, repo_root)
-        if (msg := _run_tool_check(label, cmd, repo_root, runner)) is not None
-    )
-    return diagnostics
+    diagnostics = _run_concurrent_checks(tasks)
+    return [formatted, *diagnostics] if formatted is not None else diagnostics
 
 
-def check_markdown_file(file_path: Path, repo_root: Path, runner: Runner) -> list[str]:
-    """Auto-fix and check an edited Markdown file with `rumdl`.
+def check_markdown_file(
+    file_path: Path, file_root: Path, repo_root: Path, runner: Runner
+) -> list[str]:
+    """Auto-fix and check an edited Markdown file with a single `rumdl` pass.
 
     Args:
         file_path: Existing `.md` file inside `repo_root`.
-        repo_root: Repository root directory.
+        file_root: Worktree root directory for `file_path`.
+        repo_root: Outer repository root directory.
         runner: Subprocess runner.
 
     Returns:
-        Remaining unfixable `rumdl` diagnostics, if any.
+        Formatting notice and remaining unfixable `rumdl` diagnostics, if any.
     """
     target = str(file_path)
-    runner(["uv", "run", "rumdl", "check", "--fix", "--quiet", target], repo_root)
+    rumdl = _tool_prefix("rumdl", file_root, repo_root)
+    before = _file_digest(file_path)
     msg = _run_tool_check(
         "rumdl",
-        ["uv", "run", "rumdl", "check", "--output-format", "concise", target],
-        repo_root,
+        [*rumdl, "check", "--fix", "--output-format", "concise", target],
+        file_root,
         runner,
     )
-    return [msg] if msg else []
+    formatted = _format_notice(file_path, before)
+    return [item for item in (formatted, msg) if item is not None]
 
 
 def _wio_topic_for_path(raw_path: str) -> str | None:
@@ -932,12 +1055,37 @@ def _normalize_path(raw: str, mode: Mode, repo_root: Path) -> str:
     return raw
 
 
+def _wio_check_targets(
+    paths: Sequence[str], repo_root: Path
+) -> tuple[tuple[str, Path], ...]:
+    """Pair unique `wio` check topics with each path's resolved worktree root.
+
+    Args:
+        paths: Normalized edited file path strings.
+        repo_root: Outer repository root directory.
+
+    Returns:
+        Unique `(topic, check_root)` pairs ordered by root and canonical topic.
+    """
+    by_root: dict[Path, set[str]] = {}
+    for raw in paths:
+        if (topic := _wio_topic_for_path(raw)) is not None:
+            root = resolve_file_repo_root(Path(raw), repo_root)
+            by_root.setdefault(root, set()).add(topic)
+    return tuple(
+        (topic, root)
+        for root, topics in by_root.items()
+        for topic in _WIO_TOPIC_ORDER
+        if topic in topics
+    )
+
+
 def _check_edited_file(path: Path, repo_root: Path, runner: Runner) -> list[str]:
     """Dispatch per-file checks for an existing repo-local file by suffix.
 
     Args:
         path: Candidate edited file path.
-        repo_root: Repository root directory.
+        repo_root: Outer repository root directory.
         runner: Subprocess runner.
 
     Returns:
@@ -945,11 +1093,12 @@ def _check_edited_file(path: Path, repo_root: Path, runner: Runner) -> list[str]
     """
     if not (path.is_file() and is_in_repo(path, repo_root)):
         return []
+    file_root = resolve_file_repo_root(path, repo_root)
     match path.suffix:
         case ".py" | ".pyi":
-            return check_python_file(path, repo_root, runner)
+            return check_python_file(path, file_root, repo_root, runner)
         case ".md":
-            return check_markdown_file(path, repo_root, runner)
+            return check_markdown_file(path, file_root, repo_root, runner)
         case _:
             return []
 
@@ -1005,8 +1154,8 @@ def process_payload(
     ]
     errors.extend(
         msg
-        for topic in wio_check_topics(normalized)
-        if (msg := run_wio_check(topic, repo_root, runner)) is not None
+        for topic, check_root in _wio_check_targets(normalized, repo_root)
+        if (msg := run_wio_check(topic, check_root, runner)) is not None
     )
     return format_response(mode, errors)
 

@@ -5,6 +5,7 @@
 # `prek install` sets up every stage the hooks below use (commitizen runs at
 # commit-msg), not only pre-commit.
 default_install_hook_types = ["pre-commit", "commit-msg"]
+default_stages = ["pre-commit"]
 
 [[repos]]
 repo = "builtin"
