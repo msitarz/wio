@@ -37,9 +37,10 @@ Use `make` (`make help` lists all targets) and `uv run` for single tools:
 
 ## Git and pull requests
 
-- Follow Conventional Commits and end every commit with `wio trailers` output
-  (`Wio-Work: none` when a commit belongs to no Work). Never skip hooks
-  (`--no-verify`).
+- Follow Conventional Commits and end every commit with exact `wio trailers`
+  output (`Wio-Work: none` when a commit belongs to no Work); never hand-type
+  `Wio-*` lines or skip hooks (`--no-verify`). Fresh agent reviewers record
+  their own gate result (`wio trailers --result`) and commit directly.
 - Keep commits small, one concern each, and commit once checks pass.
 - Never push to `main`: branch, run `make check`, push, and use `gh pr create`
   with a Conventional Commit title.

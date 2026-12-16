@@ -28,7 +28,7 @@ Repeat until delivery reaches a human gate or finishes:
    - `judge == "human"` (such as `confirm`),
    - a worker reports a false assumption (`contract-upkeep.UPK001`) or
      blocker, or
-   - an agent gate fails twice on the same stage.
+   - an agent gate returns `unknown`, or fails twice on the same stage.
 3. Otherwise launch **one** fresh subagent using the harness's subagent tool
    and any dispatch options in `next_metadata` (when present), and wait for it
    to finish without polling:
@@ -43,20 +43,14 @@ Repeat until delivery reaches a human gate or finishes:
      locate paths with search tools instead of guessing, re-read files after
      auto-formatting hooks modify them, and skip any standalone final
      `git status` check.
-   - **Agent gate (`gate == true`, `judge == "agent"`)**:
-     - Pass the prior stage's commit SHA and touched-file manifest; instruct the
-       reviewer to run `wio context <work> <action> <stage>` (reading the
-       printed file path if delivered to a file), skip re-reading rule files
-       already printed in `--- rules ---`, inspect `HEAD` read-only via
-       `git show <sha> --stat` and file-scoped reads/diffs (never full
-       `git diff main..HEAD`), verify without repeating `make check` when
-       `HEAD` already passed `prek` (except `implementation-review`), pass `-q`
-       to `pytest`, and return `pass`/`fail`, findings, and the item/qualified
-       rule IDs from `--- rules ---` for `--cite`.
-     - Once the reviewer replies, commit `--allow-empty` from the root using
-       `wio trailers <work> <action> <stage> --result pass --judge agent
-       --items ID1,ID2 --cite KEY=pass` output (skipping standalone
-       `git status`).
+   - **Agent gate (`gate == true`, `judge == "agent"`)**: pass the prior stage's
+     commit SHA and touched-file manifest; instruct the reviewer to run
+     `wio context <work> <action> <stage>` (reading the printed file path if
+     delivered to a file), skip re-reading rule files already printed in
+     `--- rules ---`, inspect `HEAD` via `git show <sha> --stat` and
+     file-scoped reads/diffs (never full `git diff main..HEAD`), follow its
+     stage goal and rules to record and commit the verdict (`pass`, `fail`, or
+     `unknown`), and return the verdict, commit SHA, and any findings.
 
 ## 3. Slow tests and completion
 

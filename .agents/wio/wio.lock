@@ -2,7 +2,7 @@ version = 1
 
 [config]
 path = ".agents/wio/config.toml"
-sha256 = "a2961eba9005dadb69ed9cac014f901ec3a6c0c056a0598f1ae3d1026e931e13"
+sha256 = "2edee7a40d0e2d6b9837b9cc2dd93a00788177122eac9161f61e4d5828ce1226"
 
 [[templates]]
 name = "direct"
@@ -343,6 +343,13 @@ code = "VER004"
 name = "verify-clean-head-targeted"
 path = ".agents/wio/rules/verification/VER004-verify-clean-head-targeted.md"
 sha256 = "7aee793c072a6cb2d1a0a8e963d17208bba6c538f36a5b9156b76e97939865ab"
+
+[[rules]]
+ruleset = "verification"
+code = "VER005"
+name = "record-agent-gate-commit"
+path = ".agents/wio/rules/verification/VER005-record-agent-gate-commit.md"
+sha256 = "23b69d1b41d9f6ef1ff5160e52b608069e579c70f35c52eee059383f65f1e8e7"
 
 [[rules]]
 ruleset = "writing"
