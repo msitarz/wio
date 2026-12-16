@@ -572,7 +572,10 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "`--judge` accepts `human` or `agent`, defaults to `agent` with "
                 "`--result`, and is refused without `--result`."
             ),
-            "`--result` or `--cite` also writes a review event to the clone log.",
+            (
+                "`--result` or `--cite` writes a review event to the clone log "
+                "(`--cite` does not print a `Wio-Cite:` trailer)."
+            ),
             (
                 "`check --require` exempts git-generated subjects beginning `Merge `, "
                 "`Revert `, `Reapply `, `fixup! `, or `squash! `; `check` without "

@@ -42,7 +42,10 @@ _OPTIONS = {
     "judge": "Who judged a gate: human or agent.",
 }
 """The options that take one value and what `--help` says of each."""
-_CITE = "An item id or a rule code and its result, as KEY=RESULT."
+_CITE = (
+    "An item id or a rule code and its result, as KEY=RESULT "
+    "(logged to the clone event log, not printed as a trailer)."
+)
 
 
 @dataclass(frozen=True)
