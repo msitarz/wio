@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Acceptance test stubs for `wio describe` per-harness thresholds (AC-2, 4, 6)."""
+"""Acceptance tests for `wio describe` per-harness thresholds (AC-2, 4, 6)."""
 
+import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -13,10 +14,8 @@ if TYPE_CHECKING:
     from tests.sandbox import Sandbox
 
 _CONFIG = ".agents/wio/config.toml"
-_PENDING = "Pending wio describe per-harness threshold implementation (8wg0g9)."
 
 
-@pytest.mark.skip(reason=_PENDING)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_describe_honors_per_harness_and_ambiguous_thresholds(
     wio: Wio, sandbox: Sandbox
@@ -46,9 +45,10 @@ def test_describe_honors_per_harness_and_ambiguous_thresholds(
     assert file_json.exit_code == 0
     written = Path(file_json.stdout.strip())
     assert written.is_file()
+    assert written.suffix == ".json"
+    assert json.loads(written.read_text(encoding="utf-8"))["name"] == "config"
 
 
-@pytest.mark.skip(reason=_PENDING)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_describe_falls_back_best_effort_without_stderr_warnings(
     wio: Wio, sandbox: Sandbox
@@ -75,24 +75,41 @@ def test_describe_falls_back_best_effort_without_stderr_warnings(
     assert result.stderr == ""
 
 
-@pytest.mark.skip(reason=_PENDING)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_describe_reflects_auto_delivery_and_per_harness_thresholds(wio: Wio) -> None:
     """AC-6: `wio describe` documents `--inline` and `[bundle.harnesses.<name>]`."""
-    # Given `wio describe` outputs in text and JSON for context, config, and describe
-    context_text = wio.run(["describe", "context"])
-    context_json = wio.run(["describe", "context", "--json"])
-    config_text = wio.run(["describe", "config"])
-    describe_text = wio.run(["describe", "describe"])
-    context_example = wio.run(["describe", "context", "--example"])
+    # Given no setup
 
-    # When their descriptions are inspected
-    outputs = (context_text, context_json, config_text, describe_text, context_example)
+    # When `wio describe` runs in text and JSON for context, config, describe, example
+    commands = (
+        ["describe", "context"],
+        ["describe", "context", "--json"],
+        ["describe", "config"],
+        ["describe", "config", "--json"],
+        ["describe", "describe"],
+        ["describe", "describe", "--json"],
+        ["describe", "context", "--example"],
+        ["describe", "context", "--example", "--json"],
+    )
+    results = [wio.run(args) for args in commands]
 
-    # Then all exit 0 and document `--inline` and `bundle.harnesses.<name>`
-    assert all(res.exit_code == 0 for res in outputs)
-    assert "[--output [<path>] | --inline]" in context_text.stdout
-    assert "--inline" in context_json.stdout
-    assert "bundle.harnesses.<name>.size_threshold" in config_text.stdout
-    assert "bundle.harnesses" in describe_text.stdout
-    assert "--inline" in context_example.stdout
+    # Then text and JSON outputs all exit 0 and reflect AC-6 semantics
+    assert all(res.exit_code == 0 for res in results)
+    ctx_t, ctx_j, cfg_t, cfg_j, desc_t, desc_j, ex_t, ex_j = results
+    assert "[--output [<path>] | --inline]" in ctx_t.stdout
+    assert "bundle.harnesses.<name>.size_threshold" in ctx_t.stdout
+    assert (
+        "[--output [<path>] | --inline]"
+        in json.loads(ctx_j.stdout)["forms"][0]["usage"]
+    )
+    assert any("TMPDIR" in inv for inv in json.loads(ctx_j.stdout)["invariants"])
+    assert "bundle.harnesses.<name>.size_threshold" in cfg_t.stdout
+    assert "inline-only" in cfg_t.stdout
+    assert "bundle.harnesses.<name>.size_threshold" in cfg_j.stdout
+    assert "inline-only" in cfg_j.stdout
+    assert "bundle.harnesses.<name>.size_threshold" in desc_t.stdout
+    assert "bundle.harnesses.<name>.size_threshold" in desc_j.stdout
+    assert "--inline" in ex_t.stdout
+    assert any(
+        "--inline" in cmd for cmd in json.loads(ex_j.stdout)["examples"][0]["commands"]
+    )

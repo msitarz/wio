@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Acceptance test stubs for `wio context` auto-delivery and warnings (AC-3, AC-5)."""
+"""Acceptance tests for `wio context` auto-delivery and warnings (AC-3, AC-5)."""
 
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from tests.acceptance.channels import Channel
+from tests.acceptance.context.test_stage_entry import read_events
+from tests.sandbox import unreadable
 
 if TYPE_CHECKING:
     from tests.acceptance.dsl.wio import Wio
@@ -14,76 +16,116 @@ if TYPE_CHECKING:
 
 _ARGS = ["context", "k3m9xq", "deliver", "implementation"]
 _CONFIG = ".agents/wio/config.toml"
-_PENDING = "Pending wio context auto-delivery implementation (8wg0g9)."
 
 
-@pytest.mark.skip(reason=_PENDING)
+def _setup_harness(
+    wio: Wio,
+    sandbox: Sandbox,
+    header: bytes = b"[bundle]\nsize_threshold = 1\n",
+) -> tuple[Path, Path]:
+    """Install the context fixture with an active antigravity session and temp dirs."""
+    wio.fixture("context/unreadable")
+    if header:
+        wio.put(_CONFIG, header + wio.read(_CONFIG))
+    log_home = sandbox.root.parent / "wio-home"
+    temp_dir = sandbox.root.parent / "temp"
+    sandbox.env["WIO_HOME"] = str(log_home)
+    sandbox.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-1"
+    sandbox.env["TMPDIR"] = str(temp_dir)
+    return log_home, temp_dir
+
+
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_harness_session_auto_delivers_oversized_bundle_to_temp_file(
     wio: Wio, sandbox: Sandbox
 ) -> None:
     """AC-3: harness runs above `auto_threshold` write to `$TMPDIR` and log once."""
-    # Given an active harness session, small threshold, and external TMPDIR
-    wio.fixture("context/unreadable")
-    wio.put(_CONFIG, b"[bundle]\nsize_threshold = 1\n" + wio.read(_CONFIG))
-    sandbox.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-1"
-    sandbox.env["TMPDIR"] = str(sandbox.root.parent / "temp")
+    # Given an active harness session, small threshold, isolated WIO_HOME, and TMPDIR
+    log_home, temp_dir = _setup_harness(wio, sandbox)
 
     # When `wio context` runs without `--output` or `--inline`
     result = wio.run(_ARGS)
 
-    # Then it prints the temp bundle path, writes the bundle, and omits size_warning
+    # Then it prints the temp path, writes the file, omits size_warning, and logs once
     assert result.exit_code == 0
     written = Path(result.stdout.strip())
     assert result.stdout == f"{written}\n"
     assert written.is_file()
+    assert written.parent.parent == temp_dir / "wio"
     assert "Bundle body size" not in result.stderr
+    (event,) = read_events(log_home)
+    assert event["type"] == "context"
 
 
-@pytest.mark.skip(reason=_PENDING)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
-def test_harness_session_delivers_inline_below_threshold_or_with_inline_flag(
+def test_harness_session_delivers_inline_at_or_below_threshold(
     wio: Wio, sandbox: Sandbox
 ) -> None:
-    """AC-3: harness runs at or below threshold, or with `--inline`, print inline."""
+    """AC-3: harness runs at or below threshold print inline without `--inline`."""
+    # Given an active harness whose per-harness threshold exceeds the bundle size
+    header = (
+        b"[bundle]\nsize_threshold = 1\n"
+        b"[bundle.harnesses.antigravity]\nsize_threshold = 200000\n"
+    )
+    log_home, temp_dir = _setup_harness(wio, sandbox, header)
+
+    # When `wio context` runs without `--output` or `--inline`
+    result = wio.run(_ARGS)
+
+    # Then the bundle prints inline, no temp file is created, and one event is logged
+    assert result.exit_code == 0
+    assert "bundle:" in result.stdout
+    assert result.stderr == ""
+    assert not temp_dir.exists()
+    (event,) = read_events(log_home)
+    assert event["type"] == "context"
+
+
+@pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
+def test_harness_session_delivers_inline_with_inline_flag(
+    wio: Wio, sandbox: Sandbox
+) -> None:
+    """AC-3: `--inline` forces stdout even above threshold and logs one event."""
     # Given an active harness session and an oversized bundle forced inline
-    wio.fixture("context/unreadable")
-    wio.put(_CONFIG, b"[bundle]\nsize_threshold = 1\n" + wio.read(_CONFIG))
-    sandbox.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-1"
-    temp_dir = sandbox.root.parent / "temp"
-    sandbox.env["TMPDIR"] = str(temp_dir)
+    log_home, temp_dir = _setup_harness(wio, sandbox)
 
     # When `wio context` runs with `--inline`
     result = wio.run([*_ARGS, "--inline"])
 
-    # Then the bundle prints inline, no temp file is created, and size_warning emits
+    # Then stdout has the bundle, no temp file exists, size_warning emits, and 1 event
     assert result.exit_code == 0
     assert "bundle:" in result.stdout
     assert not temp_dir.exists()
     assert "warning: Bundle body size (bytes):" in result.stderr
+    (event,) = read_events(log_home)
+    assert event["type"] == "context"
 
 
-@pytest.mark.skip(reason=_PENDING)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_exclusive_flags_and_write_failures_exit_two_without_event(
-    wio: Wio,
+    wio: Wio, sandbox: Sandbox
 ) -> None:
-    """AC-3: `--output` + `--inline`, `--output ''`, and write errors exit 2."""
-    # Given a valid context repository
-    wio.fixture("context/unreadable")
+    """AC-3: invalid flags, bad path, and unwritable TMPDIR exit 2 with no log."""
+    # Given an active harness with small threshold, isolated WIO_HOME, and closed TMPDIR
+    log_home, closed_tmp = _setup_harness(wio, sandbox)
+    closed_tmp.mkdir()
 
-    # When mutually exclusive flags or an unwritable destination are passed
+    # When mutually exclusive flags, empty/unwritable paths, or auto-delivery fail
     exclusive = wio.run([*_ARGS, "--output", "--inline"])
     empty_path = wio.run([*_ARGS, "--output", ""])
     unwritable = wio.run([*_ARGS, "--output", "."])
+    with unreadable(closed_tmp):
+        bad_tmp = wio.run(_ARGS)
 
-    # Then all exit 2 with empty stdout
-    assert (exclusive.exit_code, exclusive.stdout) == (2, "")
-    assert (empty_path.exit_code, empty_path.stdout) == (2, "")
-    assert (unwritable.exit_code, unwritable.stdout) == (2, "")
+    # Then all exit 2 with empty stdout, error diagnostics, and zero logged events
+    for res in (exclusive, empty_path, unwritable, bad_tmp):
+        assert (res.exit_code, res.stdout) == (2, "")
+    assert unwritable.stderr.startswith("error: ")
+    assert bad_tmp.stderr.startswith("error: ")
+    assert "$TMPDIR" in bad_tmp.stderr
+    assert read_events(log_home) == []
 
 
-@pytest.mark.skip(reason=_PENDING)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_file_delivery_suppresses_size_warning_while_preserving_other_warnings(
     wio: Wio,
@@ -106,15 +148,13 @@ def test_file_delivery_suppresses_size_warning_while_preserving_other_warnings(
     ]
 
 
-@pytest.mark.skip(reason=_PENDING)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_inline_delivery_warns_only_above_explicit_threshold(
     wio: Wio, sandbox: Sandbox
 ) -> None:
     """AC-5: unconfigured harness `--inline` runs emit no `size_warning`."""
     # Given an active harness session with no configured threshold
-    wio.fixture("context/unreadable")
-    sandbox.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-1"
+    _setup_harness(wio, sandbox, header=b"")
 
     # When `wio context` runs inline
     result = wio.run([*_ARGS, "--inline"])

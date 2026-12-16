@@ -111,12 +111,14 @@ def _config() -> tuple[ReferenceEntry, ...]:
         ),
         _entry(
             "size threshold",
-            "bundle.size_threshold",
-            "Optional integer UTF-8 byte limit: warns when wio context bundles "
-            "exceed it (unset by default), and sets the automatic temp-file "
-            "delivery threshold under $TMPDIR/wio/describe/ for harness "
-            "wio describe calls (4096 bytes when unset, outside a repo, or on "
-            "broken config).",
+            "bundle.size_threshold | bundle.harnesses.<name>.size_threshold",
+            "Optional integer UTF-8 byte limit (overridable per known harness "
+            "under [bundle.harnesses.<name>]): emits inline-only wio context "
+            "body-size warnings when configured (suppressed on file delivery), "
+            "and sets the automatic temp-file delivery threshold for harness "
+            "wio context and wio describe calls (4096 bytes when unset; "
+            "resolved via WIO_PREFER_HARNESS / log.prefer_harness or the "
+            "minimum across ambiguous matches).",
         ),
         _entry(
             "built-in log harnesses",
@@ -388,11 +390,14 @@ def _describe() -> tuple[ReferenceEntry, ...]:
         ),
         _entry(
             "harness threshold",
-            "4096 UTF-8 bytes | bundle.size_threshold",
-            "Reads bundle.size_threshold and log.harnesses best-effort without "
-            "requiring git or valid config (default 4096 bytes and built-in "
-            "Log().harnesses). Harness outputs > threshold write .txt or .json "
-            "under $TMPDIR/wio/describe/ and print only the path.",
+            "4096 UTF-8 bytes | bundle.size_threshold | "
+            "bundle.harnesses.<name>.size_threshold",
+            "Reads bundle.size_threshold, bundle.harnesses.<name>.size_threshold, "
+            "log.harnesses, and log.prefer_harness best-effort without requiring "
+            "git or valid config (default 4096 bytes and built-in Log().harnesses; "
+            "resolving multiple matches via WIO_PREFER_HARNESS / log.prefer_harness "
+            "or the minimum threshold). Harness outputs > threshold write .txt "
+            "or .json under $TMPDIR/wio/describe/ and print only the path.",
         ),
         _entry(
             "--output [<path>]",

@@ -42,21 +42,24 @@ def check_log_settings(config: Config, _inputs: CheckInputs) -> Iterator[Diagnos
 
 
 def check_bundle_harnesses(
-    _config: Config, _inputs: CheckInputs
+    config: Config, _inputs: CheckInputs
 ) -> Iterator[Diagnostic]:
     """Judge that every key in `bundle.harnesses` names a known harness.
 
-    Wiring stub: unknown-harness diagnostics are filled in during
-    implementation.
-
     Args:
-        _config: The best-effort config assembled by the shape reader.
+        config: The best-effort config assembled by the shape reader.
         _inputs: The shared check inputs. This check reads only the config.
 
     Yields:
         Errors at `bundle.harnesses` for names absent from `log.harnesses`.
     """
-    return iter(())
+    unknown = sorted(config.bundle.harnesses.keys() - config.log.harnesses.keys())
+    if unknown:
+        yield Diagnostic(
+            "error",
+            "bundle.harnesses",
+            f"unknown harness names {quoted(unknown)}.",
+        )
 
 
 def _check_harness(name: str, harness: Harness) -> Iterator[Diagnostic]:

@@ -214,6 +214,7 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
             commands=(
                 "wio context aaa111 deliver implement",
                 "wio context aaa111 deliver implement --output",
+                "wio context aaa111 deliver implement --inline",
             ),
             files=_PROJECT_FILES,
         ),

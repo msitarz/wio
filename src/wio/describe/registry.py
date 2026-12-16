@@ -181,6 +181,20 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Records a context event to the clone log when writable; never "
                 "fails on log errors."
             ),
+            (
+                "In a harness session, rendered UTF-8 output exceeding the "
+                "effective threshold (`bundle.harnesses.<name>.size_threshold`, "
+                "then `bundle.size_threshold`, defaulting to `4096` bytes; "
+                "resolved via `WIO_PREFER_HARNESS` / `log.prefer_harness` or "
+                "the minimum across ambiguous matches) writes to "
+                "`$TMPDIR/wio/<repo_key>/<bundle.id>.md` and prints only its "
+                "path unless `--inline` or `--output` is passed."
+            ),
+            (
+                "Bundle body-size warnings emit on stderr only for inline "
+                "delivery above a configured `size_threshold`, never for file "
+                "delivery."
+            ),
         ),
     ),
     "contracts": CommandDescription(
@@ -281,9 +295,12 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "otherwise)."
             ),
             (
-                "In a harness session, rendered UTF-8 output exceeding "
-                "`bundle.size_threshold` (`4096` bytes when unset, outside a "
-                "repo, or on broken config) writes under `$TMPDIR/wio/describe/` "
+                "In a harness session, rendered UTF-8 output exceeding the "
+                "effective threshold (`bundle.harnesses.<name>.size_threshold`, "
+                "then `bundle.size_threshold`, defaulting to `4096` bytes when "
+                "unset, outside a repo, or on broken config; resolved via "
+                "`WIO_PREFER_HARNESS` / `log.prefer_harness` or the minimum "
+                "across ambiguous matches) writes under `$TMPDIR/wio/describe/` "
                 "and prints only its path; human callers and outputs `<= "
                 "threshold` stay inline."
             ),

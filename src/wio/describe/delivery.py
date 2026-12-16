@@ -80,15 +80,28 @@ def _load_raw_config(
         return None
 
 
-def _parse_bundle_harnesses(
-    _bundle: Mapping[str, object],
-) -> frozendict[str, BundleHarness]:
-    """Parse valid `[bundle.harnesses.<name>]` entries best-effort.
+def _parse_bundle_harness(raw: object) -> BundleHarness | None:
+    """Parse one `[bundle.harnesses.<name>]` table, or return `None` when invalid."""
+    if not isinstance(raw, Mapping):
+        return None
+    if "size_threshold" not in raw:
+        return BundleHarness()
+    value = raw["size_threshold"]
+    return BundleHarness(size_threshold=value) if type(value) is int else None
 
-    Wiring stub: per-harness threshold parsing is filled in during
-    implementation.
-    """
-    return frozendict()
+
+def _parse_bundle_harnesses(
+    bundle: Mapping[str, object],
+) -> frozendict[str, BundleHarness]:
+    """Parse valid `[bundle.harnesses.<name>]` entries best-effort."""
+    raw_harnesses = bundle.get("harnesses")
+    if not isinstance(raw_harnesses, Mapping):
+        return frozendict()
+    harnesses: dict[str, BundleHarness] = {}
+    for name, raw in raw_harnesses.items():
+        if isinstance(name, str) and (parsed := _parse_bundle_harness(raw)) is not None:
+            harnesses[name] = parsed
+    return freeze(harnesses)
 
 
 def _parse_bundle(data: Mapping[str, object]) -> Bundle:
@@ -137,13 +150,10 @@ def _parse_harnesses(log: Mapping[str, object]) -> dict[str, Harness]:
     return harnesses
 
 
-def _parse_prefer_harness(_log: Mapping[str, object]) -> tuple[str, ...]:
-    """Parse a valid `log.prefer_harness` list best-effort.
-
-    Wiring stub: `log.prefer_harness` parsing is filled in during
-    implementation.
-    """
-    return ()
+def _parse_prefer_harness(log: Mapping[str, object]) -> tuple[str, ...]:
+    """Parse a valid `log.prefer_harness` list best-effort."""
+    parsed = _str_tuple(log.get("prefer_harness"))
+    return parsed if parsed is not None else ()
 
 
 def _parse_log(data: Mapping[str, object]) -> Log:

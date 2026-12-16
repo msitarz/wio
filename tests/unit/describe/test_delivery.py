@@ -26,7 +26,7 @@ from wio.describe.delivery import (
 )
 from wio.errors import WioError
 from wio.formats.delivery import ExplicitFileTarget, InlineTarget, TempFileTarget
-from wio.models.config import Bundle, Harness, Log
+from wio.models.config import Bundle, BundleHarness, Harness, Log
 
 
 @dataclass
@@ -90,7 +90,21 @@ def test_read_describe_settings_falls_back_outside_repo_and_on_broken_config() -
             MemoryFileSystem(
                 {
                     config_path: (
-                        "[bundle]\nsize_threshold = 'big'\n[log]\nharnesses = 1\n"
+                        "[bundle]\nsize_threshold = 'big'\nharnesses = 1\n"
+                        "[log]\nharnesses = 1\nprefer_harness = 42\n"
+                    )
+                }
+            ),
+        ),
+        (
+            FakeRepository(),
+            MemoryFileSystem(
+                {
+                    config_path: (
+                        "[bundle.harnesses]\nbad = 1\n"
+                        "[bundle.harnesses.antigravity]\nsize_threshold = true\n"
+                        "[bundle.harnesses.codex]\nsize_threshold = 'bad'\n"
+                        "[log]\nprefer_harness = [1, 'codex']\n"
                     )
                 }
             ),
@@ -109,13 +123,17 @@ def test_read_describe_settings_falls_back_outside_repo_and_on_broken_config() -
 
 
 def test_read_describe_settings_reads_configured_threshold_and_harnesses() -> None:
-    """Valid `.agents/wio/config.toml` supplies threshold and custom harnesses."""
-    # Given a repository with bundle.size_threshold and [log.harnesses.custom]
+    """Valid `.agents/wio/config.toml` supplies thresholds, harnesses, and order."""
+    # Given a repo with valid per-harness thresholds, prefer_harness, and an invalid one
     config_path = ROOT / ".agents/wio/config.toml"
     files = MemoryFileSystem(
         {
             config_path: (
                 "[bundle]\nsize_threshold = 256\n\n"
+                "[bundle.harnesses.antigravity]\nsize_threshold = 8192\n"
+                "[bundle.harnesses.codex]\nsize_threshold = 'bad'\n"
+                "[bundle.harnesses.custom]\n\n"
+                '[log]\nprefer_harness = ["custom", "antigravity"]\n'
                 '[log.harnesses.custom]\nsession = ["CUSTOM_SESSION"]\n'
             )
         }
@@ -124,9 +142,13 @@ def test_read_describe_settings_reads_configured_threshold_and_harnesses() -> No
     # When read_describe_settings runs
     settings = read_describe_settings(FakeRepository(), files)
 
-    # Then bundle threshold and merged harnesses reflect the readable config
+    # Then valid entries are kept best-effort while the invalid sibling is skipped
     assert settings.bundle.size_threshold == 256
-    assert "custom" in settings.log.harnesses
+    assert dict(settings.bundle.harnesses) == {
+        "antigravity": BundleHarness(size_threshold=8192),
+        "custom": BundleHarness(size_threshold=None),
+    }
+    assert settings.log.prefer_harness == ("custom", "antigravity")
     assert settings.log.harnesses["custom"] == Harness(session=("CUSTOM_SESSION",))
     assert "claude-code" in settings.log.harnesses
 

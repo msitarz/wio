@@ -4,9 +4,8 @@ trigger: always_on
 
 # Antigravity worker hygiene
 
-- Run `wio context <work> <action> <stage> --output` and read the printed path
-  with `read_file` (fits within one call) instead of letting `run_command`
-  overflow `stdout`.
+- Run `wio context <work> <action> <stage>`; when a file path is returned, read
+  the printed file path with `read_file` (fits within one call).
 - Locate unfamiliar paths with `find` or `rg` before calling `read_file`; never
   guess paths.
 - Re-read a file with `read_file` before calling `edit_file` if `ruff --fix`,

@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 DEFAULT_SIZE_THRESHOLD: int = 4096
 """Fallback UTF-8 byte threshold (`4096`) for harness auto-delivery when unset."""
 
+_PREFERENCE_VARIABLE = "WIO_PREFER_HARNESS"
+
 
 @dataclass(frozen=True)
 class DeliveryThresholds:
@@ -65,23 +67,61 @@ def _matched_harnesses(
     )
 
 
-def _resolve_matched_thresholds(
-    _matches: tuple[str, ...],
-    bundle: Bundle,
-    _log: Log,
-    _getenv: Callable[[str], str | None],
-) -> DeliveryThresholds:
-    """Resolve thresholds for one or more matched harnesses.
+def _configured_threshold(harness: str, bundle: Bundle) -> int | None:
+    """Return the configured threshold for `harness`, falling back to global."""
+    override = bundle.harnesses.get(harness)
+    if override is not None and override.size_threshold is not None:
+        return override.size_threshold
+    return bundle.size_threshold
 
-    Wiring stub: preserves global fallback thresholds until implementation
-    wires per-harness overrides, preference resolution, and ambiguous minimums.
-    """
-    explicit = bundle.size_threshold
-    auto = explicit if explicit is not None else DEFAULT_SIZE_THRESHOLD
+
+def _preference(log: Log, getenv: Callable[[str], str | None]) -> tuple[str, ...]:
+    """Resolve the effective harness preference without emitting warnings."""
+    value = (getenv(_PREFERENCE_VARIABLE) or "").strip()
+    if value == "none":
+        return ()
+    names = tuple(filter(None, map(str.strip, value.split(","))))
+    if not names:
+        return log.prefer_harness
+    return tuple(name for name in names if name in log.harnesses)
+
+
+def _select_harness(
+    matches: tuple[str, ...], preference: tuple[str, ...]
+) -> str | None:
+    """Select the sole match or the first preferred match, if any."""
+    match matches:
+        case (sole,):
+            return sole
+        case _:
+            return next((name for name in preference if name in matches), None)
+
+
+def _resolve_matched_thresholds(
+    matches: tuple[str, ...],
+    bundle: Bundle,
+    log: Log,
+    getenv: Callable[[str], str | None],
+) -> DeliveryThresholds:
+    """Resolve thresholds for one or more matched harnesses."""
+    selected = _select_harness(matches, _preference(log, getenv))
+    if selected is not None:
+        explicit = _configured_threshold(selected, bundle)
+        auto = explicit if explicit is not None else DEFAULT_SIZE_THRESHOLD
+        return DeliveryThresholds(
+            harness_detected=True,
+            auto_threshold=auto,
+            explicit_threshold=explicit,
+        )
+    configured = tuple(_configured_threshold(name, bundle) for name in matches)
+    explicit_values = tuple(value for value in configured if value is not None)
     return DeliveryThresholds(
         harness_detected=True,
-        auto_threshold=auto,
-        explicit_threshold=explicit,
+        auto_threshold=min(
+            value if value is not None else DEFAULT_SIZE_THRESHOLD
+            for value in configured
+        ),
+        explicit_threshold=min(explicit_values) if explicit_values else None,
     )
 
 
