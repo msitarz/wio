@@ -63,13 +63,13 @@ Command descriptions preserve the operational boundaries: init refuses to
 overwrite or run outside git; next uses git history, retries failed gates via
 the appropriate back-edge, enforces human results and skips unstarted on-demand
 actions; context warns about lock drift without blocking and supplies stage
-guidance, including automatic human-gate guidance. Log reviews resolve their
-commit from history without advancing progress. Trailers enforce gate result
-and judge rules, record review events for results or citations, and distinguish
-required commit checks from lenient body and range checks. Lock checks report
-drift or invalid configuration with distinct exit codes. Keeping these rules in
-the descriptions makes each command useful in isolation as well as in the
-overview.
+guidance, including automatic human-gate guidance, automatic harness file
+delivery, and inline-only size warnings. Log reviews resolve their commit from
+history without advancing progress. Trailers enforce gate result and judge
+rules, record review events for results or citations, and distinguish required
+commit checks from lenient body and range checks. Lock checks report drift or
+invalid configuration with distinct exit codes. Keeping these rules in the
+descriptions makes each command useful in isolation as well as in the overview.
 
 ## Examples and delivery
 
@@ -86,16 +86,22 @@ overview.
   `contracts`, `rules`, `trailers`) and `wio next`.
 - **Harness redirection and explicit overrides.** Harnesses truncate long
   inline output, whereas short harness outputs and human callers expect inline
-  `stdout` by default. [`delivery.pyi`](delivery.pyi) specifies
-  `resolve_delivery_target` and `deliver_output`: harness outputs strictly
-  greater than the active [size threshold](GLOSSARY.md) write a deterministic,
+  `stdout` by default. [`__init__.py`](__init__.py) and
+  [`command.py`](command.py) delegate CLI flags (`--output [<path>] | --inline`,
+  rejecting `--output ""` at parse time) and target selection to the
+  [shared delivery policy](../formats/README.md#shared-delivery-policy), while
+  [`delivery.pyi`](delivery.pyi) specifies `read_describe_settings` and
+  `deliver_output`. Harness outputs strictly greater than the active
+  [size threshold](GLOSSARY.md) (including per-harness overrides under
+  `[bundle.harnesses.<name>]`, `WIO_PREFER_HARNESS` / `log.prefer_harness`, and
+  ambiguous multi-harness minimums across text and JSON) write a deterministic,
   timestamp-free `.txt` or `.json` file under `$TMPDIR/wio/describe/` and print
   only its path, while human callers and outputs at or below the threshold stay
-  inline. [`__init__.py`](__init__.py) enforces `--output` and `--inline` mutual
-  exclusion and rejects `--output ""` at parse time, and failed file or
-  `$TMPDIR` writes fail closed with exit 2 naming the path and leaving `stdout`
-  empty (verified by
-  [delivery unit tests](../../../tests/unit/describe/test_delivery.py) and
+  inline. Failed file or `$TMPDIR` writes fail closed with exit 2 naming the
+  path and leaving `stdout` empty (covered by
+  [delivery unit tests](../../../tests/unit/describe/test_delivery.py),
+  [harness threshold acceptance tests](../../../tests/acceptance/describe/test_harness_thresholds.py),
+  and
   [self-contained acceptance tests](../../../tests/acceptance/describe/test_self_contained.py)).
 
 ## Guarantees
@@ -104,14 +110,17 @@ overview.
   comes from installed distribution metadata, and descriptions build from
   bundled definitions without requiring git, valid project config, or network
   access. When wired with [`DescribeServices`](delivery.pyi) in
-  [`wio.cli.table`](../cli/table.py), [`delivery.py`](delivery.py) reads
-  `.agents/wio/config.toml` best-effort solely for `bundle.size_threshold` and
-  `[log.harnesses.*]` and inspects environment variables via
-  `has_harness_session` (matching `wio.log.identify` variable-presence semantics
-  without emitting warnings or log events), falling back to
-  `DEFAULT_SIZE_THRESHOLD` and built-in [`Log.harnesses`](../models/config.py)
-  outside a repo or when config is missing, unreadable, or invalid.
-  `wio describe` never writes clone log events or mutates the repository.
+  [`wio.cli.table`](../cli/table.py), [`command.py`](command.py) skips config
+  reads when `--output` or `--inline` is passed and otherwise calls
+  [`read_describe_settings`](delivery.pyi) to parse `bundle.size_threshold`,
+  `[bundle.harnesses.<name>].size_threshold`, `[log.harnesses.<name>]`, and
+  `log.prefer_harness` best-effort per field before calling
+  [`resolve_delivery_thresholds`](../formats/delivery.pyi). Valid entries are
+  preserved while missing, unreadable, or invalid fields fall back individually
+  to `DEFAULT_SIZE_THRESHOLD` and built-in
+  [`Log.harnesses`](../models/config.py) without emitting config errors or
+  `WIO_PREFER_HARNESS` warnings. `wio describe` never writes clone log events
+  or mutates the repository.
 - **Deterministic output.** Descriptions and examples are frozen dataclasses
   with sorted command lists and no timestamps; text, single-line JSON (via
   `wio.formats.encode_json`), and generated temp-file names under
