@@ -321,7 +321,7 @@ ruleset = "verification"
 code = "VER001"
 name = "iterate-with-targeted-checks"
 path = ".agents/wio/rules/verification/VER001-iterate-with-targeted-checks.md"
-sha256 = "f6f327d55c65e66ef6b3100102b99f56039a6641fb71c8bf7e0d2c45ca6411df"
+sha256 = "939ee6465948a2b575835d144907fc790b81bcacde6ebf2a5c808cbbc9b0a62d"
 
 [[rules]]
 ruleset = "verification"
@@ -335,7 +335,7 @@ ruleset = "verification"
 code = "VER003"
 name = "markdown-only-docs-checks"
 path = ".agents/wio/rules/verification/VER003-markdown-only-docs-checks.md"
-sha256 = "3ceb2d643467693fa3d1556a746fa6fbcd2df9f5ba39bf5f57600e30662a91e8"
+sha256 = "df8db22291bb4da9e7201f9cd5bd81e3a7a1c159d822177378abbbe629221062"
 
 [[rules]]
 ruleset = "verification"

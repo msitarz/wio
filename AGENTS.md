@@ -29,7 +29,9 @@ Use `make` (`make help` lists all targets) and `uv run` for single tools:
   `jscpd`, `rumdl`, `typos`) and the fast tests (95% coverage gate). Prefer
   `make changed`, `make lint FILES="..."`, or targeted `uv run --no-sync`
   checks while iterating, let `git commit` hooks check each commit, and run
-  `make check` once before pushing or declaring work done.
+  `make check` once before pushing unless the final code commit (`prek`) or
+  `implementation-review` already passed it and only docs or contract
+  retirement changed since.
 - `make slow`: slow subprocess and packaging tests (CI runs this).
 - `uv add [--dev] <package>`: change dependencies; never edit `uv.lock` by hand.
 

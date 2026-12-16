@@ -31,35 +31,47 @@ Repeat until delivery reaches a human gate or finishes:
    - an agent gate fails twice on the same stage.
 3. Otherwise invoke **one** subagent with `invoke_subagent(TypeName="self")`
    and wait passively for reactive wakeup (never poll):
-   - **Author stage (`gate == false`)** with `Model: "inherit"`: instruct it to
-     run `wio context <work> <action> <stage>` and read the printed file path
-     with `read_file` when a file path is returned, complete only that stage in
-     the worktree, verify with `make changed` or targeted `ruff` / `pytest`
-     while iterating, and commit using `wio trailers <work> <action> <stage>
-     --items ID1,ID2` (comma-separated, no spaces) output so `prek` checks the
-     commit. Remind it to locate paths with `rg`/`find` rather than guessing,
-     re-read files after `ruff --fix` or formatting before calling `edit_file`,
-     and skip any standalone final `git status` turn after committing.
+   - **Author stage (`gate == false`)** with `Model: "inherit"`: pass the prior
+     stage's commit SHA and touched-file manifest, and instruct it to run
+     `wio context <work> <action> <stage>` and read the printed file path with
+     `read_file`, complete only that stage in the worktree, iterate with
+     targeted single tools (or `make changed`), let `git commit` (`prek`) run
+     the full fast suite once, and commit using `wio trailers <work> <action>
+     <stage> --items ID1,ID2` (comma-separated, no spaces). Remind it to inspect
+     one sibling test before writing new CLI/JSON assertions, locate paths with
+     `rg --files`/`rg`, re-read files after `[formatted]`/`ruff --fix`, and
+     skip any standalone final `git status` turn.
    - **Agent gate (`gate == true`, `judge == "agent"`)**:
      - Pass `Model: "flash"` for `review-amendment`, `describe-review`, and
        `docs-review`.
      - Pass `Model: "inherit"` for `review-contract`, `architecture-review`,
        `wiring-review`, `implementation-review`, `system-review`, and
        `fix-review`.
-     - Instruct the reviewer to run `wio context <work> <action> <stage>` and
-       read the printed file path with `read_file` when a file path is
-       returned, inspect `HEAD` read-only (no edits, commits, or `wio trailers`
-       runs), verify without repeating `make check` when `HEAD` already passed
-       `prek` (except `implementation-review`), and return `pass`/`fail`,
-       findings, and the item/qualified rule IDs from `--- rules ---` for
-       `--cite`.
+     - Pass the prior stage's commit SHA and touched-file manifest; instruct the
+       reviewer to run `wio context <work> <action> <stage>`, read the printed
+       file path, skip re-reading rule files already printed in `--- rules ---`,
+       inspect `HEAD` read-only via `git show <sha> --stat` + `read_file` (or
+       file-scoped diffs, never full `git diff main..HEAD`), verify without
+       repeating `make check` when `HEAD` already passed `prek` (except
+       `implementation-review`), pass `-q` to `pytest`, and return
+       `pass`/`fail`, findings, and the item/qualified rule IDs from
+       `--- rules ---` for `--cite`.
      - Once the reviewer replies, commit `--allow-empty` from the root using
-       `wio trailers` output (no standalone `git status` turn afterward).
+       `wio trailers <work> <action> <stage> --result pass --judge agent
+       --items ID1,ID2 --cite KEY=pass` output (skip standalone `git status`).
 
 ## 3. Slow tests and completion
 
-After the final agent review passes (such as `docs-review`, or
-`implementation-review` in `minimal`), run `UV_NO_SYNC=1 UV_OFFLINE=1 make slow`
-in the worktree (waiting passively or overlapping with the `confirm` prompt)
-before retiring the contract and opening the PR per
-[AGENTS.md](../../../AGENTS.md).
+1. After the final agent review passes (such as `docs-review`, or
+   `implementation-review` in `minimal`), run `UV_NO_SYNC=1 UV_OFFLINE=1
+   make slow` in the worktree (waiting passively or overlapping with the
+   `confirm` prompt).
+2. Retire the contract in 3 steps after human approval:
+   - Run `wio trailers <work> <action> confirm --result pass --judge human
+     --items ...`
+   - Remove the contract with `git rm -r .agents/wio/works/<work>` (or the
+     contract file)
+   - Commit with those trailers
+3. Skip re-running `make check` before pushing when `implementation-review`
+   already passed `make check` and only docs/contract retirement changed since,
+   then push and open the PR per [AGENTS.md](../../../AGENTS.md).
