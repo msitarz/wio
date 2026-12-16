@@ -67,9 +67,12 @@ def _streams() -> tuple[_FakeStdio, io.StringIO, io.StringIO]:
     return (_FakeStdio(io.StringIO(), out, err), out, err)
 
 
-def test_describe_and_configure_stay_import_light() -> None:
+def test_describe_and_configure_stay_import_light(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """`wio.check.describe()` configures parser without loading `wio.check.command`."""
     # Given a fresh argparse subparser and clean command module state
+    monkeypatch.delitem(sys.modules, "wio.check.command", raising=False)
     parser = argparse.ArgumentParser(prog="wio check")
 
     # When `describe()` returns `CheckSpec` and configures the subparser

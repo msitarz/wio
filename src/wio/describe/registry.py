@@ -123,6 +123,35 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
 )
 
 _COMMANDS: dict[str, CommandDescription] = {
+    "check": CommandDescription(
+        name="check",
+        summary="Validate config, templates, contracts, rules, and lockfile.",
+        forms=(
+            CommandForm(
+                "wio check [<topic> ...] [--json]",
+                (
+                    "Validate all check topics (config, templates, contracts, "
+                    "rules, lock), or a subset of topics, in one pass."
+                ),
+            ),
+        ),
+        invariants=(
+            "Loads `.agents/wio/config.toml` once per invocation.",
+            (
+                "Exits 0 when no error diagnostic is emitted (including absent "
+                "`.agents/wio/wio.lock`), 1 on error diagnostics, and 2 when the "
+                "repository or config file is missing or unreadable."
+            ),
+            (
+                "Invalid `.agents/wio/config.toml` emits config diagnostics on "
+                "stdout and exits 1 without running downstream checks."
+            ),
+            (
+                "Aggregates diagnostics across selected topics in "
+                "`sort_diagnostics` order without short-circuiting."
+            ),
+        ),
+    ),
     "config": CommandDescription(
         name="config",
         summary="Show the project's settings and where each one comes from.",

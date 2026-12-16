@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from wio.io.ports import FileSystem
     from wio.lock.ports import SkillLookup
     from wio.models.config import Config
+    from wio.models.diagnostics import Diagnostic
 
 
 def lock_id(text: str) -> str:
@@ -77,6 +78,28 @@ def check_lockfile(
     )
 
 
+def check_lockfile_diagnostics(
+    root: Path,
+    config: Config,
+    files: FileSystem,
+    skills: SkillLookup,
+) -> tuple[Diagnostic, ...]:
+    """Validate `.agents/wio/wio.lock` into `Diagnostic` records for `wio check`.
+
+    Args:
+        root: Repository root directory.
+        config: Validated project configuration.
+        files: Read-only filesystem port.
+        skills: Project skill lookup port.
+
+    Returns:
+        Diagnostics emitted by lockfile validation (stubbed to `()` during
+        wiring).
+    """
+    del root, config, files, skills
+    return ()
+
+
 __all__ = [
     "LOCKFILE_PATH",
     "ConfigEntry",
@@ -88,6 +111,7 @@ __all__ = [
     "TemplateEntry",
     "build_snapshot",
     "check_lockfile",
+    "check_lockfile_diagnostics",
     "diff_snapshots",
     "lock_id",
     "parse",

@@ -197,6 +197,16 @@ _PROJECT_FILES: tuple[ExampleFile, ...] = (
 )
 
 _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
+    "check": (
+        DescribeExample(
+            title="Validate all workflow artifacts or a topic subset",
+            commands=(
+                "wio check",
+                "wio check rules lock --json",
+            ),
+            files=_PROJECT_FILES,
+        ),
+    ),
     "config": (
         DescribeExample(
             title="Inspect and validate project configuration",

@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Literal
 
-lazy from wio.config import ConfigCommand, ConfigSettings, RepositorySkills
+lazy from wio.check import CheckCommand
+lazy from wio.config import ConfigCommand, ConfigSettings, RepositorySkills, load_config
 lazy from wio.context import Compiler, Composition, ContextCommand
 lazy from wio.context import Services as ContextServices
 lazy from wio.context.inputs import KnownInputs
@@ -25,6 +26,7 @@ lazy from wio.contracts import (
     WorkLookup,
     cached_discover,
 )
+lazy from wio.contracts.checking import check_works
 lazy from wio.contracts.discovery import discover_works
 lazy from wio.contracts.hierarchy import build_hierarchy
 lazy from wio.describe import DescribeCommand, DescribeServices
@@ -33,16 +35,16 @@ lazy from wio.init import InitCommand
 lazy from wio.io import adapters as io
 lazy from wio.io import views
 lazy from wio.lock import LockCommand
-lazy from wio.lock.api import check_lockfile
+lazy from wio.lock.api import check_lockfile, check_lockfile_diagnostics
 lazy from wio.log.command import LogCommand
 lazy from wio.log.review import ReviewCommand
 lazy from wio.log.sink import LogSink
 lazy from wio.models.frozen import freeze
 lazy from wio.next import NextCommand, WorkSummary
 lazy from wio.next.retired import RetiredDeliveryChecker
-lazy from wio.rules import RulesCommand, RuleSelector, RuleTopics
+lazy from wio.rules import RulesCommand, RuleSelector, RuleTopics, check_rules
 lazy from wio.rules import Services as RulesServices
-lazy from wio.templates import TemplatesCatalog, TemplatesCommand
+lazy from wio.templates import TemplatesCatalog, TemplatesCommand, check_templates
 lazy from wio.trailers import Services as TrailersServices
 lazy from wio.trailers import TrailersCommand
 lazy from wio.trailers.errors import TrailersError
@@ -53,8 +55,11 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from wio.cli.ports import Command, CommandSpec
+    from wio.contracts.ports import RetiredDeliveryChecker as RetiredDeliveryPort
     from wio.env.ports import Directories, Environment
     from wio.io.ports import FileSystem, History, Repository
+    from wio.models.config import Config
+    from wio.models.diagnostics import Diagnostic
     from wio.models.events import Event
     from wio.ports import EventSink, Settings
 
@@ -454,7 +459,106 @@ def _next() -> Command:
     )
 
 
+@dataclass(frozen=True)
+class _FixedSettings:
+    """Serve an already-loaded `Config` as a `Settings` port without re-reading."""
+
+    config: Config
+
+    def load(self) -> Config:
+        """Return the pre-loaded `Config`."""
+        return self.config
+
+
+@dataclass(frozen=True)
+class _CheckConfigLoader:
+    """Adapt `wio.config.load_config` to `wio.check.ports.ConfigLoader`."""
+
+    repository: Repository
+    files: FileSystem
+
+    def load(self) -> tuple[Config | None, tuple[Diagnostic, ...]]:
+        """Load and validate `.agents/wio/config.toml` once."""
+        loaded = load_config(self.repository, self.files)
+        return (loaded.config, loaded.diagnostics)
+
+
+@dataclass(frozen=True)
+class _CheckTemplatesChecker:
+    """Adapt `wio.templates.check_templates` to `TemplatesChecker`."""
+
+    repository: Repository
+    files: FileSystem
+
+    def check(self, config: Config) -> tuple[Diagnostic, ...]:
+        """Validate all project templates against `config`."""
+        return check_templates(self.repository.root(), config, self.files)
+
+
+@dataclass(frozen=True)
+class _CheckContractsChecker:
+    """Adapt `wio.contracts.checking.check_works` to `ContractsChecker`."""
+
+    repository: Repository
+    files: FileSystem
+    retired: RetiredDeliveryPort
+
+    def check(self, config: Config) -> tuple[Diagnostic, ...]:
+        """Validate all project Work contracts against `config`."""
+        catalog = TemplatesCatalog(_FixedSettings(config), self.repository, self.files)
+        return check_works(
+            self.repository.root(),
+            config,
+            self.files,
+            catalog,
+            retired=self.retired,
+        )
+
+
+@dataclass(frozen=True)
+class _CheckRulesChecker:
+    """Adapt `wio.rules.check_rules` to `RulesChecker`."""
+
+    repository: Repository
+    files: FileSystem
+
+    def check(self, config: Config) -> tuple[Diagnostic, ...]:
+        """Validate all project rules against `config`."""
+        return check_rules(self.repository.root(), config, self.files)
+
+
+@dataclass(frozen=True)
+class _CheckLockChecker:
+    """Adapt `wio.lock.api.check_lockfile_diagnostics` to `LockChecker`."""
+
+    repository: Repository
+    files: FileSystem
+
+    def check(self, config: Config) -> tuple[Diagnostic, ...]:
+        """Validate `.agents/wio/wio.lock` against the working tree when present."""
+        skills = RepositorySkills(self.repository, self.files, _FixedSettings(config))
+        return check_lockfile_diagnostics(
+            self.repository.root(), config, self.files, skills
+        )
+
+
+def _check() -> Command:
+    """Wire `wio check` to the config loader and all four downstream checkers."""
+    environment = env.ProcessEnvironment()
+    repository = io.GitRepository(environment)
+    files = io.LocalFileSystem()
+    retired = RetiredDeliveryChecker(io.GitHistory(environment))
+    return CheckCommand(
+        _CheckConfigLoader(repository, files),
+        _CheckTemplatesChecker(repository, files),
+        _CheckContractsChecker(repository, files, retired),
+        _CheckRulesChecker(repository, files),
+        _CheckLockChecker(repository, files),
+    )
+
+
 COMMANDS: Final[Sequence[Entry]] = (
+    component_entry("check", _check),
     component_entry("config", _config),
     component_entry("context", _context),
     component_entry("contracts", _contracts),
