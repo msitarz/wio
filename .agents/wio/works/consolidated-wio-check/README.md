@@ -84,8 +84,10 @@ project workflow artifacts in one CLI command.
   `wio.lock`, verified by `tach check` (`make lint`).
 - **Import-light CLI startup**: Importing `wio.check` and calling `describe()`
   plus `CommandSpec.configure` loads no submodule under `wio.check` other than
-  `__init__`, verified by
-  [the CLI table unit tests](../../../../tests/unit/cli/test_table.py).
+  `__init__`, verified by `test_every_entry_of_the_real_table_is_import_light`
+  in
+  [the CLI table integration tests](../../../../tests/integration/cli/test_table.py)
+  (`make slow`).
 - **Single config load per invocation**: `wio check` invokes the config loader
   at most once per CLI run and passes the resulting `Config` to every downstream
   checker, verified by `wio.check` unit tests.
