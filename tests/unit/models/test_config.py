@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from wio.models import config as module
-from wio.models.config import Config, Harness, Log, Stage
+from wio.models.config import Bundle, BundleHarness, Config, Harness, Log, Stage
 from wio.models.frozen import freeze
 
 if TYPE_CHECKING:
@@ -35,6 +35,7 @@ def test_a_config_with_no_arguments_holds_the_defaults() -> None:
         config.rulesets,
         config.works.defaults.actions,
         config.templates.kinds,
+        config.bundle.harnesses,
     ]
 
     # Then the defaults of AC-1 hold and every open table is empty.
@@ -100,6 +101,41 @@ def test_config_exposes_typed_log_settings() -> None:
     assert log.record_env_vars == ("AI_AGENT",)
 
 
+def test_config_exposes_typed_bundle_harness_thresholds() -> None:
+    """AC-1: `BundleHarness` and `Bundle.harnesses` hold immutable overrides."""
+    # Given per-harness bundle overrides including zero, negative, and omitted values
+    bundle = Bundle(
+        size_threshold=4096,
+        harnesses=freeze(
+            {
+                "antigravity": BundleHarness(size_threshold=8192),
+                "codex": BundleHarness(size_threshold=0),
+                "claude-code": BundleHarness(size_threshold=-1),
+                "custom": BundleHarness(),
+            }
+        ),
+    )
+    config = Config(bundle=bundle)
+    equal = Config(bundle=bundle)
+    table = cast("MutableMapping[str, BundleHarness]", config.bundle.harnesses)
+
+    # When the per-harness thresholds are read and mutation is attempted
+    thresholds = {
+        name: entry.size_threshold for name, entry in config.bundle.harnesses.items()
+    }
+    with pytest.raises(TypeError):
+        table["other"] = BundleHarness(size_threshold=1024)
+
+    # Then exact integers and None are preserved and the config hashes equal
+    assert thresholds == {
+        "antigravity": 8192,
+        "codex": 0,
+        "claude-code": -1,
+        "custom": None,
+    }
+    assert hash(config) == hash(equal)
+
+
 def test_every_setting_has_a_description() -> None:
     """Each field of each type reachable from `Config` is described (AC-2)."""
     # Given every dataclass of the module
@@ -118,5 +154,5 @@ def test_every_setting_has_a_description() -> None:
     ]
 
     # Then each has a non-empty description in its metadata
-    assert len(classes) == 15
+    assert len(classes) == 16
     assert undescribed == []

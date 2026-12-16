@@ -112,8 +112,28 @@ class Gates:
 
 
 @dataclass(frozen=True)
+class BundleHarness:
+    """Per-harness bundle threshold override.
+
+    Attributes:
+        size_threshold: Optional UTF-8 byte threshold overriding
+            `bundle.size_threshold` for this harness; `None` inherits it.
+    """
+
+    size_threshold: int | None = field(
+        default=None,
+        metadata={
+            "description": (
+                "The bundle size threshold in UTF-8 bytes for this harness; "
+                "inherits `bundle.size_threshold` when unset."
+            )
+        },
+    )
+
+
+@dataclass(frozen=True)
 class Bundle:
-    """Settings for rule-section rendering and bundle size warnings."""
+    """Settings for rule-section rendering, delivery thresholds, and size warnings."""
 
     separator: str = field(
         default="\n\n",
@@ -128,8 +148,17 @@ class Bundle:
         default=None,
         metadata={
             "description": (
-                "The bundle body size in UTF-8 bytes above which a warning is "
-                "reported; none by default."
+                "The bundle size threshold in UTF-8 bytes for inline warnings and "
+                "harness auto-delivery; none by default."
+            )
+        },
+    )
+    harnesses: frozendict[str, BundleHarness] = field(
+        default=frozendict(),
+        metadata={
+            "description": (
+                "Per-harness bundle threshold overrides keyed by harness name; "
+                "empty by default."
             )
         },
     )
