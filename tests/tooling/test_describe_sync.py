@@ -553,8 +553,8 @@ def test_parser_sync_reports_drift_in_both_directions() -> None:
         ),
         (
             "context",
-            "[--output [<path>]]",
-            "[--output <path>]",
+            "[--output [<path>] | --inline]",
+            "[--output <path> | --inline]",
             "flag shape for --output",
         ),
         (

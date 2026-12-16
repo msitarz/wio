@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Shared harness detection, thresholds, and delivery target resolution."""
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from argparse import ArgumentParser
+    from collections.abc import Callable
+
+    from wio.models.config import Bundle, Log
+
+DEFAULT_SIZE_THRESHOLD: int = 4096
+"""Fallback UTF-8 byte threshold (`4096`) for harness auto-delivery when unset."""
+
+_PREFERENCE_VARIABLE = "WIO_PREFER_HARNESS"
+
+
+@dataclass(frozen=True)
+class DeliveryThresholds:
+    """Resolved harness detection and byte thresholds for output delivery.
+
+    Attributes:
+        harness_detected: Whether any configured harness session variable is set.
+        auto_threshold: Byte limit triggering automatic temporary-file delivery.
+        explicit_threshold: Configured byte limit for inline size warnings, or `None`.
+    """
+
+    harness_detected: bool
+    auto_threshold: int
+    explicit_threshold: int | None
+
+
+@dataclass(frozen=True)
+class InlineTarget:
+    """Delivery variant writing rendered output directly to standard output."""
+
+
+@dataclass(frozen=True)
+class TempFileTarget:
+    """Delivery variant writing rendered output to a default temporary file."""
+
+
+@dataclass(frozen=True)
+class ExplicitFileTarget:
+    """Delivery variant writing rendered output to a caller-supplied path.
+
+    Attributes:
+        path: Caller-supplied destination path preserved verbatim.
+    """
+
+    path: str
+
+
+type DeliveryTarget = InlineTarget | TempFileTarget | ExplicitFileTarget
+"""Algebraic data type for the resolved output delivery destination."""
+
+
+def _matched_harnesses(
+    log: Log, getenv: Callable[[str], str | None]
+) -> tuple[str, ...]:
+    """Return harness names in config order with a present session variable."""
+    return tuple(
+        name
+        for name, harness in log.harnesses.items()
+        if any(getenv(variable) is not None for variable in harness.session)
+    )
+
+
+def _configured_threshold(harness: str, bundle: Bundle) -> int | None:
+    """Return the configured threshold for `harness`, falling back to global."""
+    override = bundle.harnesses.get(harness)
+    if override is not None and override.size_threshold is not None:
+        return override.size_threshold
+    return bundle.size_threshold
+
+
+def _preference(log: Log, getenv: Callable[[str], str | None]) -> tuple[str, ...]:
+    """Resolve the effective harness preference without emitting warnings."""
+    value = (getenv(_PREFERENCE_VARIABLE) or "").strip()
+    if value == "none":
+        return ()
+    names = tuple(filter(None, map(str.strip, value.split(","))))
+    if not names:
+        return log.prefer_harness
+    return tuple(name for name in names if name in log.harnesses)
+
+
+def _select_harness(
+    matches: tuple[str, ...], preference: tuple[str, ...]
+) -> str | None:
+    """Select the sole match or the first preferred match, if any."""
+    match matches:
+        case (sole,):
+            return sole
+        case _:
+            return next((name for name in preference if name in matches), None)
+
+
+def _resolve_matched_thresholds(
+    matches: tuple[str, ...],
+    bundle: Bundle,
+    log: Log,
+    getenv: Callable[[str], str | None],
+) -> DeliveryThresholds:
+    """Resolve thresholds for one or more matched harnesses."""
+    selected = _select_harness(matches, _preference(log, getenv))
+    if selected is not None:
+        explicit = _configured_threshold(selected, bundle)
+        auto = explicit if explicit is not None else DEFAULT_SIZE_THRESHOLD
+        return DeliveryThresholds(
+            harness_detected=True,
+            auto_threshold=auto,
+            explicit_threshold=explicit,
+        )
+    configured = tuple(_configured_threshold(name, bundle) for name in matches)
+    explicit_values = tuple(value for value in configured if value is not None)
+    return DeliveryThresholds(
+        harness_detected=True,
+        auto_threshold=min(
+            value if value is not None else DEFAULT_SIZE_THRESHOLD
+            for value in configured
+        ),
+        explicit_threshold=min(explicit_values) if explicit_values else None,
+    )
+
+
+def resolve_delivery_thresholds(
+    bundle: Bundle,
+    log: Log,
+    getenv: Callable[[str], str | None],
+) -> DeliveryThresholds:
+    """Resolve harness presence and effective delivery thresholds from config and env.
+
+    Matches `wio.log.identify` presence semantics without emitting warnings or
+    writing log events.
+
+    Args:
+        bundle: Effective bundle settings, including optional global and
+            per-harness `size_threshold` overrides.
+        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        getenv: Environment lookup function returning a string value when a
+            variable is present or `None` when absent.
+
+    Returns:
+        The resolved `DeliveryThresholds`.
+    """
+    matches = _matched_harnesses(log, getenv)
+    if not matches:
+        explicit = bundle.size_threshold
+        auto = explicit if explicit is not None else DEFAULT_SIZE_THRESHOLD
+        return DeliveryThresholds(
+            harness_detected=False,
+            auto_threshold=auto,
+            explicit_threshold=explicit,
+        )
+    return _resolve_matched_thresholds(matches, bundle, log, getenv)
+
+
+def resolve_delivery_target(
+    *,
+    output: str | Literal[False] | None,
+    inline: bool,
+    output_bytes: int,
+    thresholds: DeliveryThresholds,
+) -> DeliveryTarget:
+    """Choose inline, temporary-file, or explicit-file delivery for rendered output.
+
+    Args:
+        output: Parsed `--output` option (`False` if omitted, `None` if bare,
+            or explicit path string).
+        inline: Whether `--inline` was passed.
+        output_bytes: Full rendered UTF-8 byte length.
+        thresholds: Resolved harness presence and byte thresholds.
+
+    Returns:
+        The resolved `DeliveryTarget` variant.
+    """
+    if inline:
+        return InlineTarget()
+    match output:
+        case None:
+            return TempFileTarget()
+        case str() as path:
+            return ExplicitFileTarget(path=path)
+        case False if (
+            thresholds.harness_detected and output_bytes > thresholds.auto_threshold
+        ):
+            return TempFileTarget()
+        case _:
+            return InlineTarget()
+
+
+def _output_path(value: str) -> str:
+    """Accept only a non-empty path string for `--output`."""
+    if value:
+        return value
+    from argparse import ArgumentTypeError
+
+    message = "output path cannot be empty"
+    raise ArgumentTypeError(message)
+
+
+def add_delivery_options(parser: ArgumentParser, *, noun: str) -> None:
+    """Register mutually exclusive `--output [<path>]` and `--inline` options.
+
+    Args:
+        parser: The command subparser to configure.
+        noun: Singular output noun used in flag help text (for example
+            `"bundle"` or `"description"`).
+    """
+    delivery = parser.add_mutually_exclusive_group()
+    delivery.add_argument(
+        "--output",
+        nargs="?",
+        const=None,
+        default=False,
+        type=_output_path,
+        metavar="<path>",
+        help=f"Write the {noun} to a file and print its path.",
+    )
+    delivery.add_argument(
+        "--inline",
+        action="store_true",
+        help=f"Write the {noun} inline to stdout even in a harness.",
+    )

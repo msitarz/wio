@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Typed boundaries for shared harness detection, thresholds, and delivery targets."""
+
+from argparse import ArgumentParser
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
+
+from wio.models.config import Bundle, Log
+
+DEFAULT_SIZE_THRESHOLD: int
+"""Fallback UTF-8 byte threshold (`4096`) for harness auto-delivery when unset."""
+
+@dataclass(frozen=True)
+class DeliveryThresholds:
+    """Resolved harness detection and byte thresholds for output delivery.
+
+    Guarantees:
+        - `harness_detected` is `True` if and only if at least one harness in
+          `Log.harnesses` has a `session` variable present via `getenv`
+          (including empty string values, matching `wio.log.identify`).
+        - `auto_threshold` is always an integer byte limit used to trigger
+          automatic temporary-file delivery in harness sessions (falling back
+          to `DEFAULT_SIZE_THRESHOLD` when no configured threshold applies).
+        - `explicit_threshold` is the configured byte limit for inline
+          `size_warning` checks, or `None` when no configured threshold applies.
+    """
+
+    harness_detected: bool
+    auto_threshold: int
+    explicit_threshold: int | None
+
+@dataclass(frozen=True)
+class InlineTarget:
+    """Delivery variant writing rendered output directly to standard output.
+
+    Guarantees:
+        - Creates no temporary or output files on disk.
+    """
+
+@dataclass(frozen=True)
+class TempFileTarget:
+    """Delivery variant writing rendered output to a default temporary file.
+
+    Guarantees:
+        - Selected for bare `--output` or when a detected harness exceeds
+          `DeliveryThresholds.auto_threshold`.
+        - Suppresses inline `wio context` body-size warnings.
+    """
+
+@dataclass(frozen=True)
+class ExplicitFileTarget:
+    """Delivery variant writing rendered output to a caller-supplied path.
+
+    Guarantees:
+        - Preserves `path` verbatim for writing and printing to standard output.
+        - Suppresses inline `wio context` body-size warnings.
+    """
+
+    path: str
+
+type DeliveryTarget = InlineTarget | TempFileTarget | ExplicitFileTarget
+"""Algebraic data type for the resolved output delivery destination."""
+
+def resolve_delivery_thresholds(
+    bundle: Bundle,
+    log: Log,
+    getenv: Callable[[str], str | None],
+) -> DeliveryThresholds:
+    """Resolve harness presence and effective delivery thresholds from config and env.
+
+    Guarantees:
+        - Matches harnesses whose `session` variables are present (`getenv(var)
+          is not None`, including `""`), matching `wio.log.identify` semantics
+          without emitting warnings or writing log events.
+        - When no harness matches, returns `harness_detected=False`,
+          `explicit_threshold=bundle.size_threshold`, and `auto_threshold`
+          equal to `bundle.size_threshold` if not `None` else
+          `DEFAULT_SIZE_THRESHOLD`.
+        - When one harness `h` matches, or multiple harnesses match and
+          `WIO_PREFER_HARNESS` (taking precedence over `log.prefer_harness`,
+          with `"none"` clearing preference and unknown override names ignored
+          silently without falling back to `log.prefer_harness`) selects `h`,
+          returns `harness_detected=True`, `explicit_threshold` equal to
+          `bundle.harnesses[h].size_threshold` when set else
+          `bundle.size_threshold`, and `auto_threshold` equal to
+          `explicit_threshold` when not `None` else `DEFAULT_SIZE_THRESHOLD`.
+        - When two or more harnesses match with no resolving preference,
+          returns `harness_detected=True`, `auto_threshold` equal to the
+          minimum of `(configured(m) if not None else DEFAULT_SIZE_THRESHOLD)`
+          across all matched harnesses `m`, and `explicit_threshold` equal to
+          the minimum of all non-`None` `configured(m)` values across matched
+          harnesses (or `None` when none are configured).
+        - Pure, deterministic, and never raises for unknown harness names or
+          unusual environment values.
+
+    Args:
+        bundle: Effective bundle settings, including optional global and
+            per-harness `size_threshold` overrides.
+        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        getenv: Environment lookup function returning a string value when a
+            variable is present or `None` when absent.
+
+    Returns:
+        The resolved `DeliveryThresholds`.
+    """
+    ...
+
+def resolve_delivery_target(
+    *,
+    output: str | Literal[False] | None,
+    inline: bool,
+    output_bytes: int,
+    thresholds: DeliveryThresholds,
+) -> DeliveryTarget:
+    """Choose inline, temporary-file, or explicit-file delivery for rendered output.
+
+    Guarantees:
+        - `inline=True` always selects `InlineTarget()`.
+        - `output is None` (bare `--output`) always selects `TempFileTarget()`.
+        - `isinstance(output, str)` always selects `ExplicitFileTarget(output)`.
+        - Otherwise (`output is False`) selects `TempFileTarget()` strictly
+          when `thresholds.harness_detected and output_bytes >
+          thresholds.auto_threshold`, and `InlineTarget()` when
+          `not thresholds.harness_detected` or
+          `output_bytes <= thresholds.auto_threshold`.
+        - Pure and deterministic.
+
+    Args:
+        output: Parsed `--output` option (`False` if omitted, `None` if bare,
+            or explicit path string).
+        inline: Whether `--inline` was passed.
+        output_bytes: Full rendered UTF-8 byte length.
+        thresholds: Resolved harness presence and byte thresholds.
+
+    Returns:
+        The resolved `DeliveryTarget` variant.
+    """
+    ...
+
+def add_delivery_options(parser: ArgumentParser, *, noun: str) -> None:
+    """Register mutually exclusive `--output [<path>]` and `--inline` options.
+
+    Guarantees:
+        - Adds `--output` (`nargs="?"`, `const=None`, `default=False`,
+          rejecting `""` via `ArgumentTypeError`) and `--inline`
+          (`action="store_true"`) in one mutually exclusive group.
+        - Performs no I/O and loads no component modules.
+
+    Args:
+        parser: The command subparser to configure.
+        noun: Singular output noun used in flag help text (for example
+            `"bundle"` or `"description"`).
+    """
+    ...

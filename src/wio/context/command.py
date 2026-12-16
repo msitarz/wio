@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The `wio context` command: what a run writes."""
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 if TYPE_CHECKING:
     from argparse import Namespace
     from collections.abc import Callable
 
     from wio.context import Compiled, Services
+    from wio.formats.delivery import DeliveryTarget
     from wio.io.ports import Stdio
 
 
@@ -35,18 +36,18 @@ class ContextCommand:
     def run(self, args: Namespace, stdio: Stdio) -> int:
         """Deliver the bundle, report its warnings, and record the stage entry.
 
-        Compilation warnings come first, followed by any size warning, before
-        delivery, so a delivery error does not hide them. For a gate stage, the
-        starting commit and dirty flag are read before delivery so a bundle
-        written inside the worktree is not counted; any gate-read warnings are
-        reported after delivery succeeds and are omitted if delivery fails.
-        Standard output holds the bundle or the requested file path and a
-        newline. Each warning is one line on standard error that begins
-        `warning: `. After delivery succeeds, one `context` event is written
-        through `services.events`.
+        Compilation and lockfile warnings emit before delivery so a delivery
+        error does not hide them. For a gate stage, the starting commit and
+        dirty flag are read before delivery so a bundle written inside the
+        worktree is not counted; gate-read warnings emit after delivery
+        succeeds and are omitted if delivery fails. Body-size warnings emit
+        only on inline delivery above an explicit configured threshold.
+        Standard output holds the bundle or the file path and a newline. After
+        delivery succeeds, one `context` event is written through
+        `services.events`.
 
         Args:
-            args: The parsed `work`, `action`, `stage` and optional `output`.
+            args: The parsed `work`, `action`, `stage`, `output`, and `inline`.
             stdio: The streams to write to.
 
         Returns:
@@ -61,12 +62,21 @@ class ContextCommand:
         stdio.stderr.writelines(f"warning: {text}\n" for text in compiled.warnings)
         lock_id = self._check_lock(stdio)
         from wio.context.gate_start import read_gate_start
-        from wio.context.size_warning import size_warning
+        from wio.formats.delivery import (
+            resolve_delivery_target,
+            resolve_delivery_thresholds,
+        )
 
         config = self._services.settings.load()
-        warning = size_warning(compiled.bundle.size, config.bundle.size_threshold)
-        if warning is not None:
-            stdio.stderr.write(f"warning: {warning}\n")
+        thresholds = resolve_delivery_thresholds(
+            config.bundle, config.log, self._services.environment.get
+        )
+        target = resolve_delivery_target(
+            output=cast("str | Literal[False] | None", getattr(args, "output", False)),
+            inline=bool(getattr(args, "inline", False)),
+            output_bytes=len(compiled.bundle.text.encode("utf-8")),
+            thresholds=thresholds,
+        )
         stage_config = config.stages.get(args.stage)
         gate = read_gate_start(
             args.action,
@@ -75,21 +85,7 @@ class ContextCommand:
             reviewed=self._services.reviewed,
             repository=self._services.repository,
         )
-        output = getattr(args, "output", False)
-        if output is False:
-            stdio.stdout.write(compiled.bundle.text)
-        else:
-            from wio.context.delivery import write_bundle
-
-            path, warnings = write_bundle(
-                compiled.bundle,
-                cast("str | None", output),
-                self._services.repository,
-                self._services.files,
-                self._services.directories,
-            )
-            stdio.stderr.writelines(f"warning: {text}\n" for text in warnings)
-            stdio.stdout.write(f"{path}\n")
+        self._deliver(compiled, target, thresholds.explicit_threshold, stdio)
         stdio.stderr.writelines(f"warning: {text}\n" for text in gate.warnings)
         from wio.context.entry import record_entry
 
@@ -104,6 +100,47 @@ class ContextCommand:
             lock_id=lock_id,
         )
         return 0
+
+    def _deliver(
+        self,
+        compiled: Compiled,
+        target: DeliveryTarget,
+        explicit_threshold: int | None,
+        stdio: Stdio,
+    ) -> None:
+        """Write `compiled` to `target`, emitting inline-only size warnings."""
+        from wio.formats.delivery import (
+            ExplicitFileTarget,
+            InlineTarget,
+            TempFileTarget,
+        )
+
+        match target:
+            case InlineTarget():
+                from wio.context.size_warning import size_warning
+
+                warning = size_warning(compiled.bundle.size, explicit_threshold)
+                if warning is not None:
+                    stdio.stderr.write(f"warning: {warning}\n")
+                stdio.stdout.write(compiled.bundle.text)
+            case TempFileTarget():
+                self._write_file(compiled, None, stdio)
+            case ExplicitFileTarget(path=dest):
+                self._write_file(compiled, dest, stdio)
+
+    def _write_file(self, compiled: Compiled, path: str | None, stdio: Stdio) -> None:
+        """Write `compiled.bundle` to a temp or explicit path and print it."""
+        from wio.context.delivery import write_bundle
+
+        displayed, warnings = write_bundle(
+            compiled.bundle,
+            path,
+            self._services.repository,
+            self._services.files,
+            self._services.directories,
+        )
+        stdio.stderr.writelines(f"warning: {text}\n" for text in warnings)
+        stdio.stdout.write(f"{displayed}\n")
 
     def _check_lock(self, stdio: Stdio) -> str | None:
         """Run the optional lockfile checker, emit warnings, and return `lock_id`."""

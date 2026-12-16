@@ -27,6 +27,7 @@ def test_config_open_table_types() -> None:
     """Concrete open-table types coexist with flattened dataclass members."""
     # Given the nested fields the config schema must still describe
     nested_fields = {
+        "bundle.harnesses.<name>.size_threshold",
         "actions.<name>.after",
         "roots.<name>.paths",
         "stages.<name>.goal",

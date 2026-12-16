@@ -96,9 +96,10 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
     WorkflowStep(
         "Runtime loop",
         "Run `wio next`, then `wio context <work> <action> "
-        "<stage>`, perform the work, run `wio trailers <work> <action> <stage> "
-        "...`, commit with those trailers, and run `wio next` again. Use "
-        "`wio trailers none` outside a Work and `wio trailers fold` for "
+        "<stage>` (oversized harness bundles write to a temporary file and "
+        "print its path), perform the work, run `wio trailers <work> <action> "
+        "<stage> ...`, commit with those trailers, and run `wio next` again. "
+        "Use `wio trailers none` outside a Work and `wio trailers fold` for "
         "squash-merge pull requests.",
     ),
     WorkflowStep(
@@ -152,11 +153,12 @@ _COMMANDS: dict[str, CommandDescription] = {
         summary="Print what an agent session reads for a stage of a Work.",
         forms=(
             CommandForm(
-                "wio context <work> <action> <stage> [--output [<path>]]",
+                "wio context <work> <action> <stage> [--output [<path>] | --inline]",
                 (
                     "Compile the contract, stage goal, skill and applicable rules "
                     "into a bundle. Bare `--output` writes a temporary file and prints "
-                    "its path; `--output <path>` writes to that path."
+                    "its path; `--output <path>` writes to that path; `--inline` "
+                    "writes directly to stdout."
                 ),
             ),
         ),
@@ -177,8 +179,29 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "reflects active bypass; invalid `WIO_AUTO` values fail with exit 2."
             ),
             (
-                "Records a context event to the clone log when writable; never "
-                "fails on log errors."
+                "Records a context event to the clone log after delivery succeeds "
+                "when writable; never fails on log errors."
+            ),
+            (
+                "In a harness session, rendered UTF-8 output exceeding the "
+                "effective threshold (`bundle.harnesses.<name>.size_threshold`, "
+                "then `bundle.size_threshold`, defaulting to `4096` bytes; "
+                "resolved via `WIO_PREFER_HARNESS` / `log.prefer_harness` or "
+                "the minimum across ambiguous matches) writes to "
+                "`$TMPDIR/wio/<repo_key>/<bundle.id>.md` and prints only its "
+                "path unless `--inline` or `--output` is passed; human callers "
+                "and outputs `<= threshold` stay inline."
+            ),
+            (
+                "`--output` and `--inline` are mutually exclusive; "
+                '`--output ""`, combining `--output` and `--inline`, or '
+                "write/`$TMPDIR` failures exit 2 without writing stdout or "
+                "recording a context event."
+            ),
+            (
+                "Bundle body-size warnings emit on stderr only for inline "
+                "delivery above a configured `size_threshold`, never for file "
+                "delivery."
             ),
         ),
     ),
@@ -280,9 +303,12 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "otherwise)."
             ),
             (
-                "In a harness session, rendered UTF-8 output exceeding "
-                "`bundle.size_threshold` (`4096` bytes when unset, outside a "
-                "repo, or on broken config) writes under `$TMPDIR/wio/describe/` "
+                "In a harness session, rendered UTF-8 output exceeding the "
+                "effective threshold (`bundle.harnesses.<name>.size_threshold`, "
+                "then `bundle.size_threshold`, defaulting to `4096` bytes when "
+                "unset, outside a repo, or on broken config; resolved via "
+                "`WIO_PREFER_HARNESS` / `log.prefer_harness` or the minimum "
+                "across ambiguous matches) writes under `$TMPDIR/wio/describe/` "
                 "and prints only its path; human callers and outputs `<= "
                 "threshold` stay inline."
             ),

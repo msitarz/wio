@@ -30,6 +30,7 @@ lazy from wio.describe.render import (
     render_engine_json,
     render_engine_text,
 )
+lazy from wio.formats.delivery import add_delivery_options
 
 
 class DescribeSpec:
@@ -61,31 +62,7 @@ class DescribeSpec:
             action="store_true",
             help="Write the description as a single-line JSON object.",
         )
-        delivery = parser.add_mutually_exclusive_group()
-        delivery.add_argument(
-            "--output",
-            nargs="?",
-            const=None,
-            default=False,
-            type=_output_path,
-            metavar="<path>",
-            help="Write the description to a file and print its path.",
-        )
-        delivery.add_argument(
-            "--inline",
-            action="store_true",
-            help="Write the description inline to stdout even in a harness.",
-        )
-
-
-def _output_path(value: str) -> str:
-    """Accept only a non-empty path string for `--output`."""
-    if value:
-        return value
-    from argparse import ArgumentTypeError
-
-    message = "output path cannot be empty"
-    raise ArgumentTypeError(message)
+        add_delivery_options(parser, noun="description")
 
 
 def describe() -> DescribeSpec:

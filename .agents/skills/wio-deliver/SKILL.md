@@ -32,26 +32,27 @@ Repeat until delivery reaches a human gate or finishes:
 3. Otherwise invoke **one** subagent with `invoke_subagent(TypeName="self")`
    and wait passively for reactive wakeup (never poll):
    - **Author stage (`gate == false`)** with `Model: "inherit"`: instruct it to
-     run `wio context <work> <action> <stage> --output` and read the printed
-     path with `read_file`, complete only that stage in the worktree, verify
-     with `make changed` or targeted `ruff` / `pytest` while iterating, and
-     commit using `wio trailers <work> <action> <stage> --items ID1,ID2`
-     (comma-separated, no spaces) output so `prek` checks the commit. Remind it
-     to locate paths with `rg`/`find` rather than guessing, re-read files after
-     `ruff --fix` or formatting before calling `edit_file`, and skip any
-     standalone final `git status` turn after committing.
+     run `wio context <work> <action> <stage>` and read the printed file path
+     with `read_file` when a file path is returned, complete only that stage in
+     the worktree, verify with `make changed` or targeted `ruff` / `pytest`
+     while iterating, and commit using `wio trailers <work> <action> <stage>
+     --items ID1,ID2` (comma-separated, no spaces) output so `prek` checks the
+     commit. Remind it to locate paths with `rg`/`find` rather than guessing,
+     re-read files after `ruff --fix` or formatting before calling `edit_file`,
+     and skip any standalone final `git status` turn after committing.
    - **Agent gate (`gate == true`, `judge == "agent"`)**:
      - Pass `Model: "flash"` for `review-amendment`, `describe-review`, and
        `docs-review`.
      - Pass `Model: "inherit"` for `review-contract`, `architecture-review`,
        `wiring-review`, `implementation-review`, `system-review`, and
        `fix-review`.
-     - Instruct the reviewer to run `wio context <work> <action> <stage>
-       --output` and read the printed path with `read_file`, inspect `HEAD`
-       read-only (no edits, commits, or `wio trailers` runs), verify without
-       repeating `make check` when `HEAD` already passed `prek` (except
-       `implementation-review`), and return `pass`/`fail`, findings, and the
-       item/qualified rule IDs from `--- rules ---` for `--cite`.
+     - Instruct the reviewer to run `wio context <work> <action> <stage>` and
+       read the printed file path with `read_file` when a file path is
+       returned, inspect `HEAD` read-only (no edits, commits, or `wio trailers`
+       runs), verify without repeating `make check` when `HEAD` already passed
+       `prek` (except `implementation-review`), and return `pass`/`fail`,
+       findings, and the item/qualified rule IDs from `--- rules ---` for
+       `--cite`.
      - Once the reviewer replies, commit `--allow-empty` from the root using
        `wio trailers` output (no standalone `git status` turn afterward).
 

@@ -30,10 +30,10 @@ def _with_threshold(wio: Wio, fixture: str, threshold: int) -> None:
 
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
-def test_size_warning_is_identical_for_stdout_and_file_delivery(
+def test_size_warning_emits_for_stdout_and_is_suppressed_for_file_delivery(
     wio: Wio, sandbox: Sandbox
 ) -> None:
-    """AC-1: an oversized body reports the same warning to stdout and a file."""
+    """AC-5: an oversized body warns on inline stdout and omits warning on file."""
     # Given a threshold below the bundle body and an external temporary directory
     _with_threshold(wio, "context/unreadable", 1)
     sandbox.env["TMPDIR"] = str(sandbox.root.parent / "temp")
@@ -42,51 +42,54 @@ def test_size_warning_is_identical_for_stdout_and_file_delivery(
     stdout_run = wio.run(_ARGS)
     file_run = wio.run([*_ARGS, "--output"])
 
-    # Then both runs succeed and emit the exact same size warning
+    # Then inline warns on stderr while file delivery writes the bundle silently
     assert (stdout_run.exit_code, file_run.exit_code) == (0, 0)
     assert stdout_run.stderr.startswith("warning: Bundle body size (bytes): ")
-    assert file_run.stderr == stdout_run.stderr
+    assert file_run.stderr == ""
     written = Path(file_run.stdout.strip())
     assert file_run.stdout == f"{written}\n"
     assert written.read_text(encoding="utf-8") == stdout_run.stdout
 
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
-def test_failed_write_reports_size_warning_before_error(wio: Wio) -> None:
-    """AC-2: a failed file delivery still reports the size warning first."""
+def test_failed_write_omits_size_warning_and_reports_error(wio: Wio) -> None:
+    """AC-5: a failed file delivery omits size_warning and prints only the error."""
     # Given a threshold below the bundle body and an unwritable output path
     _with_threshold(wio, "context/unreadable", 1)
 
     # When the command tries to write the bundle to a directory path
     result = wio.run([*_ARGS, "--output", "."])
 
-    # Then the size warning precedes the error and no bundle is printed
+    # Then stderr carries only the delivery error and no bundle is printed
     assert (result.exit_code, result.stdout) == (2, "")
     lines = result.stderr.splitlines()
-    assert len(lines) == 2
-    assert lines[0].startswith("warning: Bundle body size (bytes): ")
-    assert lines[0].endswith("threshold (bytes): 1.")
-    assert lines[1].startswith("error: ")
+    assert len(lines) == 1
+    assert lines[0].startswith("error: ")
 
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_warnings_are_reported_in_order(wio: Wio) -> None:
-    """AC-3: compiler, size, and worktree-path warnings appear in that order."""
+    """AC-5: file delivery keeps compiler and worktree warnings ordered without size."""
     # Given a stage outside the pipeline, a small threshold, and an inside path
     _with_threshold(wio, "context/pipeline", 1)
 
-    # When the bundle is delivered to a path inside the repository root
-    result = wio.run(
+    # When the bundle is delivered inline and to a path inside the repository root
+    inline_result = wio.run(["context", "a1b2c3", "deliver", "define"])
+    file_result = wio.run(
         ["context", "a1b2c3", "deliver", "define", "--output", "inside.md"]
     )
 
-    # Then all three warnings appear in order, naming the size of the written body
-    assert (result.exit_code, result.stdout) == (0, "inside.md\n")
+    # Then inline keeps compiler + size warnings while file keeps compiler + worktree
+    assert inline_result.exit_code == 0
+    assert (file_result.exit_code, file_result.stdout) == (0, "inside.md\n")
     text = wio.read("inside.md").decode("utf-8")
     body = text.split("\n\n", 2)[2]
     body_size = len(body.encode("utf-8"))
-    assert result.stderr.splitlines() == [
+    assert inline_result.stderr.splitlines() == [
         "warning: The stage `define` is not in the `deliver` pipeline of `a1b2c3`.",
         f"warning: Bundle body size (bytes): {body_size}; threshold (bytes): 1.",
+    ]
+    assert file_result.stderr.splitlines() == [
+        "warning: The stage `define` is not in the `deliver` pipeline of `a1b2c3`.",
         "warning: The uncommitted bundle can be committed by mistake.",
     ]

@@ -64,6 +64,50 @@ rule file for `context` and `review` events.
 [`blocks.py`](blocks.py) formats indented multi-line text blocks shared by
 `wio contracts list` and `wio rules list`.
 
+## Shared delivery policy
+
+[`delivery.py`](delivery.py) (specified by [`delivery.pyi`](delivery.pyi)) owns
+harness detection, threshold precedence, delivery-target selection, and the
+mutually exclusive `--output [<path>]` / `--inline` CLI options shared by
+`wio context` and `wio describe`. Keeping this policy in `wio.formats` lets both
+components enforce identical harness delivery semantics while respecting the
+[component dependency direction](../README.md#dependency-direction) (components
+never import each other).
+
+- **Single `4096`-byte fallback.** `DEFAULT_SIZE_THRESHOLD` stays below inline
+  `stdout` truncation caps across supported harnesses (Antigravity, Claude Code,
+  Codex) without introducing distinct built-in default thresholds in
+  [`Log.harnesses`](../models/config.py); projects override per harness under
+  `[bundle.harnesses.<name>]`.
+- **Silent, side-effect-free resolution.** `resolve_delivery_thresholds` matches
+  [`wio.log.identify`](../log/README.md#harness-session) session-variable
+  presence and `WIO_PREFER_HARNESS` / `log.prefer_harness` preference semantics
+  without emitting warnings or writing clone log events, so offline commands
+  such as `wio describe` can share it safely.
+- **Conservative multi-harness fallback.** When multiple harnesses match with no
+  resolving preference, choosing the minimum across matched harnesses keeps
+  automatic file delivery below the tightest active harness cap. See
+  [configured threshold](../GLOSSARY.md) and
+  [effective threshold](../GLOSSARY.md) for the distinction between inline
+  warning limits and auto-delivery limits, and
+  [delivery unit tests](../../../tests/unit/formats/test_delivery.py) for edge
+  cases.
+
+```mermaid
+flowchart LR
+    ctx_in["Validated Bundle and Log (wio.context)"]
+    desc_in["Best-effort Bundle and Log (wio.describe)"]
+    env["Environment.get"]
+    pol["wio.formats.delivery: thresholds, target, CLI options"]
+    ctx_out["wio.context: temp/explicit file or inline + size_warning"]
+    desc_out["wio.describe: temp/explicit file or inline"]
+    ctx_in --> pol
+    desc_in --> pol
+    env --> pol
+    pol --> ctx_out
+    pol --> desc_out
+```
+
 ## Modules
 
 See [`src/wio/formats/`](.) and

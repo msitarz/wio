@@ -326,11 +326,11 @@ def test_partial_write_failure_is_reported_without_bundle_output(
         assert "--output <path>" not in err
 
 
-def test_the_size_boundary_receives_the_compiled_size_and_settings(
+def test_the_size_boundary_runs_only_for_inline_delivery(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The command reports the size boundary's warning before delivery."""
-    # Given a size boundary that records its inputs and a failed delivery
+    """AC-5: `size_warning` runs on inline delivery and is suppressed on file output."""
+    # Given a size boundary that records its inputs and a config with threshold 9
     calls: list[tuple[int, int | None]] = []
 
     def warn(size: int, threshold: int | None) -> str | None:
@@ -357,12 +357,39 @@ def test_the_size_boundary_receives_the_compiled_size_and_settings(
         ReviewedCommitFake(),
     )
     command = ContextCommand(services, lambda *_args: _compiled())
+    entry = _entry(lambda: command)
 
-    # When file delivery fails after compilation
-    code, out, err = run_main([*_ARGV, "--output", "out.md"], [_entry(lambda: command)])
+    # When inline delivery succeeds and explicit file delivery fails
+    inline_code, inline_out, inline_err = run_main(_ARGV, [entry])
+    file_code, file_out, file_err = run_main([*_ARGV, "--output", "out.md"], [entry])
 
-    # Then the compiled body size and configured threshold were judged first
+    # Then size_warning ran only for inline delivery and never for file delivery
     assert calls == [(12, 9)]
-    assert (code, out) == (2, "")
-    assert "warning: fixed size warning\n" in err
-    assert err.index("warning: fixed size warning") < err.index("error:")
+    assert (inline_code, inline_out) == (0, "the bundle\n\n")
+    assert "warning: fixed size warning\n" in inline_err
+    assert (file_code, file_out) == (2, "")
+    assert "warning: fixed size warning" not in file_err
+    assert "error:" in file_err
+
+
+def test_inline_flag_forces_stdout_and_rejects_output_combination() -> None:
+    """AC-3: `--inline` stays inline in a harness and conflicts with `--output`."""
+    # Given a harness environment with a tiny threshold and wired ContextCommand
+    services = Services(
+        FakeRepository(),
+        MemoryFileSystem(),
+        FakeEnvironment(ROOT, {"ANTIGRAVITY_CONVERSATION_ID": "conv-1"}),
+        FakeDirectories(ROOT),
+        SettingsStub(Config(bundle=Bundle(size_threshold=1))),
+        EventSinkFake(),
+        ReviewedCommitFake(),
+    )
+    entry = _entry(lambda: ContextCommand(services, lambda *_args: _compiled()))
+
+    # When `--inline` is passed alone and then combined with `--output`
+    inline_code, inline_out, _ = run_main([*_ARGV, "--inline"], [entry])
+    conflict_code, conflict_out, _ = run_main([*_ARGV, "--output", "--inline"], [entry])
+
+    # Then `--inline` prints to stdout and `--output --inline` exits 2
+    assert (inline_code, inline_out) == (0, "the bundle\n\n")
+    assert (conflict_code, conflict_out) == (2, "")

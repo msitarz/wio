@@ -430,7 +430,7 @@ def test_the_rules_are_those_that_wio_rules_list_shows(
 def test_all_seven_warnings_come_in_exact_order(
     wio: Wio, sandbox: Sandbox, tmp_path: Path
 ) -> None:
-    """AC-10: pipeline, roots, size, worktree, start, dirty, and event log in order."""
+    """AC-5: file delivery keeps pipeline, roots, worktree, start, dirty, and log."""
     # Given a Work with no roots, an off-pipeline gate, tiny threshold, inside output,
     # failing history/repository ports, and an unwritable event log
     log_home = tmp_path / "home"
@@ -462,15 +462,14 @@ def test_all_seven_warnings_come_in_exact_order(
             ["context", "n0r00t", "deliver", "offgate", "--output", "inside.md"]
         )
 
-    # Then stderr holds all seven warnings in exact order and exit code is 0
+    # Then stderr holds all six non-size warnings in exact order and exit code is 0
     assert result.exit_code == 0
     lines = result.stderr.splitlines()
-    assert len(lines) == 7
+    assert len(lines) == 6
     assert all(line.startswith("warning: ") for line in lines)
     assert "pipeline" in lines[0]
     assert "roots" in lines[1]
-    assert "Bundle body size" in lines[2]
-    assert "committed by mistake" in lines[3]
-    assert "start" in lines[4]
-    assert "dirty" in lines[5]
-    assert "the event log could not be written" in lines[6]
+    assert "committed by mistake" in lines[2]
+    assert "start" in lines[3]
+    assert "dirty" in lines[4]
+    assert "the event log could not be written" in lines[5]

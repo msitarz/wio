@@ -4,7 +4,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from wio.config.log_settings import check_log_settings
+from wio.config.log_settings import check_bundle_harnesses, check_log_settings
 from wio.config.paths import (
     check_root_paths,
     check_skills,
@@ -72,6 +72,7 @@ CHECKS: tuple[Check, ...] = (
     check_rulesets,
     check_always_include_note,
     check_log_settings,
+    check_bundle_harnesses,
 )
 """The checks that the loader runs after the shape, in order.
 

@@ -4,14 +4,10 @@
 from typing import TYPE_CHECKING, Literal, cast
 
 from wio.describe.delivery import (
-    DEFAULT_SIZE_THRESHOLD,
     DescribeServices,
-    DescribeSettings,
     OutputFormat,
     deliver_output,
-    has_harness_session,
     read_describe_settings,
-    resolve_delivery_target,
 )
 from wio.describe.examples import command_examples, engine_examples
 from wio.describe.registry import describe_command, describe_engine
@@ -22,11 +18,36 @@ from wio.describe.render import (
     render_engine_text,
 )
 from wio.errors import WioError
+from wio.formats.delivery import (
+    DEFAULT_SIZE_THRESHOLD,
+    DeliveryThresholds,
+    resolve_delivery_target,
+    resolve_delivery_thresholds,
+)
 
 if TYPE_CHECKING:
     from argparse import Namespace
 
     from wio.io.ports import Stdio
+
+
+def _resolve_thresholds(
+    services: DescribeServices,
+    *,
+    output: str | Literal[False] | None,
+    inline: bool,
+) -> DeliveryThresholds:
+    """Read best-effort settings only when auto-delivery can apply."""
+    if inline or output is not False:
+        return DeliveryThresholds(
+            harness_detected=False,
+            auto_threshold=DEFAULT_SIZE_THRESHOLD,
+            explicit_threshold=None,
+        )
+    settings = read_describe_settings(services.repository, services.files)
+    return resolve_delivery_thresholds(
+        settings.bundle, settings.log, services.environment.get
+    )
 
 
 class DescribeCommand:
@@ -94,28 +115,18 @@ class DescribeCommand:
                 raise WioError(message)
             stdio.stdout.write(rendered)
             return
-        if inline or output is not False:
-            settings = DescribeSettings(DEFAULT_SIZE_THRESHOLD, {})
-            harness_detected = False
-        else:
-            settings = read_describe_settings(
-                self._services.repository, self._services.files
-            )
-            harness_detected = has_harness_session(
-                settings.harnesses, self._services.environment
-            )
+        thresholds = _resolve_thresholds(self._services, output=output, inline=inline)
         target = resolve_delivery_target(
             output=output,
             inline=inline,
             output_bytes=len(rendered.encode("utf-8")),
-            settings=settings,
-            harness_detected=harness_detected,
-            label=label,
-            output_format=output_format,
+            thresholds=thresholds,
         )
         deliver_output(
             rendered,
             target,
+            label=label,
+            output_format=output_format,
             stdio=stdio,
             files=self._services.files,
             directories=self._services.directories,

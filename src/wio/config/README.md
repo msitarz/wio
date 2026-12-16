@@ -36,9 +36,14 @@ environment variables by which
 [`shape.py`](shape.py) merges the built-in defaults from
 [`Log.harnesses`](../models/config.py) in alphabetical order while letting an
 explicit `[log.harnesses.<name>]` table replace its built-in entry as a whole
-(verified by
+(covered by
 [log settings tests](../../../tests/acceptance/config/test_log_settings.py) and
 [Antigravity acceptance tests](../../../tests/acceptance/log/test_antigravity.py)).
+`check_bundle_harnesses` in [`log_settings.py`](log_settings.py) validates every
+key in `[bundle.harnesses.<name>]` against that merged `log.harnesses` table so
+per-harness threshold overrides in [`Bundle.harnesses`](../models/config.py)
+cannot silently target an unknown harness (covered by
+[bundle harness acceptance tests](../../../tests/acceptance/config/test_bundle_harnesses.py)).
 
 ## Finding a skill
 

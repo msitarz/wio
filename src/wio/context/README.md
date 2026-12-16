@@ -16,10 +16,11 @@ Input validation runs in a fixed order ([`inputs.py`](inputs.py),
 
 Non-fatal issues emit warnings without blocking delivery: a stage outside the
 Work's pipeline ([`pipeline.py`](pipeline.py)), empty Work roots
-([`no_roots.py`](no_roots.py)), a bundle body exceeding the configured byte
-threshold ([`size_warning.py`](size_warning.py)), `--output <path>` inside
-the worktree ([`delivery.py`](delivery.py)), or a drifted/malformed
-`.agents/wio/wio.lock` checked through [`LockChecker`](ports.pyi) (verified by
+([`no_roots.py`](no_roots.py)), an inline bundle body exceeding the
+[configured threshold](../GLOSSARY.md) ([`size_warning.py`](size_warning.py)),
+`--output <path>` inside the worktree ([`delivery.py`](delivery.py)), or a
+drifted/malformed `.agents/wio/wio.lock` checked through
+[`LockChecker`](ports.pyi) (covered by
 [test_lock_integration.py](../../../tests/unit/context/test_lock_integration.py)).
 
 ## Bundle composition
@@ -36,12 +37,44 @@ compaction-reminder closing line. [`Composition`](composition.py) validates
 loudly on typos regardless of stage judge) and passes `auto` to
 [`stage_guidance`](guidance.py), so pure human gates note active `WIO_AUTO`
 bypass instead of asking for `--judge human` while non-human stages stay
-unchanged (verified by
-[auto context tests](../../../tests/unit/context/test_auto.py)). After delivery,
-[`entry.py`](entry.py)
-records a `context` event (with gate start commit and dirty flag from
-[`gate_start.py`](gate_start.py) when the stage is a gate, and the 12-char
-`lock_id` when a valid `.agents/wio/wio.lock` is present).
+unchanged (covered by
+[auto context tests](../../../tests/unit/context/test_auto.py)).
+
+## Output delivery
+
+[`ContextSpec`](__init__.py) and [`ContextCommand`](command.py) delegate CLI
+delivery flags (`--output [<path>] | --inline`, with no `--json`) and target
+resolution to the
+[shared delivery policy](../formats/README.md#shared-delivery-policy) so
+`wio context` and `wio describe` honor identical harness detection and
+per-harness thresholds.
+
+- **Automatic harness file delivery.** In an active harness session without
+  `--output` or `--inline`, when full rendered UTF-8 output (`bundle.text`)
+  exceeds the [effective threshold](../GLOSSARY.md),
+  [`delivery.py`](delivery.py) writes `$TMPDIR/wio/<repo_key>/<bundle.id>.md`
+  and prints only its path so harnesses do not truncate long bundles. Human
+  callers, harness runs at or below the effective threshold, and `--inline`
+  write `bundle.text` directly to `stdout` without creating a temporary file.
+  Environments whose `$TMPDIR` or system temp directory is unwritable require
+  `--output <path>` or `--inline`; file and temp-directory errors fail closed
+  with exit 2, empty `stdout`, and no recorded `context` event.
+- **Inline-only body-size warnings.** File delivery already protects against
+  inline `stdout` truncation, so [`size_warning.py`](size_warning.py) runs only
+  on inline delivery and compares `bundle.size` (body bytes) against the
+  [configured threshold](../GLOSSARY.md); unconfigured runs relying on the
+  `4096`-byte auto-delivery fallback emit no warning.
+- **Warning and event ordering.** Compiler and lockfile warnings emit before
+  delivery so a write failure cannot hide them. For gate stages,
+  [`gate_start.py`](gate_start.py) reads the starting commit and dirty flag
+  before delivery so an in-worktree bundle does not affect the dirty check;
+  inside-worktree and gate-read warnings emit in order only after delivery
+  succeeds (and are omitted if delivery fails), followed by recording one
+  `context` event (with gate start/dirty and the 12-char `lock_id` when a valid
+  `.agents/wio/wio.lock` is present) through [`entry.py`](entry.py). Covered by
+  [auto-delivery acceptance tests](../../../tests/acceptance/context/test_auto_delivery.py),
+  [delivery acceptance tests](../../../tests/acceptance/context/test_delivery.py),
+  and [command unit tests](../../../tests/unit/context/test_command.py).
 
 ## Modules
 

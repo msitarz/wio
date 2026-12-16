@@ -68,7 +68,15 @@ def test_config_and_next_descriptions_define_scheduling_staleness_and_presets() 
     # When inspected in model, text, and JSON
     # Then after, invalidated_by, @dependencies:<action>, stage_presets vs
     # works.defaults.actions, and bundle.size_threshold are defined
-    _assert_terms_in_all_forms("config", (*terms, "bundle.size_threshold"))
+    _assert_terms_in_all_forms(
+        "config",
+        (
+            *terms,
+            "bundle.size_threshold",
+            "bundle.harnesses.<name>.size_threshold",
+            "unknown names fail wio config check",
+        ),
+    )
     _assert_terms_in_all_forms("next", terms)
 
 
@@ -136,7 +144,12 @@ def test_describe_description_matches_live_spec_and_threshold_defaults() -> None
             if flag not in {"-h", "--help"}
         )
     )
-    terms = (*option_flags, str(DEFAULT_SIZE_THRESHOLD), "bundle.size_threshold")
+    terms = (
+        *option_flags,
+        str(DEFAULT_SIZE_THRESHOLD),
+        "bundle.size_threshold",
+        "bundle.harnesses.<name>.size_threshold",
+    )
 
     # When describe description is inspected in model, text, and JSON
     # Then its threshold, --example, --output, and --inline rules match live code
