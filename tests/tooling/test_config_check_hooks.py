@@ -32,21 +32,22 @@ def _hook() -> dict[str, object]:
 
 
 def test_prek_runs_the_check_when_only_the_config_changes() -> None:
-    """AC-2: the hook matches the config and passes it no file names."""
+    """AC-2: `wio-check` in `prek.toml` matches the config and passes no file names."""
     # Given `prek.toml`
     prek = tomllib.loads((ROOT / "prek.toml").read_text())
 
-    # When its hook for the config is read
+    # When its consolidated `wio-check` hook is read
     hooks = [
         hook
         for repo in prek["repos"]
         for hook in repo["hooks"]
-        if hook.get("entry") == "uv run wio config check"
+        if hook.get("id") == "wio-check"
     ]
 
-    # Then it runs `wio config check`, matches only the config, no filenames
+    # Then it runs `wio check`, matches the config, and passes no filenames
     assert len(hooks) == 1
     hook = hooks[0]
+    assert hook["entry"] == "uv run wio check"
     assert re.search(hook["files"], CONFIG)
     assert not re.search(hook["files"], "docs/workflow.md")
     assert not re.search(hook["files"], f"tests/fixtures/config/rich/{CONFIG}")
@@ -85,7 +86,7 @@ def _run_hook(tmp_path: Path, file_path: str, check_exit: int) -> tuple[int, str
         _hook(),
         tmp_path,
         file_path,
-        check="config check",
+        check="check config",
         exit_code=check_exit,
         output=DIAGNOSTIC,
     )
@@ -125,15 +126,15 @@ def test_the_hook_is_silent_for_other_edits_and_a_clean_config(
 
 
 def test_the_workflow_shows_the_recipe() -> None:
-    """AC-4: the doc has the entry, "each project" and the prek hook."""
+    """AC-4: the doc has the entry, "each project" and the `wio-check` prek hook."""
     # Given `docs/workflow.md`
     text = " ".join((ROOT / "docs" / "workflow.md").read_text().split())
 
     # When it is read
-    # Then it shows the `PostToolUse` entry, says each project decides how, writes
-    # `wio config check` for a global install, and says when the prek hook runs
+    # Then it shows the `PostToolUse` entry, says each project decides how,
+    # notes `wio check` for a global install, and names the `wio-check` prek hook
     assert '"PostToolUse"' in text
-    assert "uv run wio config check" in text
+    assert "uv run wio check" in text
     assert "each project decides" in text
-    assert "writes `wio config check`" in text
-    assert "`wio-config` hook of `prek.toml` runs" in text
+    assert "`wio check` when `wio` is on `PATH`" in text
+    assert "`wio-check` hook of [`prek.toml`]" in text

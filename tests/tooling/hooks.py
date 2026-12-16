@@ -79,19 +79,21 @@ def find_hook(check: str) -> dict[str, object]:
 
 
 def _resolve_command(command: str, cwd: Path | None) -> str:
-    """Resolve a repo-relative `./scripts/` command when running in another `cwd`.
+    """Resolve a repo-relative `./scripts/` or `../scripts/` command.
 
     Args:
         command: The shell command from a hook configuration.
         cwd: The working directory for the subprocess, or `None` for the repo root.
 
     Returns:
-        The command with `./scripts/` anchored to `ROOT` when `cwd` is elsewhere.
+        The command with `./scripts/` or `../scripts/` anchored to `ROOT` when
+        `cwd` is elsewhere.
     """
-    if cwd is not None and command.startswith("./scripts/"):
-        return (
-            f"{shlex.quote(str(ROOT / 'scripts'))}/{command.removeprefix('./scripts/')}"
-        )
+    scripts = shlex.quote(str(ROOT / "scripts"))
+    if cwd != ROOT and command.startswith("./scripts/"):
+        return f"{scripts}/{command.removeprefix('./scripts/')}"
+    if cwd != ROOT / ".agents" and command.startswith("../scripts/"):
+        return f"{scripts}/{command.removeprefix('../scripts/')}"
     return command
 
 
@@ -150,14 +152,18 @@ def run_hook_payload(
             else {}
         ),
     }
+    effective_cwd = cwd
+    if effective_cwd is None:
+        effective_cwd = tmp_path / "work"
+        effective_cwd.mkdir(exist_ok=True)
     done = subprocess.run(
-        ["/bin/sh", "-c", _resolve_command(command, cwd)],
+        ["/bin/sh", "-c", _resolve_command(command, effective_cwd)],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
         check=False,
         env=env,
-        cwd=cwd,
+        cwd=effective_cwd,
     )
     return done.returncode, done.stdout, done.stderr
 

@@ -124,13 +124,13 @@ def test_the_hook_of_a_commit_runs_the_installed_check(
     refused = run_prek(
         broken,
         {".agents/wio/config.toml": config, WORK: BROKEN},
-        "wio-contracts",
+        "wio-check",
         wio=wio,
     )
     passed = run_prek(
         valid,
         {".agents/wio/config.toml": config, WORK: VALID},
-        "wio-contracts",
+        "wio-check",
         wio=wio,
     )
 

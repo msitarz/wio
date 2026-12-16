@@ -85,7 +85,8 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "`wio init` writes minimal valid `.agents/wio/config.toml` "
         "with `[works.defaults.actions]`, allowing template-less Works via "
         "`wio contracts new`. Add templates, rulesets, roots, and "
-        "`.agents/wio/wio.lock` with `wio lock` incrementally. Run `wio "
+        "`.agents/wio/wio.lock` with `wio lock` incrementally, and validate "
+        "them together with `wio check`. Run `wio "
         "describe <command> [--json]` for a command's forms, invariants, and "
         "authoring references; pass `--example` to `wio describe [<command>]` "
         "for complete, valid examples (oversized harness output writes to "
@@ -123,6 +124,45 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
 )
 
 _COMMANDS: dict[str, CommandDescription] = {
+    "check": CommandDescription(
+        name="check",
+        summary="Validate config, templates, contracts, rules, and lockfile.",
+        forms=(
+            CommandForm(
+                "wio check [<topic> ...] [--json]",
+                (
+                    "Validate all check topics (config, templates, contracts, "
+                    "rules, lock), or a subset of topics, in one pass."
+                ),
+            ),
+        ),
+        invariants=(
+            "Loads `.agents/wio/config.toml` once per invocation.",
+            (
+                "Duplicate `<topic>` arguments deduplicate in canonical order "
+                "(`config`, `templates`, `contracts`, `rules`, `lock`); unknown "
+                "topics exit 2."
+            ),
+            (
+                "Exits 0 when no error diagnostic is emitted (including absent "
+                "`.agents/wio/wio.lock`), 1 on error diagnostics, and 2 when the "
+                "repository or config file is missing or unreadable."
+            ),
+            (
+                "Invalid `.agents/wio/config.toml` emits config diagnostics on "
+                "stdout and exits 1 without running downstream checks."
+            ),
+            (
+                "Aggregates diagnostics across selected topics in "
+                "`sort_diagnostics` order without short-circuiting."
+            ),
+            (
+                "Text output prints `All checks pass.` when empty or one "
+                "diagnostic per line; `--json` emits a JSON array (`[]` when "
+                "empty) of `severity`, `where`, and `message` objects."
+            ),
+        ),
+    ),
     "config": CommandDescription(
         name="config",
         summary="Show the project's settings and where each one comes from.",

@@ -197,6 +197,16 @@ _PROJECT_FILES: tuple[ExampleFile, ...] = (
 )
 
 _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
+    "check": (
+        DescribeExample(
+            title="Validate all workflow artifacts or a topic subset",
+            commands=(
+                "wio check",
+                "wio check rules lock --json",
+            ),
+            files=_PROJECT_FILES,
+        ),
+    ),
     "config": (
         DescribeExample(
             title="Inspect and validate project configuration",
@@ -343,10 +353,7 @@ def engine_examples() -> tuple[DescribeExample, ...]:
         DescribeExample(
             title="End-to-end wio project workflow",
             commands=(
-                "wio config check",
-                "wio templates check",
-                "wio contracts check",
-                "wio rules check",
+                "wio check",
                 "wio lock",
                 "wio trailers none",
                 ("git commit -m 'chore: bootstrap wio project' -m 'Wio-Work: none'"),
