@@ -134,7 +134,9 @@ def test_an_empty_file_and_a_partial_one_keep_the_defaults() -> None:
     assert config.trailers.reader == "git"
     assert list(config.stages) == ["define"]
     assert config.stages["define"].session == "any"
-    assert config.stages["define"].continuable is True
+    assert config.stages["define"].next_metadata is None
+    assert dict(config.stages["define"].harnesses) == {}
+    assert not hasattr(config.stages["define"], "continuable")
     assert (
         dataclasses.replace(config, trailers=Config().trailers, stages=Config().stages)
         == Config()
@@ -194,11 +196,12 @@ def test_the_source_of_each_setting_is_the_file_or_the_default() -> None:
     assert sources["works.dir"] == "default"
     assert sources["stages.define.goal"] == "file"
     assert sources["stages.define.session"] == "default"
-    stage = {f"stages.define.{n}" for n in ("goal", "session", "continuable", "gate")}
+    stage = {f"stages.define.{n}" for n in ("goal", "session", "gate")}
     stage |= {"stages.define.rules_include", "stages.define.rules_exclude"}
     assert set(sources) == _paths(Config()) | stage
     assert "bundle.size_threshold" not in sources
     assert "stages.define.judge" not in sources
+    assert "stages.define.next_metadata" not in sources
     assert "stages.define.roots" not in sources
 
 

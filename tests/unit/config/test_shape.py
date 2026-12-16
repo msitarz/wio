@@ -4,8 +4,10 @@
 import dataclasses
 from typing import TYPE_CHECKING
 
+import pytest
+
 from tests.unit.config.fakes import load_text
-from wio.models.config import Config, Stage
+from wio.models.config import Config, Stage, StageHarness
 from wio.models.diagnostics import Diagnostic
 
 if TYPE_CHECKING:
@@ -247,14 +249,14 @@ kinds = 3
 size_threshold = "big"
 [stages.s]
 goal = "g"
-continuable = "yes"
+gate = "yes"
 """
 
     # When the config is loaded
     errors = _errors(text)
 
     # Then each error names what was received and the kind the key takes
-    assert 'received "yes", expected a boolean' in errors["stages.s.continuable"]
+    assert 'received "yes", expected a boolean' in errors["stages.s.gate"]
     assert 'received "big", expected an integer' in errors["bundle.size_threshold"]
     assert "received 3, expected a table." in errors["templates.kinds"]
     assert "received 3, expected a table (" in errors["works"]
@@ -304,3 +306,51 @@ def test_an_entry_of_an_open_table_has_the_file_as_its_source() -> None:
     # Then each entry is `file`
     assert sources["stage_presets.x"] == "file"
     assert sources["works.defaults.actions.define"] == "file"
+
+
+def test_stage_next_metadata_and_harness_overrides_load_and_reject_continuable() -> (
+    None
+):
+    """AC-1: stage `next_metadata` and `harnesses` load; `continuable` is unknown."""
+    # Given a valid stage with harness overrides and another setting continuable
+    valid = (
+        '[stages.docs-review]\ngoal = "g"\nsession = "fresh"\n'
+        'next_metadata = "model=flash"\n'
+        '[stages.docs-review.harnesses.codex]\nsession = "any"\n'
+        'next_metadata = "model=luna"\n'
+    )
+    removed = '[stages.define]\ngoal = "g"\ncontinuable = false\n'
+
+    # When both configs are loaded
+    loaded = load_text(valid)
+    errors = _errors(removed)
+
+    # Then overrides load onto Stage and continuable is reported as unknown
+    assert loaded.diagnostics == ()
+    assert loaded.config is not None
+    stage = loaded.config.stages["docs-review"]
+    assert stage.next_metadata == "model=flash"
+    assert stage.harnesses["codex"] == StageHarness(
+        session="any", next_metadata="model=luna"
+    )
+    assert "stages.define.continuable" in errors
+    assert "unknown key" in errors["stages.define.continuable"]
+
+
+@pytest.mark.skip(
+    reason="Pending implementation of StageHarness human-gate validation (xk2n8n)."
+)
+def test_human_gate_rejects_harness_fresh_session_override() -> None:
+    """AC-2 stub: human gate rejects `[stages.<name>.harnesses.<h>]` fresh session."""
+    # Given a human gate whose harness override sets session = "fresh"
+    text = (
+        '[stages.confirm]\ngate = true\njudge = "human"\n'
+        '[stages.confirm.harnesses.codex]\nsession = "fresh"\n'
+    )
+
+    # When the config is loaded
+    errors = _errors(text)
+
+    # Then an error is reported at stages.confirm.harnesses.codex.session
+    assert "stages.confirm.harnesses.codex.session" in errors
+    assert "fresh" in errors["stages.confirm.harnesses.codex.session"]

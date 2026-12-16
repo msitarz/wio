@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for the shared `wio.formats.delivery` policy (Work 8wg0g9)."""
 
+import pytest
+
 from wio.formats.delivery import (
     DEFAULT_SIZE_THRESHOLD,
     DeliveryThresholds,
@@ -190,3 +192,85 @@ def test_resolve_delivery_target_handles_flags_and_auto_threshold() -> None:
         TempFileTarget(),
         ExplicitFileTarget("out.md"),
     )
+
+
+@pytest.mark.skip(reason="Pending implementation of resolve_stage_settings (xk2n8n).")
+def test_resolve_stage_settings_single_harness_override() -> None:
+    """AC-3 stub: single matched harness overrides stage session and metadata."""
+    # Given a stage with defaults and a codex override in a codex session
+    from wio.formats.delivery import ResolvedStage, resolve_stage_settings
+    from wio.models.config import Stage, StageHarness
+
+    stage = Stage(
+        goal="Review.",
+        session="any",
+        next_metadata="default hint",
+        harnesses=freeze(
+            {"codex": StageHarness(session="fresh", next_metadata="luna")}
+        ),
+    )
+    env = {"CODEX_THREAD_ID": "t1"}
+
+    # When stage settings resolve
+    resolved = resolve_stage_settings(stage, Log(), env.get)
+
+    # Then codex overrides both session and next_metadata
+    assert resolved == ResolvedStage(session="fresh", next_metadata="luna")
+
+
+@pytest.mark.skip(reason="Pending implementation of resolve_stage_settings (xk2n8n).")
+def test_resolve_stage_settings_partial_override_and_empty_clear() -> None:
+    """AC-3 stub: partial override inherits unset fields and `""` clears metadata."""
+    # Given a stage with defaults and a claude-code override clearing next_metadata
+    from wio.formats.delivery import ResolvedStage, resolve_stage_settings
+    from wio.models.config import Stage, StageHarness
+
+    stage = Stage(
+        goal="Review.",
+        session="fresh",
+        next_metadata="default hint",
+        harnesses=freeze({"claude-code": StageHarness(next_metadata="")}),
+    )
+    env = {"CLAUDE_CODE_SESSION_ID": "c1"}
+
+    # When stage settings resolve
+    resolved = resolve_stage_settings(stage, Log(), env.get)
+
+    # Then session falls back to stage default and empty string clears next_metadata
+    assert resolved == ResolvedStage(session="fresh", next_metadata=None)
+
+
+@pytest.mark.skip(reason="Pending implementation of resolve_stage_settings (xk2n8n).")
+def test_resolve_stage_settings_unmatched_ambiguous_and_preferred_harness() -> None:
+    """AC-3 stub: unmatched/ambiguous falls back; preference selects one harness."""
+    # Given stage overrides for claude-code and codex under various env configurations
+    from wio.formats.delivery import ResolvedStage, resolve_stage_settings
+    from wio.models.config import Stage, StageHarness
+
+    stage = Stage(
+        goal="Review.",
+        session="any",
+        next_metadata="default hint",
+        harnesses=freeze(
+            {
+                "claude-code": StageHarness(session="fresh", next_metadata="opus"),
+                "antigravity": StageHarness(next_metadata="flash"),
+            }
+        ),
+    )
+    both = {"CLAUDE_CODE_SESSION_ID": "c1", "ANTIGRAVITY_CONVERSATION_ID": "a1"}
+    log = Log(prefer_harness=("claude-code",))
+
+    # When resolved with none, ambiguous ("none"), and WIO_PREFER_HARNESS override
+    unmatched = resolve_stage_settings(stage, log, {}.get)
+    cleared = resolve_stage_settings(
+        stage, log, {**both, "WIO_PREFER_HARNESS": "none"}.get
+    )
+    preferred = resolve_stage_settings(
+        stage, log, {**both, "WIO_PREFER_HARNESS": "antigravity"}.get
+    )
+
+    # Then unmatched/ambiguous fall back to defaults and env preference wins
+    assert unmatched == ResolvedStage(session="any", next_metadata="default hint")
+    assert cleared == ResolvedStage(session="any", next_metadata="default hint")
+    assert preferred == ResolvedStage(session="any", next_metadata="flash")
