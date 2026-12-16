@@ -64,7 +64,8 @@ def test_claude_settings_run_the_check_beside_the_formatter() -> None:
     # Then it runs the shared script after `Edit`, `Write` and `MultiEdit`,
     # and the script runs both `ruff format` and `wio config check`
     assert "./scripts/post-edit-hook.sh claude" in str(hook["command"])
-    assert '"ruff", "format"' in script
+    assert '"ruff"' in script
+    assert '"format"' in script
     assert '"config"' in script
     assert "def run_wio_check(" in script
 

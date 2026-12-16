@@ -101,6 +101,11 @@ class _FakeRunner:
         samples = (
             (
                 "ruff",
+                "uv run ruff check --force-exclude --fix --quiet",
+                "",
+            ),
+            (
+                "ruff",
                 "uv run ruff check --force-exclude --output-format concise",
                 "bad.py:1:1: E501 Line too long\n",
             ),
@@ -117,7 +122,7 @@ class _FakeRunner:
             ),
             (
                 "rumdl",
-                "uv run rumdl check --output-format concise",
+                "uv run rumdl check --fix --output-format concise",
                 "doc.md:3:1: [MD001] Heading\n",
             ),
             ("wio", "uv run wio ", f"{DIAGNOSTIC}\n"),
@@ -840,3 +845,181 @@ def test_launcher_runs_under_minimal_path_in_sandbox(sandbox: Sandbox) -> None:
     assert (done.returncode, done.stderr) == (0, "")
     assert "[suppression]" in report
     assert "python.PYT005" in report
+
+
+def test_launcher_passes_dash_s_to_python() -> None:
+    """The POSIX launcher passes `-S` to avoid site-packages startup overhead."""
+    # Given the shell launcher script
+    text = LAUNCHER.read_text()
+
+    # When its Python invocations are inspected
+    exec_lines = [
+        line.strip() for line in text.splitlines() if line.lstrip().startswith("exec ")
+    ]
+
+    # Then every Python exec passes `-S`
+    assert len(exec_lines) == 2
+    assert all(" -S " in line for line in exec_lines)
+
+
+def test_resolve_file_repo_root_stops_at_repo_root(tmp_path: Path) -> None:
+    """Worktree walk stops at `repo_root` and never escapes to outer `.git` dirs."""
+    # Given an outer directory containing `.git`, a nested `repo_root` without `.git`,
+    # and an edited file inside `repo_root` as well as a worktree inside `repo_root`
+    outer = tmp_path / "outer"
+    (outer / ".git").mkdir(parents=True)
+    repo_root = outer / "project"
+    plain_file = repo_root / "src" / "mod.py"
+    plain_file.parent.mkdir(parents=True)
+    plain_file.write_text("x = 1\n")
+    worktree = repo_root / ".claude" / "worktrees" / "wt1"
+    wt_file = worktree / "src" / "mod.py"
+    wt_file.parent.mkdir(parents=True)
+    (worktree / ".git").write_text("gitdir: /tmp/wt1\n")
+    wt_file.write_text("x = 1\n")
+
+    # When resolving worktree roots for both files and for an external path
+    outside_file = tmp_path / "other" / "x.py"
+    plain_resolved = hook.resolve_file_repo_root(plain_file, repo_root)
+    wt_resolved = hook.resolve_file_repo_root(wt_file, repo_root)
+    outside_resolved = hook.resolve_file_repo_root(outside_file, repo_root)
+
+    # Then plain and external paths stay at `repo_root`, while the worktree resolves
+    assert plain_resolved == repo_root
+    assert wt_resolved == worktree.resolve()
+    assert outside_resolved == repo_root
+
+
+def test_worktree_edit_uses_worktree_root_for_checks_tests_and_wio(
+    sandbox: Sandbox,
+) -> None:
+    """Edits inside `.claude/worktrees/<name>` run checks against that worktree."""
+    # Given a main repo root and a nested git worktree with module, unit test,
+    # pyproject.toml, and wio config
+    worktree = sandbox.root / ".claude" / "worktrees" / "feat"
+    mod = worktree / "src" / "wio" / "demo" / "mod.py"
+    unit = worktree / "tests" / "unit" / "demo" / "test_mod.py"
+    cfg = worktree / ".agents" / "wio" / "config.toml"
+    mod.parent.mkdir(parents=True)
+    unit.parent.mkdir(parents=True)
+    cfg.parent.mkdir(parents=True)
+    (worktree / ".git").write_text("gitdir: /tmp/feat\n")
+    (worktree / "pyproject.toml").write_text("[project]\nname = 'demo'\n")
+    mod.write_text("x = 1  # noqa: F401\n")
+    unit.write_text("def test_ok() -> None:\n    assert True\n")
+    cfg.write_text("[works]\n")
+    inner = _FakeRunner(failing=frozenset({"pytest", "wio"}), in_git=True, tracked=True)
+    recorded_cwds: list[Path] = []
+
+    def runner(args: Sequence[str], cwd: Path) -> hook.CommandResult:
+        recorded_cwds.append(cwd)
+        return inner(args, cwd)
+
+    # When checking both the worktree Python file and worktree wio config from main root
+    code, _, err = hook.process_payload(
+        "claude",
+        {"tool_input": {"operations": [{"path": str(mod)}, {"path": str(cfg)}]}},
+        sandbox.root,
+        runner,
+    )
+
+    # Then committed suppression is not flagged, pytest targets worktree unit test,
+    # pyrefly uses worktree pyproject, and all commands run with cwd == worktree
+    resolved_wt = worktree.resolve()
+    assert code == 2
+    assert "[suppression]" not in err
+    assert "[pytest]" in err
+    assert DIAGNOSTIC in err
+    assert recorded_cwds
+    assert all(cwd == resolved_wt for cwd in recorded_cwds)
+    assert any(
+        args[:3] == ["uv", "run", "pytest"] and str(unit) in args
+        for args in inner.calls
+    )
+    assert any(
+        args[:3] == ["uv", "run", "pyrefly"]
+        and str(worktree / "pyproject.toml") in args
+        for args in inner.calls
+    )
+
+
+def test_clean_ruff_fix_skips_second_ruff_check_and_reports_reformat(
+    sandbox: Sandbox,
+) -> None:
+    """Clean `ruff --fix` skips the second check, and disk edits emit `[formatted]`."""
+    # Given a repo `.py` file and `.md` file that auto-formatters rewrite on disk
+    py_file = sandbox.root / "mod.py"
+    md_file = sandbox.root / "doc.md"
+    py_file.write_text("x=1\n")
+    md_file.write_text("# Title  \n")
+    calls: list[list[str]] = []
+
+    def runner(args: Sequence[str], _cwd: Path) -> hook.CommandResult:
+        calls.append(list(args))
+        if args[:4] == ["uv", "run", "ruff", "format"]:
+            py_file.write_text("x = 1\n")
+        if args[:4] == ["uv", "run", "rumdl", "check"]:
+            md_file.write_text("# Title\n")
+        return hook.CommandResult(0, "", "")
+
+    # When both files are processed
+    code, _, err = hook.process_payload(
+        "claude",
+        {
+            "tool_input": {
+                "operations": [{"path": str(py_file)}, {"path": str(md_file)}]
+            }
+        },
+        sandbox.root,
+        runner,
+    )
+
+    # Then second ruff check is skipped, rumdl runs once, and `[formatted]` is emitted
+    assert code == 2
+    assert f"[formatted] {py_file} was reformatted" in err
+    assert f"[formatted] {md_file} was reformatted" in err
+    assert not any(
+        c[:4] == ["uv", "run", "ruff", "check"] and "--output-format" in c
+        for c in calls
+    )
+    assert sum(1 for c in calls if c[:3] == ["uv", "run", "rumdl"]) == 1
+
+
+def test_prefers_venv_binaries_over_uv_run(sandbox: Sandbox) -> None:
+    """Direct `.venv/bin/<tool>` binaries are preferred over `uv run`."""
+    # Given a repo with executable `.venv/bin/{ruff,complexipy,pyrefly,rumdl}`
+    venv_bin = sandbox.root / ".venv" / "bin"
+    venv_bin.mkdir(parents=True)
+    for tool in ("ruff", "complexipy", "pyrefly", "rumdl"):
+        exe = venv_bin / tool
+        exe.write_text("#!/bin/sh\nexit 0\n")
+        exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+    py_file = sandbox.root / "mod.py"
+    md_file = sandbox.root / "doc.md"
+    py_file.write_text("x = 1\n")
+    md_file.write_text("# Title\n")
+    calls: list[list[str]] = []
+
+    def runner(args: Sequence[str], _cwd: Path) -> hook.CommandResult:
+        calls.append(list(args))
+        return hook.CommandResult(0, "", "")
+
+    # When checking the Python and Markdown files
+    code, out, err = hook.process_payload(
+        "claude",
+        {
+            "tool_input": {
+                "operations": [{"path": str(py_file)}, {"path": str(md_file)}]
+            }
+        },
+        sandbox.root,
+        runner,
+    )
+
+    # Then all lint tools run directly via `.venv/bin/<tool>` instead of `uv run`
+    assert (code, out, err) == (0, "", "")
+    assert any(c[0] == str(venv_bin / "ruff") for c in calls)
+    assert any(c[0] == str(venv_bin / "complexipy") for c in calls)
+    assert any(c[0] == str(venv_bin / "pyrefly") for c in calls)
+    assert any(c[0] == str(venv_bin / "rumdl") for c in calls)
+    assert not any(c[0] == "uv" for c in calls)
