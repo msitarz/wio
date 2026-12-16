@@ -57,41 +57,30 @@ def test_a_fresh_gate_that_a_person_judges() -> None:
 @pytest.mark.parametrize(
     ("stage", "gate", "session"),
     [
-        (
-            Stage(goal="Do.", continuable=False),
-            "gate: no",
-            "session: any, do not continue it",
-        ),
+        (Stage(goal="Do."), "gate: no", "session: any"),
         (Stage(goal="Do.", judge="human"), "gate: no", "session: any"),
         (Stage(goal="Do.", gate=True), "gate: yes", "session: any"),
-        (
-            Stage(goal="Do.", session="fresh", continuable=False),
-            "gate: no",
-            "session: fresh, do not continue it",
-        ),
-        (
-            Stage(goal="J.", gate=True, session="fresh", continuable=False),
-            "gate: yes",
-            "session: fresh, do not continue it",
-        ),
+        (Stage(goal="Do.", session="fresh"), "gate: no", "session: fresh"),
+        (Stage(goal="J.", gate=True, session="fresh"), "gate: yes", "session: fresh"),
     ],
     ids=[
-        "not-continuable",
+        "default-any",
         "judge-without-gate",
         "agent-gate",
-        "fresh-and-single",
-        "single-gate",
+        "fresh",
+        "fresh-agent-gate",
     ],
 )
 def test_the_gate_and_session_lines(stage: Stage, gate: str, session: str) -> None:
-    """AC-1: only a gate says who judges, and the session advice is given."""
+    """AC-5: only a gate says who judges, and session drops continuable advice."""
     # Given the stage
 
     # When the header is built
     lines = _header(stage).split("\n")
 
-    # Then the gate and session lines say what the stage is
+    # Then the gate and session lines say what the stage is without continuable wording
     assert lines[3:5] == [gate, session]
+    assert "do not continue it" not in "\n".join(lines)
 
 
 @pytest.mark.parametrize("title", [None, ""], ids=["absent", "empty"])
@@ -141,9 +130,8 @@ _KINDS = {
     "agent-gate": Stage(goal="J.", gate=True),
     "plain": Stage(goal="Do."),
     "judge-without-gate": Stage(goal="Do.", judge="human"),
-    "not-continuable": Stage(goal="Do.", continuable=False),
     "fresh": Stage(goal="Do.", session="fresh"),
-    "fresh-and-single": Stage(goal="Do.", session="fresh", continuable=False),
+    "fresh-agent-gate": Stage(goal="J.", gate=True, session="fresh"),
 }
 """One stage of every kind that AC-1 to AC-4 name."""
 

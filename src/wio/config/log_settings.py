@@ -9,7 +9,7 @@ from wio.formats.wording import join_path, quoted
 from wio.models.diagnostics import Diagnostic
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterable, Iterator
 
     from wio.config.checks import CheckInputs
     from wio.models.config import Config, Harness
@@ -53,11 +53,40 @@ def check_bundle_harnesses(
     Yields:
         Errors at `bundle.harnesses` for names absent from `log.harnesses`.
     """
-    unknown = sorted(config.bundle.harnesses.keys() - config.log.harnesses.keys())
+    return _unknown_harnesses(
+        "bundle.harnesses", config.bundle.harnesses, config.log.harnesses
+    )
+
+
+def check_stage_harnesses(config: Config, _inputs: CheckInputs) -> Iterator[Diagnostic]:
+    """Judge that every key in `stages.<name>.harnesses` names a known harness.
+
+    Args:
+        config: The best-effort config assembled by the shape reader.
+        _inputs: The shared check inputs. This check reads only the config.
+
+    Yields:
+        Errors at `stages.<name>.harnesses` for names absent from
+        `log.harnesses`.
+    """
+    known = config.log.harnesses
+    for stage_name, stage in config.stages.items():
+        yield from _unknown_harnesses(
+            join_path(join_path("stages", stage_name), "harnesses"),
+            stage.harnesses,
+            known,
+        )
+
+
+def _unknown_harnesses(
+    path: str, names: Iterable[str], known: Iterable[str]
+) -> Iterator[Diagnostic]:
+    """Yield an error at `path` when `names` includes an unknown harness."""
+    unknown = sorted(set(names) - set(known))
     if unknown:
         yield Diagnostic(
             "error",
-            "bundle.harnesses",
+            path,
             f"unknown harness names {quoted(unknown)}.",
         )
 

@@ -227,6 +227,38 @@ class Root:
 
 
 @dataclass(frozen=True)
+class StageHarness:
+    """Per-harness stage overrides for session and next-step metadata.
+
+    Attributes:
+        session: Optional session override (`"any"` or `"fresh"`); `None`
+            inherits `stages.<name>.session`.
+        next_metadata: Optional free-form orchestrator metadata overriding
+            `stages.<name>.next_metadata`; `""` clears any default.
+    """
+
+    session: Literal["any", "fresh"] | None = field(
+        default=None,
+        metadata={
+            "description": (
+                "The session requirement override for this harness; "
+                "inherits `stages.<name>.session` when unset."
+            )
+        },
+    )
+    next_metadata: str | None = field(
+        default=None,
+        metadata={
+            "description": (
+                "Free-form orchestrator metadata override for `wio next`; "
+                "inherits `stages.<name>.next_metadata` when unset, and "
+                '`""` clears it.'
+            )
+        },
+    )
+
+
+@dataclass(frozen=True)
 class Stage:
     """One step of a pipeline."""
 
@@ -276,11 +308,21 @@ class Stage:
             )
         },
     )
-    continuable: bool = field(
-        default=True,
+    next_metadata: str | None = field(
+        default=None,
         metadata={
             "description": (
-                "Whether an earlier session may continue into it; true by default."
+                "Free-form orchestrator metadata emitted by `wio next` when "
+                "this stage is ready; none by default."
+            )
+        },
+    )
+    harnesses: frozendict[str, StageHarness] = field(
+        default=frozendict(),
+        metadata={
+            "description": (
+                "Per-harness `session` and `next_metadata` overrides keyed "
+                "by harness name; empty by default."
             )
         },
     )

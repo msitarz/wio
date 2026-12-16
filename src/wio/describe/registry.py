@@ -211,6 +211,11 @@ _COMMANDS: dict[str, CommandDescription] = {
                 'or human-approval guidance for `judge = "human"` stages.'
             ),
             (
+                "Resolves header `session` for the active harness via "
+                "`stages.<name>.harnesses.<name>` and never emits `next_metadata` "
+                "in the bundle."
+            ),
+            (
                 "Checks `.agents/wio/wio.lock` non-blockingly: drift warnings go to "
                 "stderr and do not prevent exit 0."
             ),
@@ -504,6 +509,13 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Resolves pipelines from contract `[actions]`, template "
                 "`[actions]`, or `works.defaults.actions` with `stage_presets` "
                 "expansion."
+            ),
+            (
+                "Resolves ready-stage `session` and `next_metadata` for the "
+                "active harness (`stages.<name>.harnesses.<name>`, "
+                "`WIO_PREFER_HARNESS` / `log.prefer_harness`, falling back to "
+                'stage defaults when unmatched or ambiguous; `""` clears '
+                "`next_metadata` to omitted) without emitting a `harness` key."
             ),
             "Deterministic text and single-line JSON output with no timestamps.",
         ),

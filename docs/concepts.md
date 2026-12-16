@@ -158,7 +158,7 @@ name carries no meaning, and the rule may be at any depth of its ruleset.
 | `[templates.kinds]` | *optional* | The valid kinds, each with its entry template. | [Kinds and entry templates](#kinds-and-entry-templates) |
 | `[actions.<name>]` | *open* | An action, with its `description`, `after`, `invalidated_by`, `on_demand`, `completion_ref`, `prolog` and `epilog`. | [What an action is](#what-an-action-is), [What `wio next` proposes](#what-wio-next-proposes) |
 | `[roots.<name>]` | *open* | A root: its `paths`, and its `rule_presets` (*optional*), which select its rules. | [Roots and rulesets](#9-roots-and-rulesets) |
-| `[stages.<name>]` | *open* | A stage: exactly one of `goal` and `skill` is required, and `rules_include`, `rules_exclude`, `roots`, `gate`, `judge`, `session` and `continuable` are optional. | [Stage](#7-stage) |
+| `[stages.<name>]` | *open* | A stage: exactly one of `goal` and `skill` is required, and `rules_include`, `rules_exclude`, `roots`, `gate`, `judge`, `session`, `next_metadata` and `harnesses` are optional. | [Stage](#7-stage) |
 | `[stage_presets]` | *open* | Named, ordered lists of stages. | [Stage presets](#13-stage-presets-process-built-on-the-engine) |
 | `[rule_presets.<name>]` | *optional* | Named selections of rules, with `rules_include` and `rules_exclude`. | [Rule presets](#rule-presets) |
 | `[rulesets.<name>]` | *optional* | A ruleset's `alias` (*optional*, at most one) and `root_independent` (*optional*, `false` by default). | [Rulesets on disk](#rulesets-on-disk) |
@@ -1356,7 +1356,8 @@ A stage definition has these parts:
 | `gate` | Optional. `true` when the stage judges an artifact, so each of its records carries a result ([Gate](#8-gate)). |
 | `judge` | Optional, for a gate. `"human"` when a person must judge it ([Gate](#8-gate)). |
 | `session` | Optional. `"fresh"` when the stage needs a new session, `"any"` by default (see "Sessions" below). |
-| `continuable` | Optional. `false` when a later stage should not continue this stage's session, `true` by default (see "Sessions" below). |
+| `next_metadata` | Optional. Free-form orchestrator metadata emitted by `wio next` when this stage is ready; `None` by default (see "Sessions" below). |
+| `harnesses.<name>` | Optional. Per-harness overrides for `session` and `next_metadata` under `[stages.<name>.harnesses.<name>]` for harnesses declared in `log.harnesses` (see "Sessions" below). |
 
 ```toml
 [stages.define]
@@ -1368,9 +1369,13 @@ goal = "Review the typed boundaries against the contract."
 rules_include = ["py.review"]
 gate = true
 session = "fresh"
+next_metadata = "model=flash; read-only"
+
+[stages.architecture-review.harnesses.codex]
+next_metadata = "model=luna; effort=low"
 ```
 
-A stage that a later stage should not continue from sets `continuable = false`
+A stage's `session` and `next_metadata` can vary by harness
 ([Sessions](#sessions)).
 
 A stage has exactly one of a goal and a skill: with both or with neither,
@@ -1432,14 +1437,31 @@ record, and `wio next` proposes from that
 
 ### Sessions
 
-A stage may require a **fresh session**. Reviews need one, because a reviewer
-who shares the author's context shares the author's blind spots. A stage may
-also mark itself as **not continuable** with `continuable = false`, so a later
-stage will not reuse it. Otherwise a session may be continued from the previous
-stage, which saves tokens because the contract and rules are already loaded. In
-v0.1 `wio context` only prints this advice. The driver follows it, and no
-component acts on `continuable` yet: `wio config` shows it, so people and
-agents can read it.
+A stage may require a **fresh session** (`session = "fresh"`). Reviews need
+one, because a reviewer who shares the author's context shares the author's
+blind spots. Otherwise `session = "any"` (the default) lets a harness continue
+from the previous stage, which saves tokens because the contract and rules are
+already loaded.
+
+Different agent harnesses expose different capabilities, so a stage can also
+declare `next_metadata` (a free-form string for orchestrators and drivers) and
+per-harness overrides under `[stages.<name>.harnesses.<harness>]` for both
+`session` and `next_metadata`:
+
+- `wio config check` rejects unknown `<harness>` keys absent from
+  `log.harnesses` and forbids `session = "fresh"` overrides on
+  `judge = "human"` gates, while allowing `next_metadata = ""`.
+- Any field omitted from a harness override inherits the stage's top-level
+  default, and `next_metadata = ""` clears a stage default to `None`.
+- `wio next` (and `wio next --json`) resolves `session` and `next_metadata`
+  for the active harness using the `log.harnesses`, `WIO_PREFER_HARNESS`,
+  and `log.prefer_harness` rules in
+  [shared stage resolution](../src/wio/formats/README.md#stage-settings-resolution),
+  falling back to stage defaults when no single harness resolves, and emits
+  them without adding a `harness` key.
+- `wio context` resolves `session` for the active harness in the bundle header
+  and never emits `next_metadata`, so orchestrator hints never enter worker
+  context.
 
 ## 8. Gate
 

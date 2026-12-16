@@ -49,5 +49,4 @@ def _gate(stage: Stage) -> str:
 
 def _session(stage: Stage) -> str:
     """Give a stage's advice on the session that runs it."""
-    advice = "" if stage.continuable else ", do not continue it"
-    return f"{stage.session}{advice}"
+    return stage.session

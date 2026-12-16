@@ -30,11 +30,11 @@ TRAILERS = "trailers"
 
 # One (command, phrase) pair per acceptance-criterion bullet.
 PHRASES: tuple[tuple[str, str], ...] = (
-    # AC-2: stage continuity, action references, hierarchy, root reachability.
-    (CONFIG, "continuable = false"),
-    (CONFIG, "do not continue it"),
-    (CONFIG, 'even when session = "any"'),
-    (CONFIG, 'distinct from session = "fresh"'),
+    # AC-2: stage overrides, action references, hierarchy, root reachability.
+    (CONFIG, "stages.<name>.next_metadata"),
+    (CONFIG, "[stages.<name>.harnesses.<name>]"),
+    (CONFIG, 'next_metadata = ""'),
+    (CONFIG, "harnesses in log.harnesses"),
     (CONFIG, "after orders proposals"),
     (CONFIG, "refuses unknown @ scopes"),
     (CONFIG, "same-Work on_demand action whose completion_ref is unset"),

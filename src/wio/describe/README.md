@@ -47,13 +47,14 @@ oversized harness output written to `$TMPDIR/wio/describe/`), and the `WIO_*`
 controls listed under `wio describe config`.
 
 The authoring and operational references define bindings an agent cannot infer
-from key names alone: stage continuity, action `after` versus `invalidated_by`
-and `@dependencies:<action>`, `stage_presets` versus `works.defaults.actions`,
-hierarchy modes, root-to-ruleset reachability, `ID_ALPHABET`/`ID_LENGTH` Work
-ids and collision checks, ignored contract keys, `--keep` refusals, template
-tables and kind resolution, rule file placement, `Wio-Items` tied to section
-`pattern=` item ids, `wio next` text fields and `NextStep` JSON keys, `describe`
-delivery controls, and the `Wio-Work`, `fold`, and `check` boundaries. The
+from key names alone: stage overrides and resolution, action `after` versus
+`invalidated_by` and `@dependencies:<action>`, `stage_presets` versus
+`works.defaults.actions`, hierarchy modes, root-to-ruleset reachability,
+`ID_ALPHABET`/`ID_LENGTH` Work ids and collision checks, ignored contract keys,
+`--keep` refusals, template tables and kind resolution, rule file placement,
+`Wio-Items` tied to section `pattern=` item ids, `wio next` text fields and
+`NextStep` JSON keys, `describe` delivery controls, and the `Wio-Work`, `fold`,
+and `check` boundaries. The
 [authoring gap tests](../../../tests/unit/describe/test_authoring_gaps.py) and
 [self-contained gap tests](../../../tests/unit/describe/test_self_contained_gaps.py)
 pin those definitions in the model, text, and JSON against live source types

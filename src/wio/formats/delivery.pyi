@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from wio.models.config import Bundle, Log
+from wio.models.config import Bundle, Log, Stage
 
 DEFAULT_SIZE_THRESHOLD: int
 """Fallback UTF-8 byte threshold (`4096`) for harness auto-delivery when unset."""
@@ -61,6 +61,59 @@ class ExplicitFileTarget:
 
 type DeliveryTarget = InlineTarget | TempFileTarget | ExplicitFileTarget
 """Algebraic data type for the resolved output delivery destination."""
+
+@dataclass(frozen=True)
+class ResolvedStage:
+    """Effective stage settings resolved for the active harness environment.
+
+    Guarantees:
+        - `session` is `"any"` or `"fresh"`.
+        - `next_metadata` is a non-empty string or `None` (`""` is normalized
+          to `None`).
+    """
+
+    session: Literal["any", "fresh"]
+    next_metadata: str | None
+
+def resolve_stage_settings(
+    stage: Stage,
+    log: Log,
+    getenv: Callable[[str], str | None],
+) -> ResolvedStage:
+    """Resolve effective stage `session` and `next_metadata` for the active harness.
+
+    Guarantees:
+        - Matches harnesses whose `session` variables are present (`getenv(var)
+          is not None`, including `""`), matching `wio.log.identify` and
+          `resolve_delivery_thresholds` semantics without emitting warnings or
+          writing log events.
+        - Selects a single active harness `h` when either one harness matches,
+          or multiple harnesses match and `WIO_PREFER_HARNESS` (taking
+          precedence over `log.prefer_harness`, with `"none"` clearing
+          preference and unknown override names ignored silently without
+          falling back to `log.prefer_harness`) selects `h`.
+        - When a single harness `h` resolves and `h` is configured in
+          `stage.harnesses`, uses `override.session` when not `None` else
+          `stage.session`, and uses `override.next_metadata` when not `None`
+          else `stage.next_metadata`.
+        - Otherwise (no harness matches, two or more harnesses match with no
+          resolving preference, or `h` is absent from `stage.harnesses`) falls
+          back to `stage.session` and `stage.next_metadata`.
+        - Normalizes empty-string `next_metadata` (`""`) to `None`.
+        - Pure, deterministic, and never raises for unknown harness names or
+          unusual environment values.
+
+    Args:
+        stage: Effective stage configuration, including optional per-harness
+            overrides.
+        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        getenv: Environment lookup function returning a string value when a
+            variable is present or `None` when absent.
+
+    Returns:
+        The resolved `ResolvedStage`.
+    """
+    ...
 
 def resolve_delivery_thresholds(
     bundle: Bundle,

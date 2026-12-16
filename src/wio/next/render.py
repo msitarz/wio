@@ -17,12 +17,14 @@ def render_steps(steps: Sequence[NextStep], *, as_json: bool = False) -> str:
     """Render the supplied `NextStep` items as deterministic text or JSON.
 
     In text mode, prints each ready Work's id, title, action, stage,
-    fresh-session and human-judged indicators, `wio context <work> <action>
-    <stage>` command, and follow-up instruction to run `wio next` again once
-    committed (or a clear message when no Work is ready). In JSON mode, emits a
-    single-line JSON array of objects carrying `work_id`, `title`, `status`,
-    `action`, `stage`, `gate`, `session`, `judge`, `reason`, `blocked_by`,
-    `command`, and `follow_up` (`[]` when empty).
+    fresh-session and human-judged indicators, optional `prolog:` and
+    `next metadata:` lines, `wio context <work> <action> <stage>` command,
+    and follow-up instruction to run `wio next` again once committed (or a
+    clear message when no Work is ready). In JSON mode, emits a single-line
+    JSON array of objects carrying `work_id`, `title`, `status`, `action`,
+    `stage`, `gate`, `session`, `judge`, `reason`, `blocked_by`, `command`,
+    `follow_up`, and optional `prolog`, `epilogs`, `completion_blockers`, and
+    `next_metadata` (`[]` when empty).
 
     Args:
         steps: Visible `NextStep` items in deterministic order.
@@ -102,21 +104,22 @@ def _step_dict(step: NextStep) -> dict[str, object]:
         "command": _command(step),
         "follow_up": _follow_up(step),
     }
-    if step.prolog is not None:
-        result["prolog"] = step.prolog
-    if step.epilogs:
-        result["epilogs"] = [asdict(epilog) for epilog in step.epilogs]
-    if step.completion_blockers:
-        result["completion_blockers"] = [
-            {
-                "work_id": blocker.work_id,
-                "action": blocker.action,
-                "ref": blocker.ref,
-                "reason": blocker.reason,
-            }
-            for blocker in step.completion_blockers
-        ]
+    result.update(_optional_step_fields(step))
     return result
+
+
+def _optional_step_fields(step: NextStep) -> dict[str, object]:
+    """Build optional `NextStep` JSON keys when present."""
+    pairs: tuple[tuple[str, object], ...] = (
+        ("prolog", step.prolog),
+        ("next_metadata", step.next_metadata),
+        ("epilogs", [asdict(epilog) for epilog in step.epilogs] or None),
+        (
+            "completion_blockers",
+            [asdict(blocker) for blocker in step.completion_blockers] or None,
+        ),
+    )
+    return {key: value for key, value in pairs if value is not None}
 
 
 def _stage_tags(step: NextStep) -> str:
@@ -159,6 +162,11 @@ def _status_lines(step: NextStep) -> list[str]:
                 *(
                     [_guidance_line("prolog", step.prolog)]
                     if step.prolog is not None
+                    else []
+                ),
+                *(
+                    [_guidance_line("next metadata", step.next_metadata)]
+                    if step.next_metadata is not None
                     else []
                 ),
                 f"  command: {_command(step)}",

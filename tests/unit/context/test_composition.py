@@ -26,7 +26,7 @@ from wio.context.heading import header
 from wio.context.identity import bundle_id
 from wio.errors import DiagnosticsError, WioError
 from wio.formats.digest import rule_hash
-from wio.models.config import Config, Root, Stage
+from wio.models.config import Config, Root, Stage, StageHarness
 from wio.models.frozen import freeze
 from wio.models.resolved import ResolvedContract
 from wio.models.rule import Rule
@@ -357,3 +357,44 @@ def test_composition_reads_wio_auto_from_wired_environment() -> None:
 
     # Then WIO_AUTO was read from the environment port
     assert environment.reads == ["WIO_AUTO"]
+
+
+def test_composition_resolves_stage_without_emitting_next_metadata() -> None:
+    """AC-5 wiring: `Composition.compose` omits `next_metadata` and `continuable`."""
+    # Given a stage setting next_metadata and an environment port
+    stage = Stage(goal="Review.", session="fresh", next_metadata="model=luna")
+    environment = FakeEnvironment(Path(), {})
+    composer = _wire(SelectionFake({}), stage, environment=environment)
+
+    # When the bundle is composed
+    bundle = composer.compose("k3m9xq", "deliver", "review")
+
+    # Then header prints session: fresh and omits next_metadata and continuable wording
+    assert "session: fresh" in bundle.text.splitlines()
+    assert "model=luna" not in bundle.text
+    assert "next_metadata" not in bundle.text
+    assert "do not continue it" not in bundle.text
+
+
+def test_composition_resolves_stage_session_without_emitting_next_metadata() -> None:
+    """AC-5: `Composition.compose` resolves `session` and omits `next_metadata`."""
+    # Given a stage with a codex session override and next_metadata in a codex env
+    stage = Stage(
+        goal="Review.",
+        session="any",
+        next_metadata="model=luna",
+        harnesses=freeze(
+            {"codex": StageHarness(session="fresh", next_metadata="model=luna")}
+        ),
+    )
+    environment = FakeEnvironment(Path(), {"CODEX_THREAD_ID": "t1"})
+    composer = _wire(SelectionFake({}), stage, environment=environment)
+
+    # When the bundle is composed
+    bundle = composer.compose("k3m9xq", "deliver", "review")
+
+    # Then the header reports session: fresh and omits next_metadata and continuable
+    assert "session: fresh" in bundle.text.splitlines()
+    assert "model=luna" not in bundle.text
+    assert "next_metadata" not in bundle.text
+    assert "do not continue it" not in bundle.text

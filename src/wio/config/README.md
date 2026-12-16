@@ -13,8 +13,9 @@ The component behind `wio config` (`list`, `show`, `check`) and the
   schema does not declare, catching typos at `wio config check`.
 - **Pure human approval gates.** [`shape.py`](shape.py) enforces that stages
   with `judge = "human"` set neither `goal`, `skill`, nor `session = "fresh"`
-  (verified by
-  [test_human_gate.py](../../../tests/unit/config/test_human_gate.py));
+  at stage level or inside `[stages.<name>.harnesses.<harness>]` (verified by
+  [test_human_gate.py](../../../tests/unit/config/test_human_gate.py) and
+  [test_shape.py](../../../tests/unit/config/test_shape.py));
   [`guidance.py`](../context/guidance.py) renders confirmation guidance without
   requiring `goal` or `skill`, and `.agents/wio/config.toml` pairs each
   fresh-session agent review gate with a pure human confirmation gate.
@@ -44,6 +45,11 @@ key in `[bundle.harnesses.<name>]` against that merged `log.harnesses` table so
 per-harness threshold overrides in [`Bundle.harnesses`](../models/config.py)
 cannot silently target an unknown harness (covered by
 [bundle harness acceptance tests](../../../tests/acceptance/config/test_bundle_harnesses.py)).
+`check_stage_harnesses` in [`log_settings.py`](log_settings.py) validates every
+key in `[stages.<name>.harnesses.<harness>]` against that same table so
+per-harness overrides in [`Stage.harnesses`](../models/config.py) cannot
+silently target an unknown harness (covered by
+[stage harness acceptance tests](../../../tests/acceptance/config/test_stage_harnesses.py)).
 
 ## Finding a skill
 

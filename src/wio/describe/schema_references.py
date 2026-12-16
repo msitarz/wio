@@ -57,11 +57,18 @@ def _config() -> tuple[ReferenceEntry, ...]:
             "@descendants:<action>.",
         ),
         _entry(
-            "stage continuity",
-            "continuable | session",
-            'stages.<name>.continuable = false emits advisory "do not continue '
-            'it" guidance in wio context even when session = "any", distinct '
-            'from session = "fresh".',
+            "stage overrides",
+            "stages.<name>.next_metadata | stages.<name>.harnesses.<name>",
+            "stages.<name>.session (any | fresh) and optional "
+            "stages.<name>.next_metadata (orchestrator hint for wio next, "
+            "never emitted in wio context) may be overridden per harness under "
+            "[stages.<name>.harnesses.<name>] for harnesses in log.harnesses "
+            '(unknown names and human-gate session = "fresh" overrides fail '
+            "wio config check). Unset override fields inherit stage defaults; "
+            'next_metadata = "" clears a stage default to unset. Resolution '
+            "matches log.harnesses session variables via WIO_PREFER_HARNESS / "
+            "log.prefer_harness and falls back to stage defaults when "
+            "unmatched or ambiguous.",
         ),
         _entry(
             "action ordering",
@@ -359,15 +366,25 @@ def _next() -> tuple[ReferenceEntry, ...]:
             "works.defaults.actions, expanding stage_presets names.",
         ),
         _entry(
+            "stage resolution",
+            "stages.<name>.harnesses.<name> | WIO_PREFER_HARNESS | log.prefer_harness",
+            "Resolves ready-stage session and next_metadata for the active "
+            "harness using log.harnesses session variables (disambiguated by "
+            "WIO_PREFER_HARNESS, then log.prefer_harness). Unset override "
+            'fields inherit stage defaults, next_metadata = "" clears to '
+            "unset (omitted from text and JSON), and unmatched or ambiguous "
+            "environments fall back to stage defaults.",
+        ),
+        _entry(
             "text fields",
             "stage | reason | command | follow-up | status | blocked by",
             "Aggregate empty prints 'No Works are ready.'. Ready blocks show "
             "'stage: <action> / <stage>' with optional '[gate]', '[session: "
             "fresh]', '[judge: human]', 'reason:', optional 'prolog:', "
-            "'command:', and 'follow-up:'. Blocked shows 'status: blocked', "
-            "optional 'blocked by:', 'reason:', and optional 'awaiting ref:'; "
-            "done shows 'status: done' and 'reason:'. Any status may include "
-            "'epilog (<action>, ...):'.",
+            "optional 'next metadata:', 'command:', and 'follow-up:'. Blocked "
+            "shows 'status: blocked', optional 'blocked by:', 'reason:', and "
+            "optional 'awaiting ref:'; done shows 'status: done' and 'reason:'. "
+            "Any status may include 'epilog (<action>, ...):'.",
         ),
         _entry(
             "--json NextStep keys",
@@ -375,7 +392,8 @@ def _next() -> tuple[ReferenceEntry, ...]:
             "reason, blocked_by, command, follow_up",
             "wio next --json emits a single-line JSON array ([] when empty); "
             "wio next <work> --json emits one NextStep object. Optional keys "
-            "prolog, epilogs, and completion_blockers appear when present.",
+            "prolog, epilogs, completion_blockers, and next_metadata appear "
+            "when present.",
         ),
     )
 

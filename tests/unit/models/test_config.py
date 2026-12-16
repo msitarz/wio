@@ -10,7 +10,15 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from wio.models import config as module
-from wio.models.config import Bundle, BundleHarness, Config, Harness, Log, Stage
+from wio.models.config import (
+    Bundle,
+    BundleHarness,
+    Config,
+    Harness,
+    Log,
+    Stage,
+    StageHarness,
+)
 from wio.models.frozen import freeze
 
 if TYPE_CHECKING:
@@ -154,5 +162,41 @@ def test_every_setting_has_a_description() -> None:
     ]
 
     # Then each has a non-empty description in its metadata
-    assert len(classes) == 16
+    assert len(classes) == 17
     assert undescribed == []
+
+
+def test_config_exposes_typed_stage_harness_overrides() -> None:
+    """AC-1: `StageHarness` and `Stage.harnesses` hold immutable overrides."""
+    # Given stage defaults and per-harness overrides for session and next_metadata
+    stage = Stage(
+        goal="Review docs.",
+        session="fresh",
+        next_metadata="model=flash; read-only",
+        harnesses=freeze(
+            {
+                "codex": StageHarness(
+                    session="any", next_metadata="model=luna; effort=low"
+                ),
+                "claude-code": StageHarness(next_metadata=""),
+            }
+        ),
+    )
+    config = Config(stages=freeze({"docs-review": stage}))
+    equal = Config(stages=freeze({"docs-review": stage}))
+    table = cast("MutableMapping[str, StageHarness]", stage.harnesses)
+
+    # When overrides are inspected and mutation is attempted
+    with pytest.raises(TypeError):
+        table["other"] = StageHarness(session="fresh")
+
+    # Then defaults, overrides, and hashability hold, and continuable is absent
+    assert not hasattr(stage, "continuable")
+    assert stage.next_metadata == "model=flash; read-only"
+    assert stage.harnesses["codex"] == StageHarness(
+        session="any", next_metadata="model=luna; effort=low"
+    )
+    assert stage.harnesses["claude-code"] == StageHarness(
+        session=None, next_metadata=""
+    )
+    assert hash(config) == hash(equal)

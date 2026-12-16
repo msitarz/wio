@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for `wio.next.command`."""
 
+import json
 from argparse import Namespace
 from dataclasses import dataclass, field
 from io import StringIO
@@ -12,7 +13,7 @@ import pytest
 from tests.fakes import FakeEnvironment
 from tests.unit.next.test_history import _FakeHistory
 from wio.errors import WioError
-from wio.models.config import Action, Config, Stage
+from wio.models.config import Action, Config, Stage, StageHarness
 from wio.models.frozen import freeze
 from wio.next.command import NextCommand
 from wio.next.state import WorkSummary
@@ -104,3 +105,74 @@ def test_command_reads_wio_auto_from_wired_environment() -> None:
     # Then it exits 0 and read WIO_AUTO through the port
     assert code == 0
     assert environment.reads == ["WIO_AUTO"]
+
+
+def test_command_wires_stage_next_metadata_into_json_output() -> None:
+    """AC-4 wiring: `NextCommand` flows stage `next_metadata` through evaluation."""
+    # Given a ready stage with stage-level next_metadata
+    config = Config(
+        actions=freeze({"define": Action(description="Define")}),
+        stages=freeze(
+            {
+                "define": Stage(
+                    goal="Define",
+                    session="fresh",
+                    next_metadata="model=flash",
+                )
+            }
+        ),
+    )
+    work = WorkSummary("aaa111", "Title", None, (), freeze({"define": ("define",)}))
+    cmd = NextCommand(_FakeSettings(config), _FakeHistory(), _FakeWorks((work,)))
+    stdio = _FakeStdio()
+
+    # When `wio next --json` runs without an environment port
+    code = cmd.run(Namespace(work=None, json=True), stdio)
+
+    # Then JSON emits session and next_metadata with no harness key
+    assert code == 0
+    assert isinstance(stdio.stdout, StringIO)
+    (item,) = json.loads(stdio.stdout.getvalue())
+    assert item["session"] == "fresh"
+    assert item["next_metadata"] == "model=flash"
+    assert "harness" not in item
+
+
+def test_command_passes_environment_for_stage_harness_resolution() -> None:
+    """AC-4: `NextCommand` resolves stage `session` and `next_metadata` via env."""
+    # Given a ready stage with a codex override and CODEX_THREAD_ID set
+    config = Config(
+        actions=freeze({"define": Action(description="Define")}),
+        stages=freeze(
+            {
+                "define": Stage(
+                    goal="Define",
+                    session="any",
+                    harnesses=freeze(
+                        {
+                            "codex": StageHarness(
+                                session="fresh", next_metadata="model=luna"
+                            )
+                        }
+                    ),
+                )
+            }
+        ),
+    )
+    work = WorkSummary("aaa111", "Title", None, (), freeze({"define": ("define",)}))
+    environment = FakeEnvironment(Path(), {"CODEX_THREAD_ID": "t1"})
+    cmd = NextCommand(
+        _FakeSettings(config), _FakeHistory(), _FakeWorks((work,)), environment
+    )
+    stdio = _FakeStdio()
+
+    # When `wio next --json` runs
+    code = cmd.run(Namespace(work=None, json=True), stdio)
+
+    # Then JSON emits resolved session and next_metadata with no harness key
+    assert code == 0
+    assert isinstance(stdio.stdout, StringIO)
+    (item,) = json.loads(stdio.stdout.getvalue())
+    assert item["session"] == "fresh"
+    assert item["next_metadata"] == "model=luna"
+    assert "harness" not in item
