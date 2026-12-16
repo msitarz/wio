@@ -16,6 +16,7 @@ MODELS = sorted((SRC / "models").glob("*.pyi"))
 IMPLEMENTED = sorted((SRC / "models").glob("[!_]*.py"))
 ERRORS = SRC / "errors.py"
 OWNERS = {
+    "check",
     "cli",
     "context",
     "contracts",

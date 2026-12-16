@@ -8,6 +8,7 @@ from typing import Literal
 from wio.io.ports import FileSystem
 from wio.lock.ports import SkillLookup
 from wio.models.config import Config
+from wio.models.diagnostics import Diagnostic
 
 type DiffKind = Literal["added", "removed", "changed"]
 """Classification of one drift entry between committed and current snapshots."""
@@ -164,5 +165,26 @@ def check_lockfile(
     Returns:
         `(lock_id, warnings)` where `lock_id` is `None` when absent or
         unreadable, and `warnings` is empty when absent or up to date.
+    """
+    ...
+
+def check_lockfile_diagnostics(
+    root: Path,
+    config: Config,
+    files: FileSystem,
+    skills: SkillLookup,
+) -> tuple[Diagnostic, ...]:
+    """Validate `.agents/wio/wio.lock` into `Diagnostic` records for `wio check`.
+
+    Guarantees:
+        - Returns `()` when `<root>/.agents/wio/wio.lock` does not exist.
+        - Returns `(Diagnostic("error", LOCKFILE_PATH, <message>),)` when
+          `.agents/wio/wio.lock` exists and fails `read_text`, UTF-8 decoding,
+          or `parse(...)`.
+        - Returns one `Diagnostic("error", LOCKFILE_PATH,
+          f"{entry.kind}: {entry.section} {entry.key}")` per `DiffEntry` when
+          `diff_snapshots(expected, actual)` is non-empty.
+        - Returns `()` when the committed lockfile matches the working tree.
+        - Never alters `.agents/wio/wio.lock`.
     """
     ...

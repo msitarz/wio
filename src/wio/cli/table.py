@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from wio.ports import EventSink, Settings
 
 type Component = Literal[
+    "check",
     "config",
     "contracts",
     "describe",

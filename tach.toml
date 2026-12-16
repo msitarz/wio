@@ -104,6 +104,10 @@ path = "wio.lock"
 depends_on = ["wio.models", "wio.formats", "wio.io", "wio.env", "wio.ports", "wio.errors"]
 
 [[modules]]
+path = "wio.check"
+depends_on = ["wio.models", "wio.formats", "wio.io", "wio.env", "wio.ports", "wio.errors"]
+
+[[modules]]
 path = "wio.cli"
 depends_on = [
     "wio.errors",
@@ -115,6 +119,7 @@ depends_on = [
     "wio.env",
     "wio.env.adapters",
     "wio.ports",
+    "wio.check",
     "wio.config",
     "wio.templates",
     "wio.contracts",
@@ -181,6 +186,7 @@ depends_on = [
     "tests.sandbox",
     "tests.support",
     "wio.cli",
+    "wio.check",
     "wio.config",
     "wio.context",
     "wio.contracts",
@@ -207,6 +213,7 @@ depends_on = [
 path = "tests.integration"
 depends_on = [
     "wio.cli",
+    "wio.check",
     "wio.config",
     "wio.context",
     "wio.contracts",
