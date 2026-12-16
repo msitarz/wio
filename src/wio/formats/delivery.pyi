@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed boundaries for shared harness detection, thresholds, and delivery targets."""
 
+from argparse import ArgumentParser
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -134,5 +135,21 @@ def resolve_delivery_target(
 
     Returns:
         The resolved `DeliveryTarget` variant.
+    """
+    ...
+
+def add_delivery_options(parser: ArgumentParser, *, noun: str) -> None:
+    """Register mutually exclusive `--output [<path>]` and `--inline` options.
+
+    Guarantees:
+        - Adds `--output` (`nargs="?"`, `const=None`, `default=False`,
+          rejecting `""` via `ArgumentTypeError`) and `--inline`
+          (`action="store_true"`) in one mutually exclusive group.
+        - Performs no I/O and loads no component modules.
+
+    Args:
+        parser: The command subparser to configure.
+        noun: Singular output noun used in flag help text (for example
+            `"bundle"` or `"description"`).
     """
     ...

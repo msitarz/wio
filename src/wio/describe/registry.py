@@ -152,11 +152,12 @@ _COMMANDS: dict[str, CommandDescription] = {
         summary="Print what an agent session reads for a stage of a Work.",
         forms=(
             CommandForm(
-                "wio context <work> <action> <stage> [--output [<path>]]",
+                "wio context <work> <action> <stage> [--output [<path>] | --inline]",
                 (
                     "Compile the contract, stage goal, skill and applicable rules "
                     "into a bundle. Bare `--output` writes a temporary file and prints "
-                    "its path; `--output <path>` writes to that path."
+                    "its path; `--output <path>` writes to that path; `--inline` "
+                    "writes directly to stdout."
                 ),
             ),
         ),

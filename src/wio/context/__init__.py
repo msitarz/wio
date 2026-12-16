@@ -16,6 +16,7 @@ lazy from wio.context.compiler import Compiler
 lazy from wio.context.composition import Composition
 lazy from wio.context.heading import header
 lazy from wio.context.identity import bundle_id
+lazy from wio.formats.delivery import add_delivery_options
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
@@ -82,37 +83,22 @@ class ContextSpec:
     help = "Print what an agent session reads for a stage of a Work."
 
     def configure(self, parser: ArgumentParser) -> None:
-        """Add the Work, action, stage and optional file delivery.
+        """Add the Work, action, stage and optional delivery overrides.
 
         It does no I/O and loads no module of the package. The parsed arguments
-        carry them as `work`, `action`, `stage` and `output`. There is no
-        `--json`: the command delivers raw text for a session to read.
+        carry them as `work`, `action`, `stage`, `output` and `inline`. There is
+        no `--json`: the command delivers raw text for a session to read.
 
         Args:
             parser: The subparser that `wio.cli` created for `context`.
         """
-        parser.add_argument("work", metavar="<work>", help="The id of the Work.")
-        parser.add_argument("action", metavar="<action>", help="The action.")
-        parser.add_argument("stage", metavar="<stage>", help="The stage.")
-        parser.add_argument(
-            "--output",
-            nargs="?",
-            const=None,
-            default=False,
-            type=_output_path,
-            metavar="<path>",
-            help="Write the bundle to a file and print its path.",
-        )
-
-
-def _output_path(value: str) -> str:
-    """Accept a non-empty file path for the output option."""
-    if not value:
-        from argparse import ArgumentTypeError
-
-        message = "output path cannot be empty"
-        raise ArgumentTypeError(message)
-    return value
+        for name, help_text in (
+            ("work", "The id of the Work."),
+            ("action", "The action."),
+            ("stage", "The stage."),
+        ):
+            parser.add_argument(name, metavar=f"<{name}>", help=help_text)
+        add_delivery_options(parser, noun="bundle")
 
 
 def describe() -> ContextSpec:
