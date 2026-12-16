@@ -87,11 +87,26 @@ def resolve_stage_settings(
     Returns:
         The resolved `ResolvedStage`.
     """
-    _ = (log, getenv)
-    return ResolvedStage(
-        session=stage.session,
-        next_metadata=stage.next_metadata or None,
+    if not stage.harnesses:
+        return ResolvedStage(
+            session=stage.session,
+            next_metadata=stage.next_metadata or None,
+        )
+    matches = _matched_harnesses(log, getenv)
+    selected = _select_harness(matches, _preference(log, getenv)) if matches else None
+    override = stage.harnesses.get(selected) if selected is not None else None
+    if override is None:
+        return ResolvedStage(
+            session=stage.session,
+            next_metadata=stage.next_metadata or None,
+        )
+    session = override.session if override.session is not None else stage.session
+    next_metadata = (
+        override.next_metadata
+        if override.next_metadata is not None
+        else stage.next_metadata
     )
+    return ResolvedStage(session=session, next_metadata=next_metadata or None)
 
 
 def _matched_harnesses(

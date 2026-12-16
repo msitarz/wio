@@ -4,8 +4,6 @@
 import dataclasses
 from typing import TYPE_CHECKING
 
-import pytest
-
 from tests.unit.config.fakes import load_text
 from wio.models.config import Config, Stage, StageHarness
 from wio.models.diagnostics import Diagnostic
@@ -337,11 +335,8 @@ def test_stage_next_metadata_and_harness_overrides_load_and_reject_continuable()
     assert "unknown key" in errors["stages.define.continuable"]
 
 
-@pytest.mark.skip(
-    reason="Pending implementation of StageHarness human-gate validation (xk2n8n)."
-)
 def test_human_gate_rejects_harness_fresh_session_override() -> None:
-    """AC-2 stub: human gate rejects `[stages.<name>.harnesses.<h>]` fresh session."""
+    """AC-2: human gate rejects `[stages.<name>.harnesses.<h>]` fresh session."""
     # Given a human gate whose harness override sets session = "fresh"
     text = (
         '[stages.confirm]\ngate = true\njudge = "human"\n'
@@ -354,3 +349,32 @@ def test_human_gate_rejects_harness_fresh_session_override() -> None:
     # Then an error is reported at stages.confirm.harnesses.codex.session
     assert "stages.confirm.harnesses.codex.session" in errors
     assert "fresh" in errors["stages.confirm.harnesses.codex.session"]
+
+
+def test_stage_harnesses_rejects_unknown_harness_and_allows_empty_clear() -> None:
+    """AC-2: stage harness check rejects unknown harness and allows `""`."""
+    # Given a stage override for an unknown harness and a valid stage clearing meta
+    from wio.config.log_settings import check_stage_harnesses
+
+    unknown_text = (
+        '[stages.define]\ngoal = "g"\n'
+        '[stages.define.harnesses.unknown-agent]\nnext_metadata = "x"\n'
+    )
+    empty_text = (
+        '[stages.define]\ngoal = "g"\nnext_metadata = ""\n'
+        '[stages.define.harnesses.codex]\nnext_metadata = ""\n'
+    )
+
+    # When both configs are loaded with check_stage_harnesses
+    checked = load_text(unknown_text, checks=(check_stage_harnesses,))
+    errors = {d.where: d.message for d in checked.diagnostics if d.severity == "error"}
+    loaded = load_text(empty_text, checks=(check_stage_harnesses,))
+
+    # Then unknown harness fails at stages.define.harnesses and empty string passes
+    assert checked.config is None
+    assert "stages.define.harnesses" in errors
+    assert "unknown-agent" in errors["stages.define.harnesses"]
+    assert loaded.diagnostics == ()
+    assert loaded.config is not None
+    assert loaded.config.stages["define"].next_metadata == ""
+    assert loaded.config.stages["define"].harnesses["codex"].next_metadata == ""

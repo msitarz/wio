@@ -376,14 +376,8 @@ def test_composition_resolves_stage_without_emitting_next_metadata() -> None:
     assert "do not continue it" not in bundle.text
 
 
-@pytest.mark.skip(
-    reason=(
-        "Pending wiring/implementation of Composition stage harness resolution "
-        "(xk2n8n)."
-    )
-)
 def test_composition_resolves_stage_session_without_emitting_next_metadata() -> None:
-    """AC-5 stub: `Composition.compose` resolves `session` and omits `next_metadata`."""
+    """AC-5: `Composition.compose` resolves `session` and omits `next_metadata`."""
     # Given a stage with a codex session override and next_metadata in a codex env
     stage = Stage(
         goal="Review.",

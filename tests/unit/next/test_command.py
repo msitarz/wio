@@ -138,13 +138,8 @@ def test_command_wires_stage_next_metadata_into_json_output() -> None:
     assert "harness" not in item
 
 
-@pytest.mark.skip(
-    reason=(
-        "Pending wiring/implementation of NextCommand environment resolution (xk2n8n)."
-    )
-)
 def test_command_passes_environment_for_stage_harness_resolution() -> None:
-    """AC-4 stub: `NextCommand` resolves stage `session` and `next_metadata` via env."""
+    """AC-4: `NextCommand` resolves stage `session` and `next_metadata` via env."""
     # Given a ready stage with a codex override and CODEX_THREAD_ID set
     config = Config(
         actions=freeze({"define": Action(description="Define")}),

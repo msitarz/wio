@@ -72,12 +72,9 @@ def test_removed_stage_continuable_key_fails_check(wio: Wio) -> None:
     )
 
 
-@pytest.mark.skip(
-    reason="Pending implementation of stage harness config validation (xk2n8n)."
-)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_unknown_stage_harness_key_fails_check(wio: Wio) -> None:
-    """AC-2 stub: unknown harness in `[stages.<name>.harnesses.<h>]` fails check."""
+    """AC-2: unknown harness in `[stages.<name>.harnesses.<h>]` fails check."""
     # Given a stage harness override for an unknown harness name
     wio.fixture("config/rich")
     wio.put(
@@ -102,14 +99,11 @@ def test_unknown_stage_harness_key_fails_check(wio: Wio) -> None:
     )
 
 
-@pytest.mark.skip(
-    reason="Pending implementation of stage harness human-gate validation (xk2n8n)."
-)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_human_gate_rejects_harness_fresh_session_and_allows_empty_clear(
     wio: Wio,
 ) -> None:
-    """AC-2 stub: human gate rejects harness `session = "fresh"`; `""` clears."""
+    """AC-2: human gate rejects harness `session = "fresh"`; `""` clears."""
     # Given a human gate with codex session = "fresh" and another stage clearing meta
     wio.fixture("config/rich")
     base = wio.read(_CONFIG)

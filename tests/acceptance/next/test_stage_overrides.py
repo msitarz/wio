@@ -27,29 +27,32 @@ deliver = ["review"]
 """
 
 
-@pytest.mark.skip(
-    reason="Pending wiring/implementation of wio next stage overrides (xk2n8n)."
-)
+_CONFIG_BODY = b"""\
+[works.defaults.actions]
+deliver = ["review"]
+
+[actions.deliver]
+description = "Deliver."
+
+[stages.review]
+goal = "Review."
+session = "any"
+next_metadata = "default"
+
+[stages.review.harnesses.codex]
+session = "fresh"
+next_metadata = "model=luna"
+"""
+
+
 @pytest.mark.channels(Channel.CLI)
 def test_next_emits_resolved_session_and_next_metadata_for_active_harness(
     wio: Wio, sandbox: Sandbox
 ) -> None:
-    """AC-4 stub: `wio next` text and JSON reflect active-harness overrides."""
+    """AC-4: `wio next` text and JSON reflect active-harness overrides."""
     # Given a committed Work whose stage configures per-harness session and metadata
     wio.fixture("config/rich")
-    wio.put(
-        _CONFIG,
-        wio.read(_CONFIG)
-        + (
-            b"\n[stages.review]\n"
-            b'goal = "Review."\n'
-            b'session = "any"\n'
-            b'next_metadata = "default"\n'
-            b"[stages.review.harnesses.codex]\n"
-            b'session = "fresh"\n'
-            b'next_metadata = "model=luna"\n'
-        ),
-    )
+    wio.put(_CONFIG, _CONFIG_BODY)
     wio.put(".agents/wio/works/sample/README.md", _WORK)
     wio.commit("init")
     sandbox.env["CODEX_THREAD_ID"] = "thread-1"

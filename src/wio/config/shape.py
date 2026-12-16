@@ -155,6 +155,13 @@ class _Walk:
                 self.error(join_path(path, key), messages.human_gate_field(key))
         if stage.session == "fresh":
             self.error(join_path(path, "session"), messages.human_gate_fresh_session())
+        harnesses_path = join_path(path, "harnesses")
+        for harness_name, override in stage.harnesses.items():
+            if override.session == "fresh":
+                self.error(
+                    join_path(join_path(harnesses_path, harness_name), "session"),
+                    messages.human_gate_fresh_session(),
+                )
 
     def _slot(self, slot: Slot, raw: Mapping[str, object], path: str) -> object:
         """Read the value of one key, or give it its default."""

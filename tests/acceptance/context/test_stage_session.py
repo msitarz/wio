@@ -15,23 +15,15 @@ _ARGS = ["context", "k3m9xq", "deliver", "implementation"]
 _CONFIG = ".agents/wio/config.toml"
 
 
-@pytest.mark.skip(
-    reason=(
-        "Pending wiring/implementation of wio context stage session resolution "
-        "(xk2n8n)."
-    )
-)
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_context_header_resolves_harness_session_and_omits_next_metadata(
     wio: Wio, sandbox: Sandbox
 ) -> None:
-    """AC-5 stub: `wio context` resolves `session` per harness and drops metadata."""
+    """AC-5: `wio context` resolves `session` per harness and drops metadata."""
     # Given a context fixture whose implementation stage overrides session for codex
     wio.fixture("context/unreadable")
     override = (
-        b"\n[stages.implementation]\n"
-        b'goal = "Implement."\n'
-        b'session = "any"\n'
+        b'\nsession = "any"\n'
         b'next_metadata = "model=luna"\n'
         b"[stages.implementation.harnesses.codex]\n"
         b'session = "fresh"\n'

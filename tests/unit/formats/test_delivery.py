@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for the shared `wio.formats.delivery` policy (Work 8wg0g9)."""
 
-import pytest
-
 from wio.formats.delivery import (
     DEFAULT_SIZE_THRESHOLD,
     DeliveryThresholds,
@@ -214,9 +212,8 @@ def test_resolve_stage_settings_returns_stage_defaults_and_normalizes_empty() ->
     assert resolved_cleared == ResolvedStage(session="any", next_metadata=None)
 
 
-@pytest.mark.skip(reason="Pending implementation of resolve_stage_settings (xk2n8n).")
 def test_resolve_stage_settings_single_harness_override() -> None:
-    """AC-3 stub: single matched harness overrides stage session and metadata."""
+    """AC-3: single matched harness overrides stage session and metadata."""
     # Given a stage with defaults and a codex override in a codex session
     from wio.formats.delivery import ResolvedStage, resolve_stage_settings
     from wio.models.config import Stage, StageHarness
@@ -238,9 +235,8 @@ def test_resolve_stage_settings_single_harness_override() -> None:
     assert resolved == ResolvedStage(session="fresh", next_metadata="luna")
 
 
-@pytest.mark.skip(reason="Pending implementation of resolve_stage_settings (xk2n8n).")
 def test_resolve_stage_settings_partial_override_and_empty_clear() -> None:
-    """AC-3 stub: partial override inherits unset fields and `""` clears metadata."""
+    """AC-3: partial override inherits unset fields and `""` clears metadata."""
     # Given a stage with defaults and a claude-code override clearing next_metadata
     from wio.formats.delivery import ResolvedStage, resolve_stage_settings
     from wio.models.config import Stage, StageHarness
@@ -260,10 +256,9 @@ def test_resolve_stage_settings_partial_override_and_empty_clear() -> None:
     assert resolved == ResolvedStage(session="fresh", next_metadata=None)
 
 
-@pytest.mark.skip(reason="Pending implementation of resolve_stage_settings (xk2n8n).")
 def test_resolve_stage_settings_unmatched_ambiguous_and_preferred_harness() -> None:
-    """AC-3 stub: unmatched/ambiguous falls back; preference selects one harness."""
-    # Given stage overrides for claude-code and codex under various env configurations
+    """AC-3: unmatched/ambiguous falls back; preference selects one harness."""
+    # Given stage overrides for claude-code and antigravity under various env configs
     from wio.formats.delivery import ResolvedStage, resolve_stage_settings
     from wio.models.config import Stage, StageHarness
 
@@ -281,8 +276,13 @@ def test_resolve_stage_settings_unmatched_ambiguous_and_preferred_harness() -> N
     both = {"CLAUDE_CODE_SESSION_ID": "c1", "ANTIGRAVITY_CONVERSATION_ID": "a1"}
     log = Log(prefer_harness=("claude-code",))
 
-    # When resolved with none, ambiguous ("none"), and WIO_PREFER_HARNESS override
+    # When resolved across unmatched, log-preferred, unknown/none, and env-preferred
     unmatched = resolve_stage_settings(stage, log, {}.get)
+    unconfigured = resolve_stage_settings(stage, log, {"CODEX_THREAD_ID": "t1"}.get)
+    log_preferred = resolve_stage_settings(stage, log, both.get)
+    unknown_pref = resolve_stage_settings(
+        stage, log, {**both, "WIO_PREFER_HARNESS": "unknown"}.get
+    )
     cleared = resolve_stage_settings(
         stage, log, {**both, "WIO_PREFER_HARNESS": "none"}.get
     )
@@ -290,7 +290,10 @@ def test_resolve_stage_settings_unmatched_ambiguous_and_preferred_harness() -> N
         stage, log, {**both, "WIO_PREFER_HARNESS": "antigravity"}.get
     )
 
-    # Then unmatched/ambiguous fall back to defaults and env preference wins
+    # Then unmatched/ambiguous fall back to defaults and preferences select properly
     assert unmatched == ResolvedStage(session="any", next_metadata="default hint")
+    assert unconfigured == ResolvedStage(session="any", next_metadata="default hint")
+    assert log_preferred == ResolvedStage(session="fresh", next_metadata="opus")
+    assert unknown_pref == ResolvedStage(session="any", next_metadata="default hint")
     assert cleared == ResolvedStage(session="any", next_metadata="default hint")
     assert preferred == ResolvedStage(session="any", next_metadata="flash")
