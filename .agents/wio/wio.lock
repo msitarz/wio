@@ -2,7 +2,7 @@ version = 1
 
 [config]
 path = ".agents/wio/config.toml"
-sha256 = "78364bbcc63514c2ad09f846093cf047996c98a0876b4afca93d4a8f89e04019"
+sha256 = "a2961eba9005dadb69ed9cac014f901ec3a6c0c056a0598f1ae3d1026e931e13"
 
 [[templates]]
 name = "direct"

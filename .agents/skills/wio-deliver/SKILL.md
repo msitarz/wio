@@ -29,36 +29,34 @@ Repeat until delivery reaches a human gate or finishes:
    - a worker reports a false assumption (`contract-upkeep.UPK001`) or
      blocker, or
    - an agent gate fails twice on the same stage.
-3. Otherwise invoke **one** subagent with `invoke_subagent(TypeName="self")`
-   and wait passively for reactive wakeup (never poll):
-   - **Author stage (`gate == false`)** with `Model: "inherit"`: pass the prior
-     stage's commit SHA and touched-file manifest, and instruct it to run
-     `wio context <work> <action> <stage>` and read the printed file path with
-     `read_file`, complete only that stage in the worktree, iterate with
-     targeted single tools (or `make changed`), let `git commit` (`prek`) run
-     the full fast suite once, and commit using `wio trailers <work> <action>
-     <stage> --items ID1,ID2` (comma-separated, no spaces). Remind it to inspect
-     one sibling test before writing new CLI/JSON assertions, locate paths with
-     `rg --files`/`rg`, re-read files after `[formatted]`/`ruff --fix`, and
-     skip any standalone final `git status` turn.
+3. Otherwise launch **one** fresh subagent using the harness's subagent tool
+   and any dispatch options in `next_metadata` (when present), and wait for it
+   to finish without polling:
+   - **Author stage (`gate == false`)**: pass the prior stage's commit SHA and
+     touched-file manifest, and instruct it to run
+     `wio context <work> <action> <stage>` (reading the printed file path if
+     delivered to a file), complete only that stage in the worktree, iterate
+     with targeted single tools (or `make changed`), let `git commit` (`prek`)
+     run the full fast suite once, and commit using `wio trailers <work>
+     <action> <stage> --items ID1,ID2` (comma-separated, no spaces). Remind it
+     to inspect one sibling test before writing new CLI/JSON assertions,
+     locate paths with search tools instead of guessing, re-read files after
+     auto-formatting hooks modify them, and skip any standalone final
+     `git status` check.
    - **Agent gate (`gate == true`, `judge == "agent"`)**:
-     - Pass `Model: "flash"` for `review-amendment`, `describe-review`, and
-       `docs-review`.
-     - Pass `Model: "inherit"` for `review-contract`, `architecture-review`,
-       `wiring-review`, `implementation-review`, `system-review`, and
-       `fix-review`.
      - Pass the prior stage's commit SHA and touched-file manifest; instruct the
-       reviewer to run `wio context <work> <action> <stage>`, read the printed
-       file path, skip re-reading rule files already printed in `--- rules ---`,
-       inspect `HEAD` read-only via `git show <sha> --stat` + `read_file` (or
-       file-scoped diffs, never full `git diff main..HEAD`), verify without
-       repeating `make check` when `HEAD` already passed `prek` (except
-       `implementation-review`), pass `-q` to `pytest`, and return
-       `pass`/`fail`, findings, and the item/qualified rule IDs from
-       `--- rules ---` for `--cite`.
+       reviewer to run `wio context <work> <action> <stage>` (reading the
+       printed file path if delivered to a file), skip re-reading rule files
+       already printed in `--- rules ---`, inspect `HEAD` read-only via
+       `git show <sha> --stat` and file-scoped reads/diffs (never full
+       `git diff main..HEAD`), verify without repeating `make check` when
+       `HEAD` already passed `prek` (except `implementation-review`), pass `-q`
+       to `pytest`, and return `pass`/`fail`, findings, and the item/qualified
+       rule IDs from `--- rules ---` for `--cite`.
      - Once the reviewer replies, commit `--allow-empty` from the root using
        `wio trailers <work> <action> <stage> --result pass --judge agent
-       --items ID1,ID2 --cite KEY=pass` output (skip standalone `git status`).
+       --items ID1,ID2 --cite KEY=pass` output (skipping standalone
+       `git status`).
 
 ## 3. Slow tests and completion
 
