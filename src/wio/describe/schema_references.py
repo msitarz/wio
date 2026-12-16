@@ -57,11 +57,18 @@ def _config() -> tuple[ReferenceEntry, ...]:
             "@descendants:<action>.",
         ),
         _entry(
-            "stage continuity",
-            "continuable | session",
-            'stages.<name>.continuable = false emits advisory "do not continue '
-            'it" guidance in wio context even when session = "any", distinct '
-            'from session = "fresh".',
+            "stage overrides",
+            "stages.<name>.next_metadata | stages.<name>.harnesses.<name>",
+            "stages.<name>.session (any | fresh) and optional "
+            "stages.<name>.next_metadata (orchestrator hint for wio next, "
+            "never emitted in wio context) may be overridden per harness under "
+            "[stages.<name>.harnesses.<name>] for harnesses in log.harnesses "
+            '(unknown names and human-gate session = "fresh" overrides fail '
+            "wio config check). Unset override fields inherit stage defaults; "
+            'next_metadata = "" clears a stage default to unset. Resolution '
+            "matches log.harnesses session variables via WIO_PREFER_HARNESS / "
+            "log.prefer_harness and falls back to stage defaults when "
+            "unmatched or ambiguous.",
         ),
         _entry(
             "action ordering",
@@ -357,6 +364,16 @@ def _next() -> tuple[ReferenceEntry, ...]:
             "stage_presets | works.defaults.actions",
             "Resolves contract [actions], then template [actions], then "
             "works.defaults.actions, expanding stage_presets names.",
+        ),
+        _entry(
+            "stage resolution",
+            "stages.<name>.harnesses.<name> | WIO_PREFER_HARNESS | log.prefer_harness",
+            "Resolves ready-stage session and next_metadata for the active "
+            "harness using log.harnesses session variables (disambiguated by "
+            "WIO_PREFER_HARNESS, then log.prefer_harness). Unset override "
+            'fields inherit stage defaults, next_metadata = "" clears to '
+            "unset (omitted from text and JSON), and unmatched or ambiguous "
+            "environments fall back to stage defaults.",
         ),
         _entry(
             "text fields",
