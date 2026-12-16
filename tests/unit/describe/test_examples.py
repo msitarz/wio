@@ -79,6 +79,7 @@ def test_engine_examples_include_end_to_end_files_commands_and_trailers() -> Non
     joined_commands = "\n".join(cmd for ex in first for cmd in ex.commands)
     assert "Wio-Work: none" in joined_commands
     assert "Wio-Work:" in joined_commands
+    assert "wio check" in joined_commands
     assert "wio next" in joined_commands
     assert "wio trailers check" in joined_commands
     _assert_rendered_examples(first, text, payload)

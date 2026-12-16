@@ -353,10 +353,7 @@ def engine_examples() -> tuple[DescribeExample, ...]:
         DescribeExample(
             title="End-to-end wio project workflow",
             commands=(
-                "wio config check",
-                "wio templates check",
-                "wio contracts check",
-                "wio rules check",
+                "wio check",
                 "wio lock",
                 "wio trailers none",
                 ("git commit -m 'chore: bootstrap wio project' -m 'Wio-Work: none'"),

@@ -83,6 +83,7 @@ def test_describe_engine_workflow_covers_bootstrap_loop_boundaries_and_gates() -
         "rulesets",
         "roots",
         "wio lock",
+        "wio check",
         "--example",
         "$TMPDIR/wio/describe/",
     ):
@@ -121,6 +122,15 @@ def test_describe_command_invariants_cover_workflow_commands() -> None:
     """Workflow commands expose their key operational guarantees."""
     # Given the workflow commands and their required semantics
     expected = {
+        "check": (
+            "once per invocation",
+            "canonical order",
+            "absent `.agents/wio/wio.lock`",
+            "without running downstream checks",
+            "`sort_diagnostics`",
+            "`All checks pass.`",
+            "`--json`",
+        ),
         "init": ("[works.defaults.actions]", "overwrites", "outside a git"),
         "next": (
             "git commit `Wio-*`",
