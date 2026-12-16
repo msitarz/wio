@@ -36,7 +36,7 @@ def _run_hook(
         find_hook(CHECK),
         tmp_path,
         file_path,
-        check="templates check",
+        check="check templates",
         exit_code=check_exit,
         output=output,
     )
@@ -132,24 +132,23 @@ def test_the_hook_does_not_block_an_edit_when_the_check_cannot_run(
 
 
 def test_prek_runs_the_check_when_a_template_is_in_the_commit() -> None:
-    """AC-4: the hook matches the templates and passes them no file names."""
+    """AC-4: `wio-check` in `prek.toml` matches templates and passes no file names."""
     # Given `prek.toml`
     prek = tomllib.loads((ROOT / "prek.toml").read_text())
 
-    # When its hook for the templates is read
+    # When its consolidated `wio-check` hook is read
     hooks = [
         hook
         for repo in prek["repos"]
         for hook in repo["hooks"]
-        if hook["id"] == "wio-templates"
+        if hook.get("id") == "wio-check"
     ]
 
-    # Then it runs `uv run wio templates check`, matches a `.md` file in any
-    # subdirectory of the templates directory and no other path, and passes no
-    # file names, so a commit with no template does not run it
+    # Then it runs `uv run wio check`, matches `.agents/wio/templates/` files,
+    # excludes unrelated paths, and passes no file names
     assert len(hooks) == 1
     hook = hooks[0]
-    assert hook["entry"] == CHECK
+    assert hook["entry"] == "uv run wio check"
     assert hook["pass_filenames"] is False
     pattern = hook["files"]
     matched = [
@@ -158,8 +157,7 @@ def test_prek_runs_the_check_when_a_template_is_in_the_commit() -> None:
     ]
     others = [
         "src/wio/cli/x.py",
-        ".agents/wio/config.toml",
-        ".agents/wio/templates/notes.txt",
+        ".agents/wio/other.toml",
         "tests/fixtures/templates/check-pass/.agents/wio/templates/feature.draft.md",
     ]
     assert all(re.search(pattern, path) for path in matched)

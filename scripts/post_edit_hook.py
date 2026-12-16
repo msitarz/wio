@@ -992,7 +992,7 @@ def check_markdown_file(
 
 
 def _wio_topic_for_path(raw_path: str) -> str | None:
-    """Map an edited file path to its matching `wio <topic> check` topic.
+    """Map an edited file path to its matching `wio check` topic.
 
     Args:
         raw_path: Normalized path string.
@@ -1012,7 +1012,7 @@ def _wio_topic_for_path(raw_path: str) -> str | None:
 
 
 def wio_check_topics(paths: Sequence[str]) -> tuple[str, ...]:
-    """Collect matching `wio <topic> check` topics in canonical order.
+    """Collect matching `wio check` topics in canonical order.
 
     Args:
         paths: Normalized edited file path strings.
@@ -1024,18 +1024,23 @@ def wio_check_topics(paths: Sequence[str]) -> tuple[str, ...]:
     return tuple(topic for topic in _WIO_TOPIC_ORDER if topic in matched)
 
 
-def run_wio_check(topic: str, repo_root: Path, runner: Runner) -> str | None:
-    """Run `uv run wio <topic> check` and return its output on exit code 1.
+def run_wio_check(
+    topics: Sequence[str], check_root: Path, repo_root: Path, runner: Runner
+) -> str | None:
+    """Run `wio check <topics...>` in `check_root` and return output on exit code 1.
 
     Args:
-        topic: Check topic (`config`, `rules`, `templates`, or `contracts`).
-        repo_root: Repository root directory.
+        topics: Canonical check topics (`config`, `rules`, `templates`,
+            `contracts`).
+        check_root: Resolved worktree root directory for the check.
+        repo_root: Outer repository root directory for `.venv` fallback.
         runner: Subprocess runner.
 
     Returns:
         Trimmed stdout diagnostic when exit code is 1, else `None`.
     """
-    result = runner(["uv", "run", "wio", topic, "check"], repo_root)
+    wio = _tool_prefix("wio", check_root, repo_root)
+    result = runner([*wio, "check", *topics], check_root)
     return result.stdout.rstrip("\n") if result.returncode == 1 else None
 
 
@@ -1057,15 +1062,16 @@ def _normalize_path(raw: str, mode: Mode, repo_root: Path) -> str:
 
 def _wio_check_targets(
     paths: Sequence[str], repo_root: Path
-) -> tuple[tuple[str, Path], ...]:
-    """Pair unique `wio` check topics with each path's resolved worktree root.
+) -> tuple[tuple[Path, tuple[str, ...]], ...]:
+    """Group unique `wio` check topics by each path's resolved worktree root.
 
     Args:
         paths: Normalized edited file path strings.
         repo_root: Outer repository root directory.
 
     Returns:
-        Unique `(topic, check_root)` pairs ordered by root and canonical topic.
+        Unique `(check_root, topics)` pairs ordered by root with `topics` in
+        canonical order (`config`, `rules`, `templates`, `contracts`).
     """
     by_root: dict[Path, set[str]] = {}
     for raw in paths:
@@ -1073,10 +1079,8 @@ def _wio_check_targets(
             root = resolve_file_repo_root(Path(raw), repo_root)
             by_root.setdefault(root, set()).add(topic)
     return tuple(
-        (topic, root)
+        (root, tuple(topic for topic in _WIO_TOPIC_ORDER if topic in topics))
         for root, topics in by_root.items()
-        for topic in _WIO_TOPIC_ORDER
-        if topic in topics
     )
 
 
@@ -1154,8 +1158,8 @@ def process_payload(
     ]
     errors.extend(
         msg
-        for topic, check_root in _wio_check_targets(normalized, repo_root)
-        if (msg := run_wio_check(topic, check_root, runner)) is not None
+        for check_root, topics in _wio_check_targets(normalized, repo_root)
+        if (msg := run_wio_check(topics, check_root, repo_root, runner)) is not None
     )
     return format_response(mode, errors)
 

@@ -30,8 +30,8 @@ NEEDS_GIT = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 BROKEN = '<!-- wio\nid = "hok001"\ndepends_on = ["zzzzzz"]\n-->\n\n# Title\n'
 
 
-_RUN = partial(run_hook, check="contracts check")
-"""Runs the command of a hook with a fake `uv` that stands for the contracts check."""
+_RUN = partial(run_hook, check="check contracts")
+"""Runs the command of a hook with a fake `uv` that stands for `wio check contracts`."""
 
 
 @pytest.mark.slow
@@ -59,7 +59,7 @@ def test_the_hook_returns_the_errors_of_an_edit_of_a_contract(
     )
 
     # Then it exits 2 with that diagnostic on standard error and nothing on
-    # standard output, and the fake `uv` was called with `run wio contracts check`
+    # standard output, and the fake `uv` was called with `run wio check contracts`
     assert (code, out, err) == (2, "", f"{DIAGNOSTIC}\n")
     assert check_was_called(tmp_path)
 
@@ -153,24 +153,23 @@ def test_the_hook_does_not_block_an_edit_when_the_check_cannot_run(
 
 
 def test_prek_runs_the_check_when_a_contract_is_in_the_commit() -> None:
-    """AC-4: the hook matches the Works directory and passes no file names."""
+    """AC-4: `wio-check` in `prek.toml` matches Works and passes no file names."""
     # Given `prek.toml`
     prek = tomllib.loads((ROOT / "prek.toml").read_text())
 
-    # When its hook for the contracts is read
+    # When its consolidated `wio-check` hook is read
     hooks = [
         hook
         for repo in prek["repos"]
         for hook in repo["hooks"]
-        if hook["id"] == "wio-contracts"
+        if hook.get("id") == "wio-check"
     ]
 
-    # Then it runs `uv run wio contracts check`, matches a `.md` file in any
-    # subdirectory of the Works directory and no other path, the same directory
-    # inside a fixture included, and passes no file names
+    # Then it runs `uv run wio check`, matches `.agents/wio/works/` files,
+    # excludes unrelated paths, and passes no file names
     assert len(hooks) == 1
     hook = hooks[0]
-    assert hook["entry"] == CHECK
+    assert hook["entry"] == "uv run wio check"
     assert hook["pass_filenames"] is False
     pattern = hook["files"]
     matched = [
@@ -179,9 +178,7 @@ def test_prek_runs_the_check_when_a_contract_is_in_the_commit() -> None:
     ]
     others = [
         "src/wio/cli/x.py",
-        ".agents/wio/config.toml",
-        ".agents/wio/templates/feature.leaf.md",
-        ".agents/wio/works/a/notes.txt",
+        ".agents/wio/other.toml",
         "tests/fixtures/contracts/check-clean/.agents/wio/works/a/README.md",
     ]
     assert all(re.search(pattern, path) for path in matched)
@@ -202,12 +199,12 @@ def test_a_commit_that_changes_a_contract_with_an_error_is_refused(
     }
 
     # When `prek` runs the hook on the staged files
-    code, output = run_prek(tmp_path, files, "wio-contracts")
+    code, output = run_prek(tmp_path, files, "wio-check")
 
     # Then the hook fails and prints the diagnostic that names the unknown
     # dependency
     assert code != 0
-    assert "wio contracts check" in output
+    assert "wio check" in output
     assert "Failed" in output
     assert DIAGNOSTIC in output
 
@@ -215,16 +212,14 @@ def test_a_commit_that_changes_a_contract_with_an_error_is_refused(
 @NEEDS_GIT
 @pytest.mark.slow
 def test_a_commit_with_no_contract_does_not_run_the_hook(tmp_path: Path) -> None:
-    """AC-4: the hook is skipped when no contract is staged."""
-    # Given a git repository in which only a source file is staged, beside a
-    # config
+    """AC-4: the hook is skipped when no workflow file is staged."""
+    # Given a git repository in which only a source file is staged
     files = {
-        ".agents/wio/config.toml": CONFIG.read_text(),
         "src/wio/cli/x.py": "x = 1\n",
     }
 
     # When `prek` runs the hook on the staged files
-    code, output = run_prek(tmp_path, files, "wio-contracts")
+    code, output = run_prek(tmp_path, files, "wio-check")
 
     # Then its output marks the hook `(no files to check)Skipped`
     assert code == 0

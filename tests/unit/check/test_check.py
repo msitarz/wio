@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Unit tests and typed boundary stubs for `wio.check`."""
+"""Unit tests for `wio.check`."""
 
 import argparse
 import io
@@ -13,6 +13,7 @@ import pytest
 
 from tests.unit.config.fakes import make_config
 from wio.check import CHECK_TOPICS, CheckSpec, describe
+from wio.check.command import PASSES, CheckCommand, select_topics
 from wio.errors import ConfigurationError
 from wio.models.diagnostics import Diagnostic
 
@@ -109,11 +110,9 @@ def test_configure_accepts_topics_and_json_and_rejects_unknown_topic() -> None:
         assert topic in err.getvalue()
 
 
-@pytest.mark.skip(reason="Stubbed until wio.check.command implementation")
 def test_select_topics_defaults_and_deduplicates_in_canonical_order() -> None:
     """AC-2: `select_topics` defaults to all five and deduplicates canonically."""
     # Given the topic selector and requested topics with out-of-order duplicates
-    from wio.check.command import select_topics
 
     requested: tuple[CheckTopic, ...] = ("lock", "rules", "lock", "config")
 
@@ -126,11 +125,9 @@ def test_select_topics_defaults_and_deduplicates_in_canonical_order() -> None:
     assert selected == ("config", "rules", "lock")
 
 
-@pytest.mark.skip(reason="Stubbed until wio.check.command implementation")
 def test_check_command_loads_config_once_and_runs_all_topics() -> None:
     """AC-1: default run loads config once, passes it to all checkers, exits 0."""
     # Given a valid config and clean topic checkers
-    from wio.check.command import PASSES, CheckCommand
 
     cfg = make_config()
     loader = _FakeConfigLoader(config=cfg)
@@ -156,11 +153,9 @@ def test_check_command_loads_config_once_and_runs_all_topics() -> None:
     assert out.getvalue() == f"{PASSES}\n"
 
 
-@pytest.mark.skip(reason="Stubbed until wio.check.command implementation")
 def test_check_command_collects_all_diagnostics_without_short_circuiting() -> None:
     """AC-1/AC-5: multiple topic errors and warnings are aggregated and sorted."""
     # Given diagnostics across templates, contracts, rules, and lock
-    from wio.check.command import CheckCommand
 
     cfg = make_config()
     loader = _FakeConfigLoader(config=cfg)
@@ -190,25 +185,34 @@ def test_check_command_collects_all_diagnostics_without_short_circuiting() -> No
     assert len(payload) == 4
 
 
-@pytest.mark.skip(reason="Stubbed until wio.check.command implementation")
-def test_check_command_respects_topic_subset_and_config_only() -> None:
-    """AC-2: topic filter skips unselected checkers while loading config once."""
-    # Given a config warning and errors in unselected topics
-    from wio.check.command import CheckCommand
-
+def _warned_setup() -> tuple[
+    Config,
+    CheckCommand,
+    _FakeConfigLoader,
+    tuple[_FakeTopicChecker, ...],
+]:
+    """Create a `CheckCommand` with a config warning and template/contract errors."""
     cfg = make_config()
     loader = _FakeConfigLoader(
         config=cfg, diagnostics=(Diagnostic("warning", "works", "warn"),)
     )
-    templates = _FakeTopicChecker(
-        diagnostics=(Diagnostic("error", ".agents/wio/templates/a.md", "bad"),)
+    checkers = (
+        _FakeTopicChecker(
+            diagnostics=(Diagnostic("error", ".agents/wio/templates/a.md", "bad"),)
+        ),
+        _FakeTopicChecker(
+            diagnostics=(Diagnostic("error", ".agents/wio/works/a/README.md", "bad"),)
+        ),
+        _FakeTopicChecker(),
+        _FakeTopicChecker(),
     )
-    contracts = _FakeTopicChecker(
-        diagnostics=(Diagnostic("error", ".agents/wio/works/a/README.md", "bad"),)
-    )
-    rules = _FakeTopicChecker()
-    lock = _FakeTopicChecker()
-    command = CheckCommand(loader, templates, contracts, rules, lock)
+    return (cfg, CheckCommand(loader, *checkers), loader, checkers)
+
+
+def test_check_command_respects_topic_subset_and_config_only() -> None:
+    """AC-2: topic filter skips unselected checkers while loading config once."""
+    # Given a config warning and errors in unselected topics
+    cfg, command, loader, (templates, contracts, rules, lock) = _warned_setup()
     stdio, out, _ = _streams()
 
     # When only `contracts` is requested
@@ -224,11 +228,9 @@ def test_check_command_respects_topic_subset_and_config_only() -> None:
     assert "warning: works: warn" not in out.getvalue()
 
 
-@pytest.mark.skip(reason="Stubbed until wio.check.command implementation")
 def test_check_command_stops_on_invalid_config_and_propagates_missing() -> None:
     """AC-3: invalid config exits 1 skipping downstream; missing raises."""
     # Given an invalid config loader and downstream checkers with errors
-    from wio.check.command import CheckCommand
 
     bad_loader = _FakeConfigLoader(
         config=None,
@@ -256,3 +258,48 @@ def test_check_command_stops_on_invalid_config_and_propagates_missing() -> None:
         CheckCommand(missing_loader, templates, contracts, rules, lock).run(
             argparse.Namespace(topics=[], json=False), _streams()[0]
         )
+
+
+def test_check_command_config_only_and_warnings_only_exit_zero() -> None:
+    """AC-1/AC-2/AC-5: `config` alone skips downstream; warnings alone exit 0."""
+    # Given a config with a warning and downstream checkers holding errors
+    _, command, _, checkers = _warned_setup()
+    stdio, out, err = _streams()
+
+    # When only `config` is requested
+    code = command.run(argparse.Namespace(topics=["config"], json=False), stdio)
+
+    # Then downstream checkers do not run, warning prints without banner, exit 0
+    assert (code, err.getvalue()) == (0, "")
+    assert all(checker.seen_configs == [] for checker in checkers)
+    assert out.getvalue() == "warning: works: warn\n"
+
+
+def test_check_command_invalid_config_json_renders_array_without_downstream() -> None:
+    """AC-3/AC-5: invalid config with `--json` emits JSON array and exits 1."""
+    # Given an invalid config loader and downstream checkers
+    loader = _FakeConfigLoader(
+        config=None,
+        diagnostics=(Diagnostic("error", ".agents/wio/config.toml:1:1", "syntax"),),
+    )
+    templates = _FakeTopicChecker()
+    contracts = _FakeTopicChecker()
+    rules = _FakeTopicChecker()
+    lock = _FakeTopicChecker()
+    stdio, out, err = _streams()
+
+    # When `CheckCommand` runs with `--json`
+    code = CheckCommand(loader, templates, contracts, rules, lock).run(
+        argparse.Namespace(topics=[], json=True), stdio
+    )
+
+    # Then JSON array of the config diagnostic is printed, downstream skipped, exit 1
+    assert (code, err.getvalue()) == (1, "")
+    assert templates.seen_configs == []
+    assert json.loads(out.getvalue()) == [
+        {
+            "severity": "error",
+            "where": ".agents/wio/config.toml:1:1",
+            "message": "syntax",
+        }
+    ]

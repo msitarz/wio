@@ -567,18 +567,20 @@ def test_antigravity_hook_reports_check_failure_via_overwrite_result(
     tmp_path: Path, payload: dict[str, object]
 ) -> None:
     """Antigravity mode exits 0 with `overwriteResult` JSON when a check fails."""
-    # Given the Antigravity hook command and a failing `wio rules check`
+    # Given the Antigravity hook command and a failing `wio check rules`
     command = _antigravity_command()
+    work_agents = tmp_path / "repo" / ".agents"
+    work_agents.mkdir(parents=True)
 
     # When the hook runs from `.agents/` with an edit of a rule file
     code, out, err = run_hook_payload(
         command,
         tmp_path,
         payload,
-        check="rules check",
+        check="check rules",
         exit_code=1,
         output=DIAGNOSTIC,
-        cwd=ROOT / ".agents",
+        cwd=work_agents,
     )
     result = json.loads(out)
 
@@ -636,16 +638,18 @@ def test_antigravity_hook_returns_empty_json_when_nothing_to_report(
     """Antigravity mode exits 0 with `{}` on pass, error skip, or non-1 check exit."""
     # Given the Antigravity hook command and a payload that should not report errors
     command = _antigravity_command()
+    work_agents = tmp_path / "repo" / ".agents"
+    work_agents.mkdir(parents=True)
 
     # When the hook runs from `.agents/`
     code, out, err = run_hook_payload(
         command,
         tmp_path,
         payload,
-        check="rules check",
+        check="check rules",
         exit_code=check_exit,
         output=DIAGNOSTIC,
-        cwd=ROOT / ".agents",
+        cwd=work_agents,
     )
     parsed = json.loads(out)
 
@@ -683,7 +687,7 @@ def test_codex_hook_extracts_relative_paths_and_exits_2_on_failure(
     tmp_path: Path, payload: dict[str, object]
 ) -> None:
     """Codex mode extracts paths from `apply_patch` payloads and exits 2 on error."""
-    # Given the Codex hook command and a failing `wio rules check`
+    # Given the Codex hook command and a failing `wio check rules`
     command = _codex_command()
 
     # When the hook runs with a Codex `apply_patch` payload
@@ -691,12 +695,12 @@ def test_codex_hook_extracts_relative_paths_and_exits_2_on_failure(
         command,
         tmp_path,
         payload,
-        check="rules check",
+        check="check rules",
         exit_code=1,
         output=DIAGNOSTIC,
     )
 
-    # Then it calls `wio rules check`, prints the diagnostic to stderr, and exits 2
+    # Then it calls `wio check rules`, prints the diagnostic to stderr, and exits 2
     assert check_was_called(tmp_path)
     assert (code, out, err) == (2, "", f"{DIAGNOSTIC}\n")
 
@@ -1023,3 +1027,63 @@ def test_prefers_venv_binaries_over_uv_run(sandbox: Sandbox) -> None:
     assert any(c[0] == str(venv_bin / "pyrefly") for c in calls)
     assert any(c[0] == str(venv_bin / "rumdl") for c in calls)
     assert not any(c[0] == "uv" for c in calls)
+
+
+def test_multi_topic_edit_batches_one_wio_check_per_root(sandbox: Sandbox) -> None:
+    """AC-6: multi-topic edits run one `wio check <topics...>` per root."""
+    # Given edits to config and rules in the main root, plus templates and
+    # contracts in a nested worktree with `.venv/bin/wio`
+    cfg = sandbox.root / ".agents" / "wio" / "config.toml"
+    rule = sandbox.root / ".agents" / "wio" / "rules" / "docs" / "DOC001.md"
+    cfg.parent.mkdir(parents=True)
+    rule.parent.mkdir(parents=True)
+    cfg.write_text("[works]\n")
+    rule.write_text("# Rule\n")
+
+    worktree = sandbox.root / ".claude" / "worktrees" / "wt"
+    venv_wio = worktree / ".venv" / "bin" / "wio"
+    tmpl = worktree / ".agents" / "wio" / "templates" / "a.md"
+    work = worktree / ".agents" / "wio" / "works" / "demo" / "README.md"
+    venv_wio.parent.mkdir(parents=True)
+    tmpl.parent.mkdir(parents=True)
+    work.parent.mkdir(parents=True)
+    (worktree / ".git").write_text("gitdir: /tmp/wt\n")
+    venv_wio.write_text("#!/bin/sh\nexit 0\n")
+    venv_wio.chmod(venv_wio.stat().st_mode | stat.S_IXUSR)
+    tmpl.write_text("# Template\n")
+    work.write_text("# Work\n")
+
+    wio_calls: list[tuple[list[str], Path]] = []
+
+    def runner(args: Sequence[str], cwd: Path) -> hook.CommandResult:
+        if "check" in args and (
+            args[0] == str(venv_wio) or args[:3] == ["uv", "run", "wio"]
+        ):
+            wio_calls.append((list(args), cwd))
+            return hook.CommandResult(1, DIAGNOSTIC + "\n", "")
+        return hook.CommandResult(0, "", "")
+
+    # When the hook processes edits across all four files in one payload
+    code, _, err = hook.process_payload(
+        "claude",
+        {
+            "tool_input": {
+                "operations": [
+                    {"path": str(rule)},
+                    {"path": str(cfg)},
+                    {"path": str(work)},
+                    {"path": str(tmpl)},
+                ]
+            }
+        },
+        sandbox.root,
+        runner,
+    )
+
+    # Then one `wio check` call runs per root with topics in canonical order
+    assert code == 2
+    assert DIAGNOSTIC in err
+    assert wio_calls == [
+        (["uv", "run", "wio", "check", "config", "rules"], sandbox.root),
+        ([str(venv_wio), "check", "templates", "contracts"], worktree.resolve()),
+    ]
