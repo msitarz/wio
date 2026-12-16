@@ -29,14 +29,27 @@ rendering ([render.py](render.py)), and the CLI command handler
   and passed gates (requiring `Wio-Judge: human` when `stage.judge == "human"`,
   and redoing the previous stage or retrying a first-stage gate on `fail` or
   `unknown`), resets actions invalidated by direct, `@descendants:<action>`, or
-  `@dependencies:<action>` records, attaches stage metadata (`gate`, `session`,
-  `judge`), and marks Works `blocked` with sorted `blocked_by` ids when the
-  proposed action's `after` lists `@dependencies:<action>` or
-  `@descendants:<action>` (parsed via
+  `@dependencies:<action>` records, attaches resolved stage metadata (`gate`,
+  `session`, `judge`, `next_metadata`), and marks Works `blocked` with sorted
+  `blocked_by` ids when the proposed action's `after` lists
+  `@dependencies:<action>` or `@descendants:<action>` (parsed via
   [`after_ref.pyi`](../formats/after_ref.pyi)) whose target action is not yet
   complete on a dependency or descendant Work, without hardcoding action names
   (verified by [test_state.py](../../../tests/unit/next/test_state.py) and
   [test_scoped_after.py](../../../tests/unit/next/test_scoped_after.py)).
+- **Harness-aware stage resolution.** [`evaluate_next`](state.py) resolves
+  ready-stage `session` and `next_metadata` through
+  [`resolve_stage_settings`](../formats/delivery.pyi) using the injected
+  environment lookup ([`NextCommand`](command.py) passes `Environment.get`, and
+  `evaluate_next` falls back to stage top-level defaults when `getenv` is
+  omitted), so `wio next` and `wio context` share identical harness precedence
+  without importing each other or `wio.log`. Unset override fields inherit stage
+  defaults, `next_metadata = ""` clears to `None`, and `next_metadata` is
+  omitted from text, JSON, and `done` steps without emitting a `"harness"` key
+  (verified by
+  [stage override acceptance tests](../../../tests/acceptance/next/test_stage_overrides.py),
+  [state unit tests](../../../tests/unit/next/test_state.py), and
+  [render unit tests](../../../tests/unit/next/test_render.py)).
 - **Human-gate bypass under `WIO_AUTO`.** [`NextCommand`](command.py) validates
   `WIO_AUTO` through [`auto_mode`](../env/auto.py) on every run (failing loudly
   on invalid values even before a human gate is reached) and passes `auto` to

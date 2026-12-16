@@ -39,6 +39,14 @@ loudly on typos regardless of stage judge) and passes `auto` to
 bypass instead of asking for `--judge human` while non-human stages stay
 unchanged (covered by
 [auto context tests](../../../tests/unit/context/test_auto.py)).
+[`Composition`](composition.py) also resolves the active harness's effective
+`session` via [`resolve_stage_settings`](../formats/delivery.pyi) using
+[`Environment.get`](../env/ports.pyi) (falling back to `stage.session` when
+`environment` is unset or no single harness resolves) before calling
+[`heading.header`](heading.py), emitting `session: any` or `session: fresh` and
+never including `next_metadata` in worker bundles (covered by
+[stage session acceptance tests](../../../tests/acceptance/context/test_stage_session.py)
+and [composition unit tests](../../../tests/unit/context/test_composition.py)).
 
 ## Output delivery
 

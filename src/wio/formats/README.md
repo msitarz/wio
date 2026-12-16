@@ -108,6 +108,20 @@ flowchart LR
     pol --> desc_out
 ```
 
+## Stage settings resolution
+
+[`delivery.py`](delivery.py) (specified by [`delivery.pyi`](delivery.pyi)) also
+provides `ResolvedStage` and `resolve_stage_settings` so `wio next` and
+`wio context` resolve per-harness `session` and `next_metadata` overrides from
+[`Stage.harnesses`](../models/config.py) with the same silent, side-effect-free
+`log.harnesses`, `WIO_PREFER_HARNESS`, and `log.prefer_harness` selection
+semantics and without cross-component imports. Empty-string `next_metadata`
+(`""`) clears stage defaults to `None`, and unmatched or ambiguous environments
+fall back to stage top-level defaults (see [`delivery.pyi`](delivery.pyi) for
+the resolution guarantees and
+[delivery unit tests](../../../tests/unit/formats/test_delivery.py) for edge
+cases).
+
 ## Modules
 
 See [`src/wio/formats/`](.) and
