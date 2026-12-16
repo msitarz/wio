@@ -101,7 +101,11 @@ root_independent = true
 
 # Stages. A stage marked `gate` judges an artifact, and each of its records
 # carries a result. `session = "fresh"` asks for a new agent session, so the
-# reviewer does not share the author's context. The define, amend and ratify
+# reviewer does not share the author's context. Every non-human stage sets
+# `[stages.<name>.harnesses.antigravity]` `next_metadata` with its Antigravity
+# `invoke_subagent(...)` call (`Model="flash"` on bounded documentation and
+# mechanical review stages, `Model="inherit"` elsewhere) so `wio-deliver` stays
+# harness-agnostic. The define, amend and ratify
 # stages select the contract root, whose presets give the rules for writing
 # contracts, and their gates and the amend and ratify stages add the contracts
 # preset they need. The deliver stages select the Work's roots, whose
@@ -128,6 +132,9 @@ new feature --parent <id> --title <title>`. Check the result with `wio \
 contracts check`."""
 roots = ["contract"]
 
+[stages.define.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
+
 [stages.review-contract]
 gate = true
 goal = """\
@@ -138,6 +145,9 @@ rules_include = ["contracts.review"]
 roots = ["contract"]
 session = "fresh"
 
+[stages.review-contract.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
+
 [stages.amend]
 goal = """\
 Change the contract's criteria, assumptions or constraints as the driver \
@@ -147,11 +157,17 @@ For a parent, list the children the change affects. Check the result with \
 rules_include = ["contracts.amend"]
 roots = ["contract"]
 
+[stages.amend.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
+
 [stages.architecture]
 goal = "Write the typed boundaries and the test stubs the contract needs."
 # Writing code needs no rule for writing docs, which the repo root brings.
 rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
+
+[stages.architecture.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
 
 [stages.architecture-review]
 gate = true
@@ -164,11 +180,17 @@ rules_include = ["verification.VER004"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
+[stages.architecture-review.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
+
 [stages.wiring]
 goal = "Compose the boundaries into a running skeleton with stubbed leaves."
 # Writing code needs no rule for writing docs, which the repo root brings.
 rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
+
+[stages.wiring.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
 
 [stages.wiring-review]
 gate = true
@@ -181,6 +203,9 @@ rules_include = ["verification.VER004"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
+[stages.wiring-review.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
+
 [stages.implementation]
 goal = """\
 Implement the Work's changes and tests (filling in any stubbed leaves) until \
@@ -188,6 +213,9 @@ the tests and checks pass."""
 # Writing code needs no rule for writing docs, which the repo root brings.
 rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
+
+[stages.implementation.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
 
 [stages.implementation-review]
 gate = true
@@ -202,6 +230,9 @@ rules_include = ["verification.VER002"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
+[stages.implementation-review.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
+
 [stages.integration]
 goal = """\
 Join the delivered children and add the tests for the parent's system-level \
@@ -209,6 +240,9 @@ criteria."""
 # Writing code needs no rule for writing docs, which the repo root brings.
 rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
+
+[stages.integration.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
 
 [stages.system-review]
 gate = true
@@ -221,6 +255,9 @@ rules_include = ["verification.VER002"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
+[stages.system-review.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
+
 [stages.review-amendment]
 gate = true
 goal = """\
@@ -231,12 +268,18 @@ rules_include = ["contracts.amend", "contracts.review"]
 roots = ["contract"]
 session = "fresh"
 
+[stages.review-amendment.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
+
 [stages.ratify]
 goal = """\
 Update the contract to match what was built, without changing its intent, and \
 check it with `wio contracts check`."""
 rules_include = ["contracts.ratify"]
 roots = ["contract"]
+
+[stages.ratify.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
 
 [stages.review-ratify]
 gate = true
@@ -249,6 +292,9 @@ rules_include = ["contracts.ratify", "contracts.review"]
 roots = ["contract"]
 session = "fresh"
 
+[stages.review-ratify.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
+
 [stages.promote-describe]
 goal = """\
 Compare the verified changes against `wio describe` and the affected command \
@@ -258,6 +304,9 @@ If the guidance still holds, record the stage without changing the descriptors."
 roots = ["wio"]
 rules_include = ["verification.VER001"]
 rules_exclude = ["contract-upkeep.UPK"]
+
+[stages.promote-describe.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
 
 [stages.describe-review]
 gate = true
@@ -270,6 +319,9 @@ roots = []
 rules_include = ["verification.VER004"]
 rules_exclude = ["contract-upkeep.UPK", "python.PYT", "docs.DOC", "writing.WRT"]
 session = "fresh"
+
+[stages.describe-review.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
 
 [stages.promote-docs]
 goal = """\
@@ -285,6 +337,9 @@ confirm, otherwise confirm)."""
 rules_include = ["verification.VER003"]
 rules_exclude = ["contract-upkeep.UPK"]
 roots = ["repo"]
+
+[stages.promote-docs.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
 
 [stages.docs-review]
 gate = true
@@ -305,6 +360,9 @@ rules_exclude = ["contract-upkeep.UPK"]
 roots = ["repo"]
 session = "fresh"
 
+[stages.docs-review.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
+
 [stages.confirm]
 gate = true
 judge = "human"
@@ -317,6 +375,9 @@ Work without changing its contract, until tests and checks pass."""
 rules_include = ["verification.VER001"]
 rules_exclude = ["docs.DOC", "writing.WRT"]
 
+[stages.fix.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
+
 [stages.fix-review]
 gate = true
 goal = """\
@@ -328,6 +389,9 @@ with `wio trailers --result`."""
 rules_include = ["verification.VER004"]
 rules_exclude = ["contract-upkeep.UPK", "docs.DOC", "writing.WRT"]
 session = "fresh"
+
+[stages.fix-review.harnesses.antigravity]
+next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
 
 [stage_presets]
 define-feature = ["define", "review-contract", "confirm"]
