@@ -90,6 +90,7 @@ def test_describe_engine_workflow_covers_bootstrap_loop_boundaries_and_gates() -
     for term in (
         "wio next",
         "wio context",
+        "temporary file",
         "wio trailers",
         "commit",
         "wio trailers none",
@@ -141,6 +142,10 @@ def test_describe_command_invariants_cover_workflow_commands() -> None:
             "SKILL.md",
             "human",
             "WIO_AUTO",
+            "after delivery succeeds",
+            "mutually exclusive",
+            "recording a context event",
+            "<= threshold",
         ),
         "log": (
             "$WIO_HOME/log/",

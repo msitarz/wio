@@ -112,8 +112,9 @@ def _config() -> tuple[ReferenceEntry, ...]:
         _entry(
             "size threshold",
             "bundle.size_threshold | bundle.harnesses.<name>.size_threshold",
-            "Optional integer UTF-8 byte limit (overridable per known harness "
-            "under [bundle.harnesses.<name>]): emits inline-only wio context "
+            "Optional integer UTF-8 byte limit (overridable under "
+            "[bundle.harnesses.<name>] for harnesses in log.harnesses; unknown "
+            "names fail wio config check): emits inline-only wio context "
             "body-size warnings when configured (suppressed on file delivery), "
             "and sets the automatic temp-file delivery threshold for harness "
             "wio context and wio describe calls (4096 bytes when unset; "
