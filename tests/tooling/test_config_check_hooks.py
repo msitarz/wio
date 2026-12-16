@@ -126,15 +126,15 @@ def test_the_hook_is_silent_for_other_edits_and_a_clean_config(
 
 
 def test_the_workflow_shows_the_recipe() -> None:
-    """AC-4: the doc has the entry, "each project" and the prek hook."""
+    """AC-4: the doc has the entry, "each project" and the `wio-check` prek hook."""
     # Given `docs/workflow.md`
     text = " ".join((ROOT / "docs" / "workflow.md").read_text().split())
 
     # When it is read
-    # Then it shows the `PostToolUse` entry, says each project decides how, writes
-    # `wio config check` for a global install, and says when the prek hook runs
+    # Then it shows the `PostToolUse` entry, says each project decides how,
+    # notes `wio check` for a global install, and names the `wio-check` prek hook
     assert '"PostToolUse"' in text
-    assert "uv run wio config check" in text
+    assert "uv run wio check" in text
     assert "each project decides" in text
-    assert "writes `wio config check`" in text
-    assert "`wio-config` hook of `prek.toml` runs" in text
+    assert "`wio check` when `wio` is on `PATH`" in text
+    assert "`wio-check` hook of [`prek.toml`]" in text

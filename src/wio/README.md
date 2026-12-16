@@ -29,6 +29,7 @@ an `errors.py` that extends `WioError` only when it has an error of its own.
 flowchart LR
     cli["wio.cli (composition root)"]
     subgraph components
+        check
         config
         contracts
         describe

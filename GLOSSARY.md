@@ -32,6 +32,7 @@ commit messages.
 | Key path | The dotted names that lead to a setting, such as `stages.define.session`. A list item adds its index, as in `stages.define.rules_include[0]`, and a key that contains a dot is quoted as in TOML, as `stages."a.b".goal`. |
 | Check | Of the config: a function from the `Config` and what it may read to diagnostics, with one concern, such as the names that stages use for one another. |
 | Check run | The loader's run of the shape and then every check, which `wio config check` prints and `Settings.load` refuses on. |
+| Check topic | One of the five repository validation subjects (`config`, `templates`, `contracts`, `rules`, or `lock`) that `wio check` accepts, distinct from `wio describe` documentation topics and `wio rules` rule topics. |
 | Root | A named set of directories (its `paths`) with one toolchain, whose rule presets select the rules for its code. Works and stages refer to it by name. |
 | Ruleset | A reusable collection of rule files with a `ruleset.toml` manifest, which may declare rule presets, named by its directory under `.agents/wio/rules/`. Bound to a root when the root's presets name it, or marked root-independent; the config may give it one alias. |
 | Action prolog | An optional setup instruction that `wio next` shows before the context command for a ready stage of its action. |

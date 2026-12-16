@@ -175,20 +175,19 @@ def _section_seven() -> str:
 
 
 def test_the_workflow_describes_both_hooks() -> None:
-    """AC-5: section 7 shows an entry and a `prek` hook for each check."""
+    """AC-5: section 7 shows the `PostToolUse` entry and `wio-check` `prek` hook."""
     # Given `docs/workflow.md`
 
     # When its section 7 is read
     text = _section_seven()
 
-    # Then it says that the config and the templates are checked after every edit
-    # and before every commit that changes them, shows the `.claude/settings.json`
-    # entry for each, names the `prek` hook of each, and says that each project
-    # decides how its harness runs the checks
+    # Then it says that workflow files are checked after every edit and before
+    # every commit that changes them, shows the `.claude/settings.json` entry,
+    # names the `wio-check` `prek` hook, and says that each project decides how
     assert "after every edit and before every commit" in text
     assert '"PostToolUse"' in text
-    assert "uv run wio config check" in text
-    assert "uv run wio templates check" in text
-    assert "`wio-config` hook of `prek.toml`" in text
-    assert "`wio-templates` hook of `prek.toml`" in text
+    assert ".agents/wio/config.toml" in text
+    assert ".agents/wio/templates/" in text
+    assert "`wio check`" in text
+    assert "`wio-check` hook of [`prek.toml`]" in text
     assert "each project decides how its harness runs" in text

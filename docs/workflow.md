@@ -136,51 +136,33 @@ reviewer judges the artifact without the author's context. The separate
 `Wio-Result: pass` with `Wio-Judge: human`. `WIO_AUTO` bypasses an unconfirmed
 human gate under the usual gate rules and leaves agent reviews in the pipeline.
 
-## 7. Checking the config, the templates and the contracts after every edit
+## 7. Checking workflow files after every edit
 
-A config, a template or a contract with an error is refused or misread by the
-commands that need it, so an agent that edits one needs to be told at once.
-`wio config check`, `wio templates check` and `wio contracts check` print the
-diagnostics and exit 1 on an error, and each project decides how its harness
-runs them. This repository checks the config, the templates and the contracts
-after every edit and before every commit that changes them:
+A config, a template, a contract, a rule, or a lockfile with an error is
+refused or misread by the commands that need it, so an agent that edits one
+needs to be told at once. `wio check` prints the diagnostics across all
+selected topics and exits `1` on an error, and each project decides how its
+harness runs it. This repository checks workflow files after every edit and
+before every commit that changes them:
 
-- **When an agent edits the config, a template or a contract.** An entry in
-  `.claude/settings.json` for each runs the check after `Edit`, `Write` and
-  `MultiEdit`, and exits 2 with the diagnostics on standard error, which Claude
-  Code gives back to the model. It reads the edited path with `jq`, which must
-  be on the `PATH` as it is for the formatter hook beside it, and runs the check
-  only for its own files, so wio holds no knowledge of the harness: the config
-  for `.agents/wio/config.toml`, the templates for an `.md` file under
-  `.agents/wio/templates/`, in any subdirectory, and the contracts for an `.md`
-  file under `.agents/wio/works/`, at any depth. The contracts' check reads the
-  whole tree and is given no file name, because a duplicate id, a cycle and a
-  dependency span files, so an edit of one contract can break another. The hook
-  reports an error only: a warning or a note is one `wio contracts check` away.
-  It is fixed to `.agents/wio/works/`, so a project with another `[works] dir`
-  writes its own entry. A check that exits with anything but 1, such as one that
-  is refused for a config with an error, is silent and does not block the edit,
-  and so is a warning, which the hook does not report. The entries sit beside
-  the formatter:
+- **When an agent edits workflow files.**
+  [`.claude/settings.json`](../.claude/settings.json) configures a `PostToolUse`
+  hook after `Edit`, `Write`, `MultiEdit`, and `Bash` that runs
+  [`scripts/post-edit-hook.sh`](../scripts/post-edit-hook.sh) and
+  [`scripts/post_edit_hook.py`](../scripts/post_edit_hook.py) (shared across
+  Claude Code, Codex, and Antigravity; see
+  [`.claude/settings.json`](../.claude/settings.json) for the live hook entry):
 
   ```json
   {
     "hooks": {
       "PostToolUse": [
         {
-          "matcher": "Edit|Write|MultiEdit",
+          "matcher": "Edit|Write|MultiEdit|Bash",
           "hooks": [
             {
               "type": "command",
-              "command": "jq -r '.tool_input.file_path // empty' | { read -r f; case \"$f\" in */.agents/wio/config.toml) out=$(uv run wio config check 2>/dev/null); [ $? -ne 1 ] || { printf '%s\\n' \"$out\" >&2; exit 2; };; esac; }"
-            },
-            {
-              "type": "command",
-              "command": "jq -r '.tool_input.file_path // empty' | { read -r f; case \"$f\" in */.agents/wio/templates/*.md) out=$(uv run wio templates check 2>/dev/null); [ $? -ne 1 ] || { printf '%s\\n' \"$out\" >&2; exit 2; };; esac; }"
-            },
-            {
-              "type": "command",
-              "command": "jq -r '.tool_input.file_path // empty' | { read -r f; case \"$f\" in */.agents/wio/works/*.md) out=$(uv run wio contracts check 2>/dev/null); [ $? -ne 1 ] || { printf '%s\\n' \"$out\" >&2; exit 2; };; esac; }"
+              "command": "./scripts/post-edit-hook.sh claude"
             }
           ]
         }
@@ -189,19 +171,28 @@ after every edit and before every commit that changes them:
   }
   ```
 
-  A project that has `wio` on its `PATH` writes `wio config check`,
-  `wio templates check` and `wio contracts check` where this says `uv run`, and
-  another harness does the same with its own hook. Claude Code runs the hooks of
-  one matcher side by side, so the formatter can rewrite a template or a
-  contract while its check reads it; a line in a diagnostic may then be stale
-  for that one edit, and the next edit corrects it.
-- **When a commit changes the config, a template or a contract.** The
-  `wio-config` hook of `prek.toml` runs `uv run wio config check` when
-  `.agents/wio/config.toml` is in the commit, the `wio-templates` hook of
-  `prek.toml` runs `uv run wio templates check` when an `.md` file of
-  `.agents/wio/templates/` is, and the `wio-contracts` hook of `prek.toml` runs
-  `uv run wio contracts check` when an `.md` file of `.agents/wio/works/` is. No
-  hook is passed file names, and none runs for a commit that changes none of
-  them. A commit that only deletes a Work does not run the contracts hook,
-  because `prek` passes only files that exist, and the abandon procedure also
-  edits the dependents, which does.
+  When edited files match `.agents/wio/config.toml` (`config`),
+  `.agents/wio/rules/` (`rules`), `.agents/wio/templates/` (`templates`), or
+  `.agents/wio/works/` (`contracts`), the hook groups the matched topics per
+  resolved worktree root in canonical order (`config`, `rules`, `templates`,
+  `contracts`) and runs one `wio check <topics...>` invocation per root
+  (preferring `<root>/.venv/bin/wio` and falling back to `uv run wio`), so
+  multi-topic edits load the config once. The check reads the whole tree and is
+  given no file names, because a duplicate id, a cycle, and a dependency span
+  files, so an edit of one contract or rule can break another. The hook reports
+  an error only (`returncode == 1` exits `2` with diagnostics on standard error
+  for Claude Code and Codex): a warning or a note is one `wio check` away. A
+  check that exits with anything other than `1`, such as `2` when
+  `.agents/wio/config.toml` is missing or unreadable, is silent and does not
+  block the edit. A project that has `wio` on its `PATH` can run `wio check`
+  when `wio` is on `PATH` instead of `uv run wio check`, and another harness
+  does the same with its own hook.
+- **When a commit changes workflow files.** The `wio-check` hook of
+  [`prek.toml`](../prek.toml) runs `uv run wio check` (with `UV_NO_SYNC = "1"`,
+  `UV_OFFLINE = "1"`, and `pass_filenames = false`) whenever any staged file
+  matches `.agents/wio/` (`config.toml`, `wio.lock`, `rules/`, `templates/`, or
+  `works/`) or `.agents/skills/`. It is passed no file names, and does not run
+  for a commit that changes none of those paths. A commit that only deletes a
+  Work does not run the hook, because `prek` passes only files that exist, and
+  abandoning or retiring a Work also edits dependents or tracked files when
+  needed.

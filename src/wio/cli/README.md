@@ -15,6 +15,11 @@ by adding an entry made with `component_entry`, and nothing else.
 - `wio.cli` keeps a [null adapter](null.py) for a test that needs no side
   effect: `NoEvents` drops the events of a review. The command records reviews
   through the [log sink](../log/README.md#appending-an-event).
+- `wio check` adapts all five sibling validators (`wio.config`, `wio.templates`,
+  `wio.contracts` with `RetiredDeliveryChecker`, `wio.rules`, and `wio.lock`)
+  into [`CheckCommand`](../check/README.md) using `_FixedSettings` in
+  [`table.py`](table.py), so the single loaded `Config` is shared without
+  re-reading `.agents/wio/config.toml` and without cross-component imports.
 - `wio context` wires the project's working-tree providers for
   [bundle composition](../context/README.md#bundle-composition).
 - `wio contracts` wires
