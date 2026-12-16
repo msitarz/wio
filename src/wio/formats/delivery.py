@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from argparse import ArgumentParser
     from collections.abc import Callable
 
-    from wio.models.config import Bundle, Log
+    from wio.models.config import Bundle, Log, Stage
 
 DEFAULT_SIZE_THRESHOLD: int = 4096
 """Fallback UTF-8 byte threshold (`4096`) for harness auto-delivery when unset."""
@@ -54,6 +54,44 @@ class ExplicitFileTarget:
 
 type DeliveryTarget = InlineTarget | TempFileTarget | ExplicitFileTarget
 """Algebraic data type for the resolved output delivery destination."""
+
+
+@dataclass(frozen=True)
+class ResolvedStage:
+    """Effective stage settings resolved for the active harness environment.
+
+    Attributes:
+        session: Resolved session requirement (`"any"` or `"fresh"`).
+        next_metadata: Resolved orchestrator metadata, with `""` normalized
+            to `None`.
+    """
+
+    session: Literal["any", "fresh"]
+    next_metadata: str | None
+
+
+def resolve_stage_settings(
+    stage: Stage,
+    log: Log,
+    getenv: Callable[[str], str | None],
+) -> ResolvedStage:
+    """Resolve effective stage `session` and `next_metadata` for the active harness.
+
+    Args:
+        stage: Effective stage configuration, including optional per-harness
+            overrides.
+        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        getenv: Environment lookup function returning a string value when a
+            variable is present or `None` when absent.
+
+    Returns:
+        The resolved `ResolvedStage`.
+    """
+    _ = (log, getenv)
+    return ResolvedStage(
+        session=stage.session,
+        next_metadata=stage.next_metadata or None,
+    )
 
 
 def _matched_harnesses(

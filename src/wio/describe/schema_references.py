@@ -364,10 +364,10 @@ def _next() -> tuple[ReferenceEntry, ...]:
             "Aggregate empty prints 'No Works are ready.'. Ready blocks show "
             "'stage: <action> / <stage>' with optional '[gate]', '[session: "
             "fresh]', '[judge: human]', 'reason:', optional 'prolog:', "
-            "'command:', and 'follow-up:'. Blocked shows 'status: blocked', "
-            "optional 'blocked by:', 'reason:', and optional 'awaiting ref:'; "
-            "done shows 'status: done' and 'reason:'. Any status may include "
-            "'epilog (<action>, ...):'.",
+            "optional 'next metadata:', 'command:', and 'follow-up:'. Blocked "
+            "shows 'status: blocked', optional 'blocked by:', 'reason:', and "
+            "optional 'awaiting ref:'; done shows 'status: done' and 'reason:'. "
+            "Any status may include 'epilog (<action>, ...):'.",
         ),
         _entry(
             "--json NextStep keys",
@@ -375,7 +375,8 @@ def _next() -> tuple[ReferenceEntry, ...]:
             "reason, blocked_by, command, follow_up",
             "wio next --json emits a single-line JSON array ([] when empty); "
             "wio next <work> --json emits one NextStep object. Optional keys "
-            "prolog, epilogs, and completion_blockers appear when present.",
+            "prolog, epilogs, completion_blockers, and next_metadata appear "
+            "when present.",
         ),
     )
 

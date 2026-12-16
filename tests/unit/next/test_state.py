@@ -334,3 +334,28 @@ def test_blocking_on_dependencies_children_and_cycles() -> None:
         "blocked",
         ("cyc001",),
     )
+
+
+def test_evaluate_next_attaches_stage_next_metadata_and_normalizes_empty() -> None:
+    """AC-4 wiring: `evaluate_next` resolves `next_metadata` and clears `""`."""
+    # Given ready Works whose stages set non-empty and empty next_metadata
+    cfg = Config(
+        actions=freeze({"deliver": Action(description="Deliver")}),
+        stages=freeze(
+            {
+                "present": Stage(goal="Present.", next_metadata="model=flash"),
+                "cleared": Stage(goal="Cleared.", next_metadata=""),
+            }
+        ),
+    )
+    works = (
+        WorkSummary("aaa111", "Present", None, (), freeze({"deliver": ("present",)})),
+        WorkSummary("bbb222", "Cleared", None, (), freeze({"deliver": ("cleared",)})),
+    )
+
+    # When evaluate_next runs
+    steps = {step.work_id: step for step in evaluate_next(works, (), cfg)}
+
+    # Then non-empty metadata is attached and empty string normalizes to None
+    assert steps["aaa111"].next_metadata == "model=flash"
+    assert steps["bbb222"].next_metadata is None

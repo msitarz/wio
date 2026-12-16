@@ -359,6 +359,23 @@ def test_composition_reads_wio_auto_from_wired_environment() -> None:
     assert environment.reads == ["WIO_AUTO"]
 
 
+def test_composition_resolves_stage_without_emitting_next_metadata() -> None:
+    """AC-5 wiring: `Composition.compose` omits `next_metadata` and `continuable`."""
+    # Given a stage setting next_metadata and an environment port
+    stage = Stage(goal="Review.", session="fresh", next_metadata="model=luna")
+    environment = FakeEnvironment(Path(), {})
+    composer = _wire(SelectionFake({}), stage, environment=environment)
+
+    # When the bundle is composed
+    bundle = composer.compose("k3m9xq", "deliver", "review")
+
+    # Then header prints session: fresh and omits next_metadata and continuable wording
+    assert "session: fresh" in bundle.text.splitlines()
+    assert "model=luna" not in bundle.text
+    assert "next_metadata" not in bundle.text
+    assert "do not continue it" not in bundle.text
+
+
 @pytest.mark.skip(
     reason=(
         "Pending wiring/implementation of Composition stage harness resolution "

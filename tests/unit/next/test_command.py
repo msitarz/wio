@@ -107,6 +107,37 @@ def test_command_reads_wio_auto_from_wired_environment() -> None:
     assert environment.reads == ["WIO_AUTO"]
 
 
+def test_command_wires_stage_next_metadata_into_json_output() -> None:
+    """AC-4 wiring: `NextCommand` flows stage `next_metadata` through evaluation."""
+    # Given a ready stage with stage-level next_metadata
+    config = Config(
+        actions=freeze({"define": Action(description="Define")}),
+        stages=freeze(
+            {
+                "define": Stage(
+                    goal="Define",
+                    session="fresh",
+                    next_metadata="model=flash",
+                )
+            }
+        ),
+    )
+    work = WorkSummary("aaa111", "Title", None, (), freeze({"define": ("define",)}))
+    cmd = NextCommand(_FakeSettings(config), _FakeHistory(), _FakeWorks((work,)))
+    stdio = _FakeStdio()
+
+    # When `wio next --json` runs without an environment port
+    code = cmd.run(Namespace(work=None, json=True), stdio)
+
+    # Then JSON emits session and next_metadata with no harness key
+    assert code == 0
+    assert isinstance(stdio.stdout, StringIO)
+    (item,) = json.loads(stdio.stdout.getvalue())
+    assert item["session"] == "fresh"
+    assert item["next_metadata"] == "model=flash"
+    assert "harness" not in item
+
+
 @pytest.mark.skip(
     reason=(
         "Pending wiring/implementation of NextCommand environment resolution (xk2n8n)."

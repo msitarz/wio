@@ -67,8 +67,14 @@ class NextCommand:
         config = self.settings.load()
         snapshots = RevisionSnapshots(self.history, config.trailers.reader)
         records = snapshots.head()
+        getenv = self.environment.get if self.environment is not None else None
         steps = evaluate_next(
-            self.works.load(), records, config, auto=auto, snapshots=snapshots
+            self.works.load(),
+            records,
+            config,
+            auto=auto,
+            snapshots=snapshots,
+            getenv=getenv,
         )
         work_id: str | None = args.work
         as_json: bool = args.json

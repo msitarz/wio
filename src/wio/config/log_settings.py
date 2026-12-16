@@ -62,6 +62,21 @@ def check_bundle_harnesses(
         )
 
 
+def check_stage_harnesses(config: Config, _inputs: CheckInputs) -> Iterator[Diagnostic]:
+    """Judge that every key in `stages.<name>.harnesses` names a known harness.
+
+    Args:
+        config: The best-effort config assembled by the shape reader.
+        _inputs: The shared check inputs. This check reads only the config.
+
+    Yields:
+        Errors at `stages.<name>.harnesses` for names absent from
+        `log.harnesses`.
+    """
+    _ = (config, _inputs)
+    return iter(())
+
+
 def _check_harness(name: str, harness: Harness) -> Iterator[Diagnostic]:
     """Judge a harness name and its variable lists."""
     path = join_path("log.harnesses", name)

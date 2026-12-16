@@ -194,6 +194,26 @@ def test_resolve_delivery_target_handles_flags_and_auto_threshold() -> None:
     )
 
 
+def test_resolve_stage_settings_returns_stage_defaults_and_normalizes_empty() -> None:
+    """AC-3 wiring: `resolve_stage_settings` returns defaults and clears `""`."""
+    # Given stages with non-empty and empty-string next_metadata
+    from wio.formats.delivery import ResolvedStage, resolve_stage_settings
+    from wio.models.config import Stage
+
+    defaulted = Stage(goal="Review.", session="fresh", next_metadata="model=flash")
+    cleared = Stage(goal="Review.", session="any", next_metadata="")
+
+    # When stage settings resolve without harness matches
+    resolved_default = resolve_stage_settings(defaulted, Log(), {}.get)
+    resolved_cleared = resolve_stage_settings(cleared, Log(), {}.get)
+
+    # Then stage defaults pass through and empty string normalizes to None
+    assert resolved_default == ResolvedStage(
+        session="fresh", next_metadata="model=flash"
+    )
+    assert resolved_cleared == ResolvedStage(session="any", next_metadata=None)
+
+
 @pytest.mark.skip(reason="Pending implementation of resolve_stage_settings (xk2n8n).")
 def test_resolve_stage_settings_single_harness_override() -> None:
     """AC-3 stub: single matched harness overrides stage session and metadata."""

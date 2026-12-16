@@ -109,6 +109,7 @@ def test_next_description_matches_live_next_step_json_and_text_fields() -> None:
         completion_blockers=(
             CompletionBlocker("bbb222", "deliver", "refs/heads/main", "awaiting_ref"),
         ),
+        next_metadata="model=flash",
     )
     live_json_keys = tuple(json.loads(render_step(sample, as_json=True)).keys())
     empty_text = render_steps((), as_json=False).strip()
@@ -116,6 +117,7 @@ def test_next_description_matches_live_next_step_json_and_text_fields() -> None:
         empty_text,
         "stage:",
         "reason:",
+        "next metadata:",
         "command:",
         "follow-up:",
         "status: blocked",

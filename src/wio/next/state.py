@@ -5,11 +5,12 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
 from wio.formats.after_ref import SameWorkRef, ScopedRef, parse_after_ref
+from wio.formats.delivery import resolve_stage_settings
 from wio.formats.schema import DEPENDENCIES_ACTION_PREFIX, DESCENDANTS_ACTION_PREFIX
 from wio.next.history import EffectiveRecord
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
     from wio.models.config import Config, Stage
     from wio.next.completion import RevisionSnapshots
@@ -100,6 +101,8 @@ class NextStep:
             stage that would finish its action upon success.
         completion_blockers: Sorted tuple of unsatisfied completion-ref
             prerequisites when `status == "blocked"`, empty otherwise.
+        next_metadata: Free-form orchestrator metadata resolved for the active
+            harness, or `None` when unset or cleared.
     """
 
     work_id: str
@@ -115,6 +118,7 @@ class NextStep:
     prolog: str | None = None
     epilogs: tuple[ActionEpilog, ...] = ()
     completion_blockers: tuple[CompletionBlocker, ...] = ()
+    next_metadata: str | None = None
 
 
 @dataclass(frozen=True)
@@ -147,6 +151,7 @@ def evaluate_next(
     *,
     auto: bool = False,
     snapshots: RevisionSnapshots | None = None,
+    getenv: Callable[[str], str | None] | None = None,
 ) -> tuple[NextStep, ...]:
     """Evaluate the next action, stage, and readiness for every active Work.
 
@@ -168,6 +173,8 @@ def evaluate_next(
             bypassing agent-judged gates or explicit non-`pass` records.
         snapshots: Optional per-invocation revision snapshots for verifying
             configured `completion_ref` prerequisites.
+        getenv: Optional environment lookup used to resolve per-harness stage
+            `session` and `next_metadata` overrides.
 
     Returns:
         One `NextStep` per Work in `works`, sorted deterministically by
@@ -192,6 +199,7 @@ def evaluate_next(
             config,
             snapshots=snapshots,
             auto=auto,
+            getenv=getenv,
         )
         for work in ordered
     )
@@ -752,6 +760,7 @@ def _build_next_step(
     *,
     snapshots: RevisionSnapshots | None = None,
     auto: bool = False,
+    getenv: Callable[[str], str | None] | None = None,
 ) -> NextStep:
     """Apply blocking rules and attach stage metadata to produce a `NextStep`.
 
@@ -762,6 +771,7 @@ def _build_next_step(
         config: Project configuration.
         snapshots: Optional revision snapshots for completion-ref checks.
         auto: Whether unconfirmed human gates are bypassed.
+        getenv: Optional environment lookup for per-harness stage resolution.
 
     Returns:
         The final `NextStep` for `raw.work`.
@@ -772,7 +782,7 @@ def _build_next_step(
     blockers = _blocking_ids(raw, raw_by_id, descendants_by_work, config)
     ref_blockers, scoped_ref_ids = _after_completion_blockers(raw, ctx)
     all_blocked_by = tuple(sorted({*blockers, *scoped_ref_ids}))
-    gate, session, judge = _stage_metadata(raw.stage, config)
+    gate, session, judge, next_metadata = _stage_metadata(raw.stage, config, getenv)
     status: WorkStatus = "blocked" if (all_blocked_by or ref_blockers) else "ready"
     reason = (
         _blocked_reason(all_blocked_by, ref_blockers)
@@ -797,6 +807,7 @@ def _build_next_step(
         blocked_by=all_blocked_by,
         prolog=action.prolog if action is not None else None,
         completion_blockers=ref_blockers,
+        next_metadata=next_metadata,
     )
 
 
@@ -998,19 +1009,31 @@ def _blocking_ids(
     return tuple(sorted(blockers))
 
 
+def _absent_env(_name: str) -> None:
+    """Return `None` when no environment lookup was supplied."""
+    return
+
+
 def _stage_metadata(
     stage_name: str | None,
     config: Config,
+    getenv: Callable[[str], str | None] | None = None,
 ) -> tuple[
-    bool | None, Literal["any", "fresh"] | None, Literal["agent", "human"] | None
+    bool | None,
+    Literal["any", "fresh"] | None,
+    Literal["agent", "human"] | None,
+    str | None,
 ]:
-    """Resolve `(gate, session, judge)` for `stage_name` from `config`."""
+    """Resolve `(gate, session, judge, next_metadata)` for `stage_name`."""
     if stage_name is None:
-        return (None, None, None)
+        return (None, None, None, None)
     stage_cfg = config.stages.get(stage_name)
     if stage_cfg is None:
-        return (False, "any", None)
+        return (False, "any", None, None)
     judge: Literal["agent", "human"] | None = (
         ("human" if stage_cfg.judge == "human" else "agent") if stage_cfg.gate else None
     )
-    return (stage_cfg.gate, stage_cfg.session, judge)
+    resolved = resolve_stage_settings(
+        stage_cfg, config.log, getenv if getenv is not None else _absent_env
+    )
+    return (stage_cfg.gate, resolved.session, judge, resolved.next_metadata)

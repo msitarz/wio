@@ -5,20 +5,21 @@ The caller supplies the repository services and checks the request before
 composition.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from wio.context import assembly, guidance, heading, identity, section
 from wio.env import auto_mode
 from wio.errors import WioError
 from wio.formats import rule_hash
+from wio.formats.delivery import resolve_stage_settings
 from wio.models.bundle import CompiledBundle
 
 if TYPE_CHECKING:
     from wio.context.ports import Contracts, RuleSelection, SkillLookup, Topics
     from wio.env.ports import Environment
     from wio.io.ports import FileSystem, Repository
-    from wio.models.config import Config
+    from wio.models.config import Config, Stage
     from wio.models.rules import Selection
     from wio.models.skill import FoundSkill
     from wio.ports import Settings
@@ -73,7 +74,7 @@ class Composition:
         view = self.contracts.view(resolved)
         selection = self.selection.select(resolved, stage)
         config = self.settings.load()
-        stage_settings = config.stages[stage]
+        stage_settings = self._effective_stage(config, stage)
         settings = _BundleSettings(config)
         name = stage_settings.skill
         skill = self._find_skill(name)
@@ -118,6 +119,14 @@ class Composition:
             body_size,
             self._rule_hashes(selection, rules.codes),
         )
+
+    def _effective_stage(self, config: Config, stage_name: str) -> Stage:
+        """Resolve per-harness `session` onto the configured stage."""
+        stage = config.stages[stage_name]
+        if self.environment is None:
+            return stage
+        resolved = resolve_stage_settings(stage, config.log, self.environment.get)
+        return replace(stage, session=resolved.session)
 
     def _find_skill(self, name: str | None) -> FoundSkill | None:
         """Find the configured skill or refuse with its name."""

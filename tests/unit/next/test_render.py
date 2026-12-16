@@ -172,3 +172,25 @@ def test_render_pure_human_gate_advises_driver_confirmation_in_current_session()
     assert item["judge"] == "human"
     assert "human driver" in item["follow_up"]
     assert "fresh" not in item["follow_up"]
+
+
+def test_render_step_includes_next_metadata_when_present_and_omits_when_none() -> None:
+    """AC-4 wiring: text and JSON render `next_metadata` only when present."""
+    # Given a ready step with next_metadata and another without it
+    from dataclasses import replace
+
+    with_meta = replace(_ready_step("aaa111"), next_metadata="model=flash; read-only")
+    without_meta = _ready_step("bbb222")
+
+    # When rendered as text and JSON
+    text_with = render_step(with_meta)
+    text_without = render_step(without_meta)
+    json_with = json.loads(render_step(with_meta, as_json=True))
+    json_without = json.loads(render_step(without_meta, as_json=True))
+
+    # Then next metadata appears in text/JSON only when non-None and no harness key
+    assert "  next metadata: model=flash; read-only" in text_with.splitlines()
+    assert "next metadata:" not in text_without
+    assert json_with["next_metadata"] == "model=flash; read-only"
+    assert "next_metadata" not in json_without
+    assert "harness" not in json_with
