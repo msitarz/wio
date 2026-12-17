@@ -19,6 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 POST_EDIT_SCRIPT = ROOT / "scripts" / "post_edit_hook.py"
 """The shared post-edit hook script used by Claude Code, Codex, and Antigravity."""
+POST_EDIT_CHECKS = ROOT / "scripts" / "post_edit" / "checks.py"
+"""The `wio` and per-file check module invoked by `POST_EDIT_SCRIPT`."""
 FAKE_UV = """#!/bin/sh
 # A stand-in for `uv run wio <check>`: prints a message, exits as told.
 [ "$*" = "run wio $FAKE_CHECK" ] || exit 70
@@ -72,7 +74,7 @@ def find_hook(check: str) -> dict[str, object]:
     matcher, hook = found[0]
     assert set(matcher.split("|")) == {"Edit", "Write", "MultiEdit", "Bash"}
     topic = check.removeprefix("uv run wio ").removesuffix(" check")
-    script = POST_EDIT_SCRIPT.read_text()
+    script = POST_EDIT_CHECKS.read_text()
     assert f'"{topic}"' in script
     assert "def run_wio_check(" in script
     return hook

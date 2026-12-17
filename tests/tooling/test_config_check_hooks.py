@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from tests.tooling.hooks import (
-    POST_EDIT_SCRIPT,
+    POST_EDIT_CHECKS,
     ROOT,
     find_hook,
     run_hook,
@@ -56,8 +56,8 @@ def test_prek_runs_the_check_when_only_the_config_changes() -> None:
 
 def test_claude_settings_run_the_check_beside_the_formatter() -> None:
     """AC-3: one `PostToolUse` hook runs `uv run wio config check` and `ruff format`."""
-    # Given `.claude/settings.json` and the shared post-edit script
-    script = POST_EDIT_SCRIPT.read_text()
+    # Given `.claude/settings.json` and the shared post-edit checks module
+    script = POST_EDIT_CHECKS.read_text()
 
     # When its `PostToolUse` hook is read
     hook = _hook()
