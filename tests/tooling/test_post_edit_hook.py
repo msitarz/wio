@@ -1569,7 +1569,7 @@ def test_real_git_worktree_make_install_and_injection_remediation(
     wt_hooks.mkdir(parents=True, exist_ok=True)
     wt_prek = wt_checkout / ".venv" / "bin" / "prek"
     wt_prek.parent.mkdir(parents=True, exist_ok=True)
-    wt_prek.symlink_to(prek_bin)
+    shutil.copy2(prek_bin, wt_prek)
     git(sandbox, "config", "extensions.worktreeConfig", "true", check=True)
     subprocess.run(
         [
