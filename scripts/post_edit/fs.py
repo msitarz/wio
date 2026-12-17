@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Atomic, symlink-safe, and permission-resilient filesystem helpers."""
 
-import shutil
+import os
 import stat
-import tempfile
 from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -108,6 +107,8 @@ def remove_unexpected_path(path: Path) -> None:
     if path.is_symlink() or not path.is_dir():
         safe_unlink(path)
         return
+    import shutil
+
     try:
         shutil.rmtree(path, onexc=_rmtree_recover)
     except PermissionError:
@@ -122,6 +123,8 @@ def _write_temp_and_replace(path: Path, content: str) -> None:
         path: Destination file path.
         content: UTF-8 text to write.
     """
+    import tempfile
+
     tmp_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -154,21 +157,26 @@ def atomic_write_text(path: Path, content: str) -> None:
         _write_temp_and_replace(path, content)
 
 
-def safe_iterdir(directory: Path) -> list[Path]:
-    """List sorted children of `directory`, recovering from `chmod 000` if needed.
+def safe_scandir(directory: Path) -> list[os.DirEntry[str]]:
+    """Scan sorted `DirEntry` children of `directory`, recovering from `chmod 000`.
+
+    Uses `os.scandir` so callers can inspect `is_symlink()` and `is_dir()`
+    without extra `lstat` syscalls on platforms providing `d_type`.
 
     Args:
         directory: Non-symlink directory to enumerate.
 
     Returns:
-        Sorted child paths, or `[]` if unreadable after recovery.
+        Sorted `os.DirEntry` items, or `[]` if unreadable after recovery.
     """
     try:
-        return sorted(directory.iterdir())
+        with os.scandir(directory) as it:
+            return sorted(it, key=lambda e: e.name)
     except PermissionError:
         make_owner_writable(directory, is_dir=True)
         try:
-            return sorted(directory.iterdir())
+            with os.scandir(directory) as it:
+                return sorted(it, key=lambda e: e.name)
         except OSError:
             return []
     except OSError:

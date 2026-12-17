@@ -3,7 +3,6 @@
 
 import json
 import re
-import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -260,6 +259,8 @@ def _read_redirect_target(command: str, start: int) -> str:
     tail = command[start:].lstrip(" \t")
     if not tail or tail[0] == "&":
         return ""
+    import shlex
+
     lexer = shlex.shlex(tail, posix=True, punctuation_chars=";|&()<>")
     lexer.whitespace_split = True
     try:
@@ -328,6 +329,8 @@ def _split_shell_words(command: str) -> list[str]:
     Returns:
         List of shell word tokens.
     """
+    import shlex
+
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";|&()<>")
     lexer.whitespace_split = True
     try:
