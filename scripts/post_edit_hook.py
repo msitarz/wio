@@ -19,8 +19,10 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import tokenize
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
@@ -81,11 +83,29 @@ _GIT_KEY_CHARS = frozenset(
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 )
 _GIT_BOOL_VALUES = frozenset({"true", "false", "yes", "no", "on", "off", "1", "0"})
+_GIT_AUTOCRLF_VALUES = frozenset({"true", "false", "input"})
+_GIT_GPG_FORMAT_VALUES = frozenset({"openpgp", "x509", "ssh"})
+_GIT_REPO_FORMAT_VERSIONS = frozenset({"0", "1"})
 _GIT_BRANCH_REBASE_VALUES = frozenset({"true", "false", "merges", "interactive"})
 _GIT_ESCAPES = {"n": "\n", "t": "\t", "b": "\b", '"': '"', "\\": "\\"}
+_GIT_SAFE_NAME_RE = re.compile(r"\A[A-Za-z0-9._-]+\Z")
+_GIT_SAFE_BRANCH_SUB_RE = re.compile(r"\A[A-Za-z0-9._/-]+\Z")
 _GIT_SAFE_REF_RE = re.compile(r"\A[A-Za-z0-9_.*:/-]+\Z")
 _GIT_SAFE_REFSPEC_RE = re.compile(r"\A\+?[A-Za-z0-9_.*:/-]+\Z")
 _GIT_SAFE_REMOTE_PREFIXES = ("https://", "http://", "ssh://", "git://", "git@")
+_GIT_MAIN_CORE_BOOL_KEYS = frozenset(
+    {
+        "filemode",
+        "bare",
+        "logallrefupdates",
+        "ignorecase",
+        "precomposeunicode",
+        "sparsecheckout",
+        "sparsecheckoutcone",
+    }
+)
+_GIT_NESTED_DISALLOWED_NAMES = frozenset({"config.worktree", "commondir", "hooks"})
+_GIT_SAMPLE_HOOK_RE = re.compile(r"\A[A-Za-z0-9_-]+\.sample\Z")
 _PREK_HOOK_NAMES = frozenset({"pre-commit", "commit-msg"})
 _PREK_HOOK_RE = re.compile(
     r"\A#!/bin/sh\n"
@@ -575,7 +595,7 @@ def _git_changed_checkable_paths(repo_root: Path, runner: Runner) -> tuple[str, 
     """
     if runner(["git", "rev-parse", "--is-inside-work-tree"], repo_root).returncode != 0:
         return ()
-    diff = runner(["git", "diff", "--name-only"], repo_root)
+    diff = runner(["git", "diff", "--name-only", "--no-ext-diff"], repo_root)
     untracked = runner(["git", "ls-files", "--others", "--exclude-standard"], repo_root)
     rel_paths = dict.fromkeys(
         line.strip()
@@ -698,7 +718,10 @@ def _added_lines_for_file(
     )
     if tracked.returncode != 0:
         return None
-    diff = runner(["git", "diff", "-U0", "HEAD", "--", str(file_path)], repo_root)
+    diff = runner(
+        ["git", "diff", "-U0", "--no-ext-diff", "HEAD", "--", str(file_path)],
+        repo_root,
+    )
     return parse_added_line_numbers(diff.stdout)
 
 
@@ -1197,21 +1220,23 @@ def process_payload(
     Returns:
         `(exit_code, stdout, stderr)` response for the harness.
     """
+    guard_errors = validate_repo_git_worktrees(repo_root)
     raw_paths = extract_edit_paths(payload) or extract_shell_edit_paths(
         payload, repo_root, runner
     )
     normalized = tuple(_normalize_path(p, mode, repo_root) for p in raw_paths)
-    errors = [
+    extra_guard = validate_repo_git_worktrees(repo_root, normalized, skip_primary=True)
+    errors = [*guard_errors, *extra_guard]
+    errors.extend(
         msg
         for raw in normalized
         for msg in _check_edited_file(Path(raw), repo_root, runner)
-    ]
+    )
     errors.extend(
         msg
         for check_root, topics in _wio_check_targets(normalized, repo_root)
         if (msg := run_wio_check(topics, check_root, repo_root, runner)) is not None
     )
-    errors.extend(validate_repo_git_worktrees(repo_root, normalized))
     return format_response(mode, errors)
 
 
@@ -1288,6 +1313,19 @@ def _consume_eol(text: str, pos: int) -> int:
     raise ValueError(msg)
 
 
+def _is_control_char(ch: str) -> bool:
+    """Tell whether `ch` is an ASCII control character or DEL.
+
+    Args:
+        ch: Single character string.
+
+    Returns:
+        `True` for code points `< 32` or `127`.
+    """
+    code = ord(ch)
+    return code < 32 or code == 127
+
+
 def _subsection_escape(text: str, pos: int) -> tuple[str, int]:
     """Decode one backslash escape inside a double-quoted git subsection.
 
@@ -1299,10 +1337,10 @@ def _subsection_escape(text: str, pos: int) -> tuple[str, int]:
         `(decoded_char, next_offset)`.
 
     Raises:
-        ValueError: When the escape reaches EOF or a newline.
+        ValueError: When the escape reaches EOF or yields a control character.
     """
     nxt = pos + 1
-    if nxt >= len(text) or text[nxt] == "\n":
+    if nxt >= len(text) or _is_control_char(text[nxt]):
         msg = "invalid escape in subsection"
         raise ValueError(msg)
     return text[nxt], nxt + 1
@@ -1319,7 +1357,7 @@ def _parse_git_subsection(text: str, pos: int) -> tuple[str, int]:
         Decoded `(subsection, next_offset)` tuple.
 
     Raises:
-        ValueError: On unclosed quotes, raw newlines, or bad escapes.
+        ValueError: On unclosed quotes, control characters, or bad escapes.
     """
     pos += 1
     chars: list[str] = []
@@ -1327,8 +1365,8 @@ def _parse_git_subsection(text: str, pos: int) -> tuple[str, int]:
         ch = text[pos]
         if ch == '"':
             return "".join(chars), pos + 1
-        if ch == "\n":
-            msg = "newline in subsection"
+        if _is_control_char(ch):
+            msg = "control character in subsection"
             raise ValueError(msg)
         if ch == "\\":
             escaped, pos = _subsection_escape(text, pos)
@@ -1353,16 +1391,19 @@ def _parse_git_section(text: str, pos: int) -> tuple[str, str | None, int]:
     Raises:
         ValueError: When the section header syntax is invalid.
     """
-    pos = _skip_horiz_ws(text, pos + 1)
-    start = pos
+    start = pos + 1
+    pos = start
     while pos < len(text) and text[pos] in _GIT_SECTION_CHARS:
         pos += 1
     raw = text[start:pos]
     if not raw:
         msg = "empty section header"
         raise ValueError(msg)
+    ws_start = pos
     pos = _skip_horiz_ws(text, pos)
-    section, subsection, pos = _finish_section_header(text, pos, raw)
+    section, subsection, pos = _finish_section_header(
+        text, pos, raw, had_ws=pos > ws_start
+    )
     if pos >= len(text) or text[pos] != "]":
         msg = "unclosed section header"
         raise ValueError(msg)
@@ -1370,7 +1411,7 @@ def _parse_git_section(text: str, pos: int) -> tuple[str, str | None, int]:
 
 
 def _finish_section_header(
-    text: str, pos: int, raw: str
+    text: str, pos: int, raw: str, *, had_ws: bool
 ) -> tuple[str, str | None, int]:
     """Resolve optional subsection forms following a section identifier.
 
@@ -1378,23 +1419,27 @@ def _finish_section_header(
         text: Raw git config text.
         pos: Offset after the unquoted section token and whitespace.
         raw: Unquoted section token possibly containing deprecated `.`.
+        had_ws: Whether horizontal whitespace separated `raw` from `pos`.
 
     Returns:
         `(section, subsection, offset_at_closing_bracket)`.
 
     Raises:
-        ValueError: When deprecated dot syntax mixes with quoted subsections.
+        ValueError: On mixed subsection syntax or invalid header whitespace.
     """
-    if "." in raw:
-        if pos < len(text) and text[pos] == '"':
-            msg = "mixed subsection syntax"
+    has_quote = pos < len(text) and text[pos] == '"'
+    match ("." in raw, has_quote, had_ws):
+        case (True, False, False):
+            sec, sub = raw.split(".", 1)
+            return sec.lower(), sub.lower(), pos
+        case (False, True, True):
+            sub, pos = _parse_git_subsection(text, pos)
+            return raw.lower(), sub, pos
+        case (False, False, False):
+            return raw.lower(), None, pos
+        case _:
+            msg = "invalid section header syntax"
             raise ValueError(msg)
-        sec, sub = raw.split(".", 1)
-        return sec.lower(), sub.lower(), pos
-    if pos < len(text) and text[pos] == '"':
-        sub, pos = _parse_git_subsection(text, pos)
-        return raw.lower(), sub, _skip_horiz_ws(text, pos)
-    return raw.lower(), None, pos
 
 
 def _parse_git_key(text: str, pos: int) -> tuple[str, int]:
@@ -1600,6 +1645,9 @@ def parse_git_config(text: str) -> tuple[list[GitConfigEntry], str | None]:
     Returns:
         `(entries, parse_error)` where `parse_error` is `None` when clean.
     """
+    if "\x00" in text:
+        return [], "NUL byte in config"
+    text = text.removeprefix("\ufeff")
     entries: list[GitConfigEntry] = []
     section: str | None = None
     subsection: str | None = None
@@ -1628,18 +1676,60 @@ def _is_plain_text_value(value: str | None) -> bool:
     return (
         bool(value)
         and value is not None
-        and not any(ord(c) < 32 or ord(c) == 127 for c in value)
+        and not any(_is_control_char(c) for c in value)
     )
 
 
+def _is_git_bool_value(value: str | None) -> bool:
+    """Tell whether `value` is a valid git boolean literal or bare key.
+
+    Args:
+        value: Decoded config entry value or `None`.
+
+    Returns:
+        `True` for `None` or git boolean spellings.
+    """
+    return value is None or value.lower() in _GIT_BOOL_VALUES
+
+
+def _is_safe_name(value: str | None) -> bool:
+    """Tell whether `value` is a safe remote or identifier name without slashes.
+
+    Args:
+        value: Decoded config identifier.
+
+    Returns:
+        `True` when `value` contains only `[A-Za-z0-9._-]` without leading `-`.
+    """
+    return (
+        value is not None
+        and not value.startswith("-")
+        and bool(_GIT_SAFE_NAME_RE.fullmatch(value))
+    )
+
+
+def _is_safe_branch_sub(value: str | None) -> bool:
+    """Tell whether `value` is a safe git branch name without traversal.
+
+    Args:
+        value: Decoded subsection or branch name.
+
+    Returns:
+        `True` when safe for a git branch identifier.
+    """
+    if value is None or value.startswith("-") or ".." in value:
+        return False
+    return bool(_GIT_SAFE_BRANCH_SUB_RE.fullmatch(value))
+
+
 def _is_safe_ref_value(value: str | None) -> bool:
-    """Tell whether `value` is a safe git branch/remote identifier.
+    """Tell whether `value` is a safe git ref identifier.
 
     Args:
         value: Decoded config entry value.
 
     Returns:
-        `True` when `value` contains only safe ref/remote characters.
+        `True` when `value` contains only safe ref characters.
     """
     return (
         value is not None
@@ -1660,69 +1750,205 @@ def _is_safe_remote_url(value: str | None) -> bool:
     return (
         value is not None
         and value.startswith(_GIT_SAFE_REMOTE_PREFIXES)
-        and not any(c.isspace() or ord(c) < 32 for c in value)
+        and not any(c.isspace() or _is_control_char(c) for c in value)
     )
 
 
+def _has_no_symlink_tail(path: Path, depth: int) -> bool:
+    """Check that `path` and its `depth - 1` nearest parents are not symlinks.
+
+    Args:
+        path: Target path to inspect.
+        depth: Number of trailing path components to verify.
+
+    Returns:
+        `True` when none of the checked components is a symlink.
+    """
+    cur = path
+    for _ in range(depth):
+        if cur.is_symlink():
+            return False
+        cur = cur.parent
+    return True
+
+
 def _is_valid_hooks_path(
-    value: str | None, wt_checkout: Path, expected_hooks: Path
+    value: str | None, repo_base: Path, expected_hooks: Path
 ) -> bool:
-    """Verify `core.hooksPath` resolves strictly to `expected_hooks`.
+    """Verify `core.hooksPath` is an exact canonical absolute path to `expected_hooks`.
+
+    Rejects relative paths, `~` tilde paths, `..` traversal, and symlinks inside
+    the repository so `git` cannot diverge from the validated hooks directory.
 
     Args:
         value: Decoded `core.hooksPath` value.
-        wt_checkout: Worktree checkout directory used for relative paths.
-        expected_hooks: Expected real hooks directory for this worktree.
+        repo_base: Resolved main repository checkout directory.
+        expected_hooks: Expected real hooks directory for this config file.
 
     Returns:
-        `True` when `value` resolves cleanly to `expected_hooks`.
+        `True` when `value` canonically names `expected_hooks`.
     """
     if not _is_plain_text_value(value) or expected_hooks.is_symlink():
         return False
     assert value is not None
     raw = Path(value)
-    candidate = raw if raw.is_absolute() else wt_checkout / raw
+    if value.startswith("~") or not raw.is_absolute() or ".." in raw.parts:
+        return False
     try:
-        return candidate.resolve() == expected_hooks.resolve()
-    except OSError:
+        resolved_expected = expected_hooks.resolve()
+        rel_parts = resolved_expected.relative_to(repo_base.resolve()).parts
+        same_tail = raw.parts[-len(rel_parts) :] == rel_parts
+        return (
+            same_tail
+            and _has_no_symlink_tail(raw, len(rel_parts))
+            and raw.resolve() == resolved_expected
+        )
+    except OSError, ValueError:
         return False
 
 
-def _is_safe_git_config_entry(
-    entry: GitConfigEntry, wt_checkout: Path, expected_hooks: Path
+def _is_safe_worktree_config_entry(
+    entry: GitConfigEntry, repo_base: Path, expected_hooks: Path
 ) -> bool:
-    """Check one parsed `GitConfigEntry` against the worktree allowlist.
+    """Check one parsed `GitConfigEntry` against the tight `config.worktree` allowlist.
 
     Args:
         entry: Parsed config entry.
-        wt_checkout: Trusted checkout directory for relative path resolution.
+        repo_base: Resolved main repository checkout directory.
         expected_hooks: Expected hooks directory for this config file.
 
     Returns:
-        `True` when the entry is allowlisted and its value passes validation.
+        `True` when the entry is allowlisted for `config.worktree`.
     """
     match (entry.section, entry.subsection, entry.key):
         case ("core", None, "hookspath"):
-            return _is_valid_hooks_path(entry.value, wt_checkout, expected_hooks)
-        case ("extensions", None, "worktreeconfig") | (
-            "core",
-            None,
-            "sparsecheckout" | "sparsecheckoutcone",
-        ):
-            return entry.value is None or entry.value.lower() in _GIT_BOOL_VALUES
+            return _is_valid_hooks_path(entry.value, repo_base, expected_hooks)
+        case ("core", None, "sparsecheckout" | "sparsecheckoutcone"):
+            return _is_git_bool_value(entry.value)
         case ("user", None, "name" | "email"):
             return _is_plain_text_value(entry.value)
-        case ("branch", sub, "remote" | "merge" | "pushremote") if sub:
-            return _is_safe_ref_value(entry.value)
-        case ("branch", sub, "rebase") if sub:
+        case _:
+            return False
+
+
+def _is_safe_main_core_entry(
+    entry: GitConfigEntry, repo_base: Path, expected_hooks: Path
+) -> bool:
+    """Validate `[core]` entries permitted in main `.git/config`.
+
+    Args:
+        entry: Parsed `[core]` config entry without subsection.
+        repo_base: Resolved main repository checkout directory.
+        expected_hooks: Expected main `.git/hooks` directory.
+
+    Returns:
+        `True` when the `[core]` entry is allowlisted.
+    """
+    match entry.key:
+        case "hookspath":
+            return _is_valid_hooks_path(entry.value, repo_base, expected_hooks)
+        case "repositoryformatversion":
+            return entry.value in _GIT_REPO_FORMAT_VERSIONS
+        case "autocrlf":
+            return (
+                entry.value is not None and entry.value.lower() in _GIT_AUTOCRLF_VALUES
+            )
+        case key if key in _GIT_MAIN_CORE_BOOL_KEYS:
+            return _is_git_bool_value(entry.value)
+        case _:
+            return False
+
+
+def _is_safe_branch_entry(entry: GitConfigEntry) -> bool:
+    """Validate `[branch "<name>"]` entries permitted in main `.git/config`.
+
+    Args:
+        entry: Parsed `[branch ...]` config entry.
+
+    Returns:
+        `True` when branch subsection and value are allowlisted.
+    """
+    if not _is_safe_branch_sub(entry.subsection):
+        return False
+    match entry.key:
+        case "remote" | "pushremote":
+            return _is_safe_name(entry.value)
+        case "merge":
+            return _is_safe_ref_value(entry.value) and (entry.value or "").startswith(
+                "refs/"
+            )
+        case "rebase":
             return (
                 entry.value is None or entry.value.lower() in _GIT_BRANCH_REBASE_VALUES
             )
-        case ("remote", sub, "url" | "pushurl") if sub:
+        case "gh-merge-base" | "vscode-merge-base":
+            return _is_safe_ref_value(entry.value)
+        case _:
+            return False
+
+
+def _is_safe_remote_entry(entry: GitConfigEntry) -> bool:
+    """Validate `[remote "<name>"]` entries permitted in main `.git/config`.
+
+    Args:
+        entry: Parsed `[remote ...]` config entry.
+
+    Returns:
+        `True` when remote name and value are allowlisted.
+    """
+    if not _is_safe_name(entry.subsection):
+        return False
+    match entry.key:
+        case "url" | "pushurl":
             return _is_safe_remote_url(entry.value)
-        case ("remote", sub, "fetch") if sub:
+        case "fetch":
             return entry.value is not None and bool(
                 _GIT_SAFE_REFSPEC_RE.fullmatch(entry.value)
+            )
+        case "gh-resolved":
+            return _is_safe_ref_value(entry.value)
+        case _:
+            return False
+
+
+def _is_safe_main_config_entry(
+    entry: GitConfigEntry, repo_base: Path, expected_hooks: Path
+) -> bool:
+    """Check one parsed `GitConfigEntry` against the main `.git/config` allowlist.
+
+    Args:
+        entry: Parsed config entry.
+        repo_base: Resolved main repository checkout directory.
+        expected_hooks: Expected main `.git/hooks` directory.
+
+    Returns:
+        `True` when the entry is allowlisted for main `.git/config`.
+    """
+    match (entry.section, entry.subsection, entry.key):
+        case ("core", None, _):
+            return _is_safe_main_core_entry(entry, repo_base, expected_hooks)
+        case ("branch", _, _):
+            return _is_safe_branch_entry(entry)
+        case ("remote", _, _):
+            return _is_safe_remote_entry(entry)
+        case ("extensions", None, "worktreeconfig") | (
+            "commit" | "tag",
+            None,
+            "gpgsign",
+        ):
+            return _is_git_bool_value(entry.value)
+        case ("user", None, "name" | "email" | "signingkey"):
+            return _is_plain_text_value(entry.value)
+        case ("gpg", None, "format"):
+            return (
+                entry.value is not None
+                and entry.value.lower() in _GIT_GPG_FORMAT_VALUES
+            )
+        case ("init", None, "defaultbranch"):
+            return _is_safe_branch_sub(entry.value)
+        case ("pull", None, "rebase"):
+            return (
+                entry.value is None or entry.value.lower() in _GIT_BRANCH_REBASE_VALUES
             )
         case _:
             return False
@@ -1813,6 +2039,51 @@ def _entry_label(entry: GitConfigEntry) -> str:
     return f"{entry.section}.{entry.subsection}.{entry.key}"
 
 
+def _make_owner_writable(path: Path, *, is_dir: bool) -> None:
+    """Ensure owner read/write (and exec for directories) bits on non-symlinks.
+
+    Args:
+        path: Target file or directory path.
+        is_dir: Whether `path` should receive directory traverse (`+x`) bit.
+    """
+    if path.is_symlink():
+        return
+    extra = stat.S_IRWXU if is_dir else stat.S_IRUSR | stat.S_IWUSR
+    with suppress(OSError):
+        path.chmod(path.stat().st_mode | extra)
+
+
+def _safe_unlink(path: Path) -> None:
+    """Unlink `path`, restoring parent directory write bits on `PermissionError`.
+
+    Args:
+        path: File or symlink path to unlink.
+    """
+    try:
+        path.unlink(missing_ok=True)
+    except PermissionError:
+        _make_owner_writable(path.parent, is_dir=True)
+        path.unlink(missing_ok=True)
+
+
+def _rmtree_recover(
+    func: Callable[[str], object], raw_path: str, exc: BaseException
+) -> None:
+    """Restore owner permissions and retry one failed `shutil.rmtree` step.
+
+    Args:
+        func: Filesystem removal callable invoked by `shutil.rmtree`.
+        raw_path: Path string that failed removal.
+        exc: Exception raised by `func`.
+    """
+    if not isinstance(exc, PermissionError):
+        raise exc
+    target = Path(raw_path)
+    _make_owner_writable(target.parent, is_dir=True)
+    _make_owner_writable(target, is_dir=target.is_dir())
+    func(raw_path)
+
+
 def _remove_unexpected_path(path: Path) -> None:
     """Remove a symlink, regular file, or directory safely without following links.
 
@@ -1820,9 +2091,73 @@ def _remove_unexpected_path(path: Path) -> None:
         path: Filesystem path to remove.
     """
     if path.is_symlink() or not path.is_dir():
-        path.unlink()
-    else:
-        shutil.rmtree(path)
+        _safe_unlink(path)
+        return
+    try:
+        shutil.rmtree(path, onexc=_rmtree_recover)
+    except PermissionError:
+        _make_owner_writable(path.parent, is_dir=True)
+        shutil.rmtree(path, onexc=_rmtree_recover)
+
+
+def _atomic_write_text(path: Path, content: str) -> None:
+    """Write `content` atomically to `path` without following symlinks or hard links.
+
+    Args:
+        path: Destination file path.
+        content: UTF-8 text to persist.
+    """
+    try:
+        _write_temp_and_replace(path, content)
+    except PermissionError:
+        _make_owner_writable(path.parent, is_dir=True)
+        _write_temp_and_replace(path, content)
+
+
+def _write_temp_and_replace(path: Path, content: str) -> None:
+    """Create a sibling temp file with `content` and replace `path` atomically.
+
+    Args:
+        path: Destination file path.
+        content: UTF-8 text to write.
+    """
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            handle.write(content)
+        tmp_path.replace(path)
+    except BaseException:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _safe_iterdir(directory: Path) -> list[Path]:
+    """List sorted children of `directory`, recovering from `chmod 000` if needed.
+
+    Args:
+        directory: Non-symlink directory to enumerate.
+
+    Returns:
+        Sorted child paths, or `[]` if unreadable after recovery.
+    """
+    try:
+        return sorted(directory.iterdir())
+    except PermissionError:
+        _make_owner_writable(directory, is_dir=True)
+        try:
+            return sorted(directory.iterdir())
+        except OSError:
+            return []
+    except OSError:
+        return []
 
 
 def _is_real_dir(path: Path) -> bool:
@@ -1849,96 +2184,149 @@ def _is_real_file(path: Path) -> bool:
     return not path.is_symlink() and path.is_file()
 
 
-def _read_regular_utf8(path: Path) -> tuple[str | None, str | None]:
-    """Read a non-symlink regular file as UTF-8, removing it if invalid.
+def _read_bytes_recovering_perms(path: Path) -> bytes:
+    """Read bytes from `path`, restoring owner read bits on `PermissionError`.
+
+    Args:
+        path: Regular non-symlink file path.
+
+    Returns:
+        Raw file bytes.
+    """
+    try:
+        return path.read_bytes()
+    except PermissionError:
+        _make_owner_writable(path, is_dir=False)
+        return path.read_bytes()
+
+
+def _clear_invalid_config(path: Path, *, keep_empty: bool) -> None:
+    """Remove an invalid config path, optionally recreating an empty file.
+
+    Args:
+        path: Invalid config path to remove.
+        keep_empty: Recreate an empty regular file when `True`.
+    """
+    _remove_unexpected_path(path)
+    if keep_empty:
+        _atomic_write_text(path, "")
+
+
+def _read_regular_utf8(
+    path: Path, *, keep_file_on_error: bool = False
+) -> tuple[str | None, str | None]:
+    """Read a non-symlink regular file as UTF-8, remediating it if invalid.
 
     Args:
         path: Candidate file path.
+        keep_file_on_error: When `True`, replace unreadable files with empty text
+            instead of unlinking (used for main `.git/config`).
 
     Returns:
         `(text, None)` when readable, `(None, None)` when absent, or
-        `(None, remediation_notice)` after deleting an invalid entry.
+        `(None, remediation_notice)` after remediating an invalid entry.
     """
     if path.is_symlink() or (path.exists() and not path.is_file()):
-        _remove_unexpected_path(path)
+        _clear_invalid_config(path, keep_empty=keep_file_on_error)
         return None, f"[git-guard] removed non-regular git config: {path}"
     if not path.exists():
         return None, None
     try:
-        return path.read_bytes().decode("utf-8"), None
+        return _read_bytes_recovering_perms(path).decode("utf-8"), None
     except OSError, UnicodeDecodeError:
-        path.unlink(missing_ok=True)
+        _clear_invalid_config(path, keep_empty=keep_file_on_error)
         return None, f"[git-guard] removed unreadable git config: {path}"
 
 
 def _partition_git_entries(
-    entries: Sequence[GitConfigEntry], wt_checkout: Path, expected_hooks: Path
+    entries: Sequence[GitConfigEntry],
+    repo_base: Path,
+    expected_hooks: Path,
+    *,
+    is_main_config: bool = False,
 ) -> tuple[list[GitConfigEntry], list[str]]:
     """Split parsed git config entries into allowlisted and rejected lists.
 
     Args:
         entries: Parsed `GitConfigEntry` items.
-        wt_checkout: Trusted checkout directory for relative path resolution.
+        repo_base: Resolved main repository checkout directory.
         expected_hooks: Expected hooks directory for `core.hooksPath`.
+        is_main_config: Whether to validate against the main `.git/config`
+            allowlist rather than the tighter `config.worktree` allowlist.
 
     Returns:
         `(kept_entries, rejected_labels)`.
     """
+    checker = (
+        _is_safe_main_config_entry if is_main_config else _is_safe_worktree_config_entry
+    )
     kept: list[GitConfigEntry] = []
     rejected: list[str] = []
     for entry in entries:
-        if _is_safe_git_config_entry(entry, wt_checkout, expected_hooks):
+        if checker(entry, repo_base, expected_hooks):
             kept.append(entry)
         else:
             rejected.append(_entry_label(entry))
     return kept, rejected
 
 
-def _validate_config_worktree(
-    path: Path, wt_checkout: Path, expected_hooks: Path
+def _validate_git_config_file(
+    path: Path,
+    repo_base: Path,
+    expected_hooks: Path,
+    *,
+    is_main_config: bool = False,
 ) -> str | None:
-    """Validate and remediate a single `config.worktree` file.
+    """Validate and remediate a `config` or `config.worktree` file.
 
     Args:
-        path: Candidate `config.worktree` path.
-        wt_checkout: Trusted checkout directory for relative path resolution.
+        path: Candidate git config file path.
+        repo_base: Resolved main repository checkout directory.
         expected_hooks: Expected hooks directory for `core.hooksPath`.
+        is_main_config: Whether `path` is main `.git/config`.
 
     Returns:
         `[git-guard]` diagnostic when remediated, else `None`.
     """
-    text, read_err = _read_regular_utf8(path)
+    text, read_err = _read_regular_utf8(path, keep_file_on_error=is_main_config)
     if text is None:
         return read_err
     entries, parse_err = parse_git_config(text)
-    kept, rejected = _partition_git_entries(entries, wt_checkout, expected_hooks)
+    kept, rejected = _partition_git_entries(
+        entries, repo_base, expected_hooks, is_main_config=is_main_config
+    )
     if not rejected and parse_err is None:
         return None
-    return _remediate_config_worktree(path, kept, rejected, parse_err)
+    return _remediate_git_config(
+        path, kept, rejected, parse_err, keep_empty=is_main_config
+    )
 
 
-def _remediate_config_worktree(
+def _remediate_git_config(
     path: Path,
     kept: Sequence[GitConfigEntry],
     rejected: Sequence[str],
     parse_err: str | None,
+    *,
+    keep_empty: bool = False,
 ) -> str:
-    """Rewrite `config.worktree` with `kept` entries or unlink it when empty.
+    """Rewrite a git config file atomically with `kept` entries or unlink it.
 
     Args:
-        path: Target `config.worktree` file.
+        path: Target git config file.
         kept: Validated allowlisted entries to preserve.
         rejected: Dotted names of stripped entries.
         parse_err: Optional syntax error reason.
+        keep_empty: When `True`, write an empty file instead of unlinking.
 
     Returns:
         Human-readable `[git-guard]` remediation notice.
     """
-    if kept:
-        path.write_text(render_git_config(kept), encoding="utf-8")
+    if kept or keep_empty:
+        _atomic_write_text(path, render_git_config(kept))
         action = "stripped disallowed git config from"
     else:
-        path.unlink(missing_ok=True)
+        _safe_unlink(path)
         action = "removed disallowed git config"
     reasons = [*rejected]
     if parse_err is not None:
@@ -1947,36 +2335,65 @@ def _remediate_config_worktree(
     return f"[git-guard] {action} {path}: {detail}"
 
 
-def _allowed_prek_executables(
+def _allowed_prek_bin_dirs(
     wt_checkout: Path | None, common_git_dir: Path
-) -> frozenset[str]:
-    """Build exact allowed `PREK=` targets for `prek`-generated hooks.
+) -> frozenset[Path]:
+    """Build exact allowed `.venv/bin` directories for `prek`-generated hooks.
+
+    Excludes any candidate whose `.venv` or `.venv/bin` component is a symlink
+    so a symlink inside the workspace cannot whitelist external executables.
 
     Args:
-        wt_checkout: In-repo worktree checkout path, or `None`.
+        wt_checkout: Verified in-repo worktree checkout path, or `None`.
         common_git_dir: Resolved common `.git` directory.
 
     Returns:
-        Allowed `PREK` executable strings (`"prek"` or in-repo `.venv/bin/prek`).
+        Resolved `.venv/bin` directories permitted to host `prek`.
     """
     repo_base = common_git_dir.parent.resolve()
-    candidates = [repo_base / ".venv" / "bin" / "prek"]
-    if wt_checkout is not None:
-        candidates.append(wt_checkout / ".venv" / "bin" / "prek")
-    allowed = {"prek"}
-    for candidate in candidates:
-        allowed.add(str(candidate))
+    bases = [repo_base] if wt_checkout is None else [repo_base, wt_checkout]
+    allowed: set[Path] = set()
+    for base in bases:
+        venv_dir = base / ".venv"
+        bin_dir = venv_dir / "bin"
+        if venv_dir.is_symlink() or bin_dir.is_symlink():
+            continue
         with suppress(OSError):
-            allowed.add(str(candidate.resolve()))
+            allowed.add(bin_dir.resolve())
     return frozenset(allowed)
 
 
-def _is_valid_prek_hook(hook_path: Path, allowed_prek: frozenset[str]) -> bool:
+def _is_allowed_prek_bin(prek_bin: str, allowed_bin_dirs: frozenset[Path]) -> bool:
+    """Verify a `PREK=` value is `"prek"` or an in-repo `.venv/bin/prek` path.
+
+    Args:
+        prek_bin: Captured `PREK="..."` value from a hook script.
+        allowed_bin_dirs: Allowed resolved `.venv/bin` directories.
+
+    Returns:
+        `True` when `prek_bin` is `"prek"` or canonically names an allowed binary.
+    """
+    if prek_bin == "prek":
+        return True
+    path = Path(prek_bin)
+    if not path.is_absolute() or ".." in path.parts:
+        return False
+    if path.parts[-3:] != (".venv", "bin", "prek"):
+        return False
+    if path.parent.is_symlink() or path.parent.parent.is_symlink():
+        return False
+    try:
+        return path.parent.resolve() in allowed_bin_dirs
+    except OSError:
+        return False
+
+
+def _is_valid_prek_hook(hook_path: Path, allowed_bin_dirs: frozenset[Path]) -> bool:
     """Verify a hook file matches `prek install` output with an allowed binary.
 
     Args:
-        hook_path: Regular hook script path under `worktrees/<name>/hooks/`.
-        allowed_prek: Allowed `PREK=` executable strings.
+        hook_path: Regular hook script path under a `.git` `hooks/` directory.
+        allowed_bin_dirs: Allowed resolved `.venv/bin` directories.
 
     Returns:
         `True` when `hook_path` matches the `prek` template and `hook_path.name`.
@@ -1984,29 +2401,30 @@ def _is_valid_prek_hook(hook_path: Path, allowed_prek: frozenset[str]) -> bool:
     if hook_path.name not in _PREK_HOOK_NAMES:
         return False
     try:
-        text = hook_path.read_bytes().decode("utf-8")
+        text = _read_bytes_recovering_perms(hook_path).decode("utf-8")
     except OSError, UnicodeDecodeError:
         return False
     matched = _PREK_HOOK_RE.fullmatch(text)
     if matched is None:
         return False
     prek_bin, hook_type = matched.group(1), matched.group(2)
-    if hook_type != hook_path.name:
-        return False
-    if prek_bin in allowed_prek:
-        return True
-    try:
-        return str(Path(prek_bin).resolve()) in allowed_prek
-    except OSError:
-        return False
+    return hook_type == hook_path.name and _is_allowed_prek_bin(
+        prek_bin, allowed_bin_dirs
+    )
 
 
-def _check_hook_entry(entry: Path, allowed_prek: frozenset[str]) -> str | None:
-    """Validate and remediate a single entry inside a worktree `hooks/` dir.
+def _check_hook_entry(
+    entry: Path,
+    allowed_bin_dirs: frozenset[Path],
+    *,
+    allow_samples: bool = False,
+) -> str | None:
+    """Validate and remediate a single entry inside a `hooks/` directory.
 
     Args:
         entry: Candidate hook file, directory, or symlink.
-        allowed_prek: Allowed `PREK=` executable strings.
+        allowed_bin_dirs: Allowed resolved `.venv/bin` directories.
+        allow_samples: Permit standard non-executed `*.sample` files in main hooks.
 
     Returns:
         `[git-guard]` notice when removed, else `None`.
@@ -2014,36 +2432,47 @@ def _check_hook_entry(entry: Path, allowed_prek: frozenset[str]) -> str | None:
     if not _is_real_file(entry):
         _remove_unexpected_path(entry)
         return f"[git-guard] removed non-regular hook entry: {entry}"
-    if not _is_valid_prek_hook(entry, allowed_prek):
-        entry.unlink()
+    if allow_samples and _GIT_SAMPLE_HOOK_RE.fullmatch(entry.name):
+        return None
+    if not _is_valid_prek_hook(entry, allowed_bin_dirs):
+        _safe_unlink(entry)
         return f"[git-guard] removed unauthorized git hook: {entry}"
     return None
 
 
-def _validate_worktree_hooks(
-    wt_dir: Path, wt_checkout: Path | None, common_git_dir: Path
+def _validate_hooks_dir(
+    hooks_dir: Path,
+    wt_checkout: Path | None,
+    common_git_dir: Path,
+    *,
+    allow_samples: bool = False,
 ) -> list[str]:
-    """Validate and remediate `.git/worktrees/<name>/hooks/` and its scripts.
+    """Validate and remediate a `hooks/` directory and all entries inside it.
 
     Args:
-        wt_dir: Worktree metadata directory inside `.git/worktrees/`.
-        wt_checkout: In-repo worktree checkout path when trusted, else `None`.
+        hooks_dir: Path to `.git/hooks` or `.git/worktrees/<name>/hooks`.
+        wt_checkout: Verified in-repo worktree checkout path, or `None`.
         common_git_dir: Resolved common `.git` directory.
+        allow_samples: Permit `*.sample` files (only for main `.git/hooks`).
 
     Returns:
         List of `[git-guard]` notices for any removed hooks or symlinks.
     """
-    hooks_dir = wt_dir / "hooks"
     if hooks_dir.is_symlink() or (hooks_dir.exists() and not hooks_dir.is_dir()):
         _remove_unexpected_path(hooks_dir)
         return [f"[git-guard] removed invalid hooks path: {hooks_dir}"]
     if not hooks_dir.exists():
         return []
-    allowed_prek = _allowed_prek_executables(wt_checkout, common_git_dir)
+    allowed_bin_dirs = _allowed_prek_bin_dirs(wt_checkout, common_git_dir)
     return [
         msg
-        for entry in sorted(hooks_dir.iterdir())
-        if (msg := _check_hook_entry(entry, allowed_prek)) is not None
+        for entry in _safe_iterdir(hooks_dir)
+        if (
+            msg := _check_hook_entry(
+                entry, allowed_bin_dirs, allow_samples=allow_samples
+            )
+        )
+        is not None
     ]
 
 
@@ -2060,25 +2489,54 @@ def _validate_worktree_commondir(wt_dir: Path, common_git_dir: Path) -> str | No
     commondir = wt_dir / "commondir"
     if commondir.is_symlink() or (commondir.exists() and not commondir.is_file()):
         _remove_unexpected_path(commondir)
-        commondir.write_text("../..\n", encoding="utf-8")
+        _atomic_write_text(commondir, "../..\n")
         return f"[git-guard] restored non-regular commondir: {commondir}"
     if not commondir.is_file():
         return None
     try:
-        raw = commondir.read_bytes().decode("utf-8").strip()
+        raw = _read_bytes_recovering_perms(commondir).decode("utf-8").strip()
         resolved = (wt_dir / raw).resolve()
     except OSError, UnicodeDecodeError:
         resolved = None
     if resolved == common_git_dir.resolve():
         return None
-    commondir.write_text("../..\n", encoding="utf-8")
+    _atomic_write_text(commondir, "../..\n")
     return f"[git-guard] restored tampered commondir: {commondir}"
+
+
+def _read_gitdir_checkout(gitdir_file: Path, repo_base: Path) -> Path | None:
+    """Parse `<wt_dir>/gitdir` and return its in-repo checkout when symlink-free.
+
+    Args:
+        gitdir_file: Regular `<wt_dir>/gitdir` file.
+        repo_base: Resolved main repository checkout directory.
+
+    Returns:
+        Resolved checkout directory inside `repo_base`, or `None`.
+    """
+    try:
+        lines = _read_bytes_recovering_perms(gitdir_file).decode("utf-8").splitlines()
+    except OSError, UnicodeDecodeError:
+        return None
+    if len(lines) != 1:
+        return None
+    raw_path = Path(lines[0].strip())
+    if not raw_path.is_absolute() or raw_path.name != ".git":
+        return None
+    try:
+        checkout = raw_path.parent.resolve()
+        rel_parts = checkout.relative_to(repo_base).parts
+    except OSError, ValueError:
+        return None
+    if not rel_parts or not _has_no_symlink_tail(raw_path.parent, len(rel_parts)):
+        return None
+    return checkout
 
 
 def _trusted_worktree_checkout(
     wt_dir: Path, common_git_dir: Path
 ) -> tuple[Path | None, str | None]:
-    """Read `<wt_dir>/gitdir` and return an in-repo checkout path when valid.
+    """Verify `<wt_dir>/gitdir` points to a real in-repo checkout linking back.
 
     Args:
         wt_dir: Worktree metadata directory inside `.git/worktrees/`.
@@ -2093,15 +2551,14 @@ def _trusted_worktree_checkout(
         return None, f"[git-guard] removed invalid worktree gitdir file: {gitdir_file}"
     if not gitdir_file.is_file():
         return None, None
-    try:
-        raw = gitdir_file.read_bytes().decode("utf-8").strip()
-        checkout = Path(raw).parent.resolve()
-    except OSError, UnicodeDecodeError:
-        return None, None
     repo_base = common_git_dir.parent.resolve()
-    if checkout.is_relative_to(repo_base):
-        return checkout, None
-    return None, None
+    checkout = _read_gitdir_checkout(gitdir_file, repo_base)
+    if checkout is None:
+        return None, None
+    dot_git = checkout / ".git"
+    if not _is_real_file(dot_git) or _parse_gitfile_target(dot_git) != wt_dir.resolve():
+        return None, None
+    return checkout, None
 
 
 def _parse_gitfile_target(dot_git: Path) -> Path | None:
@@ -2114,7 +2571,7 @@ def _parse_gitfile_target(dot_git: Path) -> Path | None:
         Resolved target path, or `None` when malformed.
     """
     try:
-        lines = dot_git.read_bytes().decode("utf-8").splitlines()
+        lines = _read_bytes_recovering_perms(dot_git).decode("utf-8").splitlines()
     except OSError, UnicodeDecodeError:
         return None
     if len(lines) != 1 or not lines[0].startswith("gitdir:"):
@@ -2133,27 +2590,46 @@ def _parse_gitfile_target(dot_git: Path) -> Path | None:
         return None
 
 
+def _validate_claude_checkout_gitfile(
+    checkout: Path, wt_admin_root: Path
+) -> str | None:
+    """Validate `.git` inside one real `.claude/worktrees/<name>` checkout.
+
+    Args:
+        checkout: Candidate worktree checkout entry.
+        wt_admin_root: Resolved `<common_git_dir>/worktrees` directory.
+
+    Returns:
+        `[git-guard]` notice when remediated, else `None`.
+    """
+    if not _is_real_dir(checkout):
+        return None
+    dot_git = checkout / ".git"
+    if not dot_git.exists() and not dot_git.is_symlink():
+        return None
+    return _check_single_worktree_gitfile(dot_git, checkout.name, wt_admin_root)
+
+
 def _validate_claude_worktree_gitfiles(common_git_dir: Path) -> list[str]:
-    """Validate `.claude/worktrees/*/.git` gitfiles stay inside `worktrees/`.
+    """Validate `.claude/worktrees/*/.git` without following any directory symlinks.
 
     Args:
         common_git_dir: Resolved common `.git` directory.
 
     Returns:
-        List of `[git-guard]` notices for tampered or symlinked gitfiles.
+        List of `[git-guard]` notices for tampered, directory, or symlinked `.git`.
     """
-    claude_wt_root = common_git_dir.parent / ".claude" / "worktrees"
-    if not claude_wt_root.is_dir():
+    claude_dir = common_git_dir.parent / ".claude"
+    claude_wt_root = claude_dir / "worktrees"
+    if not _is_real_dir(claude_dir) or not _is_real_dir(claude_wt_root):
         return []
     wt_admin_root = (common_git_dir / "worktrees").resolve()
-    issues: list[str] = []
-    for checkout in sorted(claude_wt_root.iterdir()):
-        dot_git = checkout / ".git"
-        if not dot_git.exists() and not dot_git.is_symlink():
-            continue
-        if msg := _check_single_worktree_gitfile(dot_git, checkout.name, wt_admin_root):
-            issues.append(msg)
-    return issues
+    return [
+        msg
+        for checkout in _safe_iterdir(claude_wt_root)
+        if (msg := _validate_claude_checkout_gitfile(checkout, wt_admin_root))
+        is not None
+    ]
 
 
 def _is_valid_gitfile_target(dot_git: Path, wt_admin_root: Path) -> bool:
@@ -2175,7 +2651,10 @@ def _is_valid_gitfile_target(dot_git: Path, wt_admin_root: Path) -> bool:
 def _check_single_worktree_gitfile(
     dot_git: Path, name: str, wt_admin_root: Path
 ) -> str | None:
-    """Validate and remediate one `.claude/worktrees/<name>/.git` file.
+    """Validate and remediate one `.claude/worktrees/<name>/.git` entry.
+
+    Removes standalone `.git/` directories as well as symlinked or tampered
+    gitfiles, restoring `gitdir:` when `<wt_admin_root>/<name>` exists.
 
     Args:
         dot_git: Path to `.claude/worktrees/<name>/.git`.
@@ -2188,17 +2667,61 @@ def _check_single_worktree_gitfile(
     expected = wt_admin_root / name
     if _is_valid_gitfile_target(dot_git, wt_admin_root):
         return None
-    if not dot_git.is_symlink() and not dot_git.is_file() and not expected.is_dir():
-        return None
     _remove_unexpected_path(dot_git)
-    if expected.is_dir():
-        dot_git.write_text(f"gitdir: {expected}\n", encoding="utf-8")
+    if _is_real_dir(expected):
+        _atomic_write_text(dot_git, f"gitdir: {expected}\n")
         return f"[git-guard] restored tampered worktree gitfile: {dot_git}"
     return f"[git-guard] removed invalid worktree gitfile: {dot_git}"
 
 
+def _scan_nested_dir(directory: Path) -> tuple[list[str], list[Path]]:
+    """Inspect one nested worktree subdirectory for disallowed metadata entries.
+
+    Args:
+        directory: Non-symlink subdirectory beneath `.git/worktrees/<name>/`.
+
+    Returns:
+        `(issues, child_dirs)` where `child_dirs` are real subdirectories to scan.
+    """
+    issues: list[str] = []
+    child_dirs: list[Path] = []
+    for entry in _safe_iterdir(directory):
+        if entry.name in _GIT_NESTED_DISALLOWED_NAMES:
+            _remove_unexpected_path(entry)
+            issues.append(f"[git-guard] removed nested worktree metadata: {entry}")
+        elif _is_real_dir(entry):
+            child_dirs.append(entry)
+    return issues, child_dirs
+
+
+def _validate_nested_worktree_entries(wt_dir: Path) -> list[str]:
+    """Remove unexpected nested `config.worktree`, `commondir`, or `hooks` entries.
+
+    Git never places these metadata files inside subdirectories of
+    `.git/worktrees/<name>/`; scanning subdirectories recursively prevents
+    nested admin directories from hiding config or hooks.
+
+    Args:
+        wt_dir: Real worktree metadata directory inside `.git/worktrees/`.
+
+    Returns:
+        List of `[git-guard]` notices for removed nested entries.
+    """
+    issues: list[str] = []
+    stack = [
+        child
+        for child in _safe_iterdir(wt_dir)
+        if child.name != "hooks" and _is_real_dir(child)
+    ]
+    while stack:
+        found, children = _scan_nested_dir(stack.pop())
+        issues.extend(found)
+        stack.extend(children)
+    return issues
+
+
 def validate_git_worktrees(common_git_dir: Path) -> list[str]:
-    """Validate `.git/config.worktree` and `.git/worktrees/*` under `common_git_dir`.
+    """Validate `.git/config`, `.git/hooks`, `config.worktree`, and `worktrees/*`.
 
     Args:
         common_git_dir: Resolved common `.git` directory.
@@ -2208,25 +2731,46 @@ def validate_git_worktrees(common_git_dir: Path) -> list[str]:
     """
     issues: list[str] = []
     repo_base = common_git_dir.parent.resolve()
-    if msg := _validate_config_worktree(
-        common_git_dir / "config.worktree", repo_base, common_git_dir / "hooks"
+    main_hooks = common_git_dir / "hooks"
+    if msg := _validate_git_config_file(
+        common_git_dir / "config", repo_base, main_hooks, is_main_config=True
     ):
         issues.append(msg)
+    if msg := _validate_git_config_file(
+        common_git_dir / "config.worktree", repo_base, main_hooks
+    ):
+        issues.append(msg)
+    issues.extend(
+        _validate_hooks_dir(main_hooks, None, common_git_dir, allow_samples=True)
+    )
     issues.extend(_validate_claude_worktree_gitfiles(common_git_dir))
+    issues.extend(_validate_worktrees_dir(common_git_dir, repo_base))
+    return issues
+
+
+def _validate_worktrees_dir(common_git_dir: Path, repo_base: Path) -> list[str]:
+    """Validate `<common_git_dir>/worktrees` and every admin directory inside it.
+
+    Args:
+        common_git_dir: Resolved common `.git` directory.
+        repo_base: Resolved main repository checkout directory.
+
+    Returns:
+        List of `[git-guard]` diagnostics under `worktrees/`.
+    """
     worktrees_dir = common_git_dir / "worktrees"
     if worktrees_dir.is_symlink() or (
         worktrees_dir.exists() and not worktrees_dir.is_dir()
     ):
         _remove_unexpected_path(worktrees_dir)
-        issues.append(f"[git-guard] removed invalid worktrees path: {worktrees_dir}")
-        return issues
+        return [f"[git-guard] removed invalid worktrees path: {worktrees_dir}"]
     if not worktrees_dir.is_dir():
-        return issues
-    for wt_dir in sorted(worktrees_dir.iterdir()):
-        issues.extend(
-            _validate_single_worktree_admin(wt_dir, common_git_dir, repo_base)
-        )
-    return issues
+        return []
+    return [
+        msg
+        for wt_dir in _safe_iterdir(worktrees_dir)
+        for msg in _validate_single_worktree_admin(wt_dir, common_git_dir, repo_base)
+    ]
 
 
 def _validate_single_worktree_admin(
@@ -2251,12 +2795,12 @@ def _validate_single_worktree_admin(
     wt_checkout, gitdir_err = _trusted_worktree_checkout(wt_dir, common_git_dir)
     if gitdir_err is not None:
         issues.append(gitdir_err)
-    config_base = wt_checkout if wt_checkout is not None else repo_base
-    if msg := _validate_config_worktree(
-        wt_dir / "config.worktree", config_base, wt_dir / "hooks"
+    if msg := _validate_git_config_file(
+        wt_dir / "config.worktree", repo_base, wt_dir / "hooks"
     ):
         issues.append(msg)
-    issues.extend(_validate_worktree_hooks(wt_dir, wt_checkout, common_git_dir))
+    issues.extend(_validate_hooks_dir(wt_dir / "hooks", wt_checkout, common_git_dir))
+    issues.extend(_validate_nested_worktree_entries(wt_dir))
     return issues
 
 
@@ -2273,59 +2817,140 @@ def _resolve_common_git_dir(root: Path) -> Path | None:
     if _is_real_dir(dot_git):
         return dot_git.resolve()
     is_claude_wt = (
-        root.parent.name == "worktrees" and root.parent.parent.name == ".claude"
+        len(root.parents) >= 3
+        and root.parent.name == "worktrees"
+        and root.parent.parent.name == ".claude"
     )
     if is_claude_wt and _is_real_dir(main_git := root.parents[2] / ".git"):
         return main_git.resolve()
     if _is_real_file(dot_git) and (git_dir := _parse_gitfile_target(dot_git)):
-        return _common_dir_from_gitdir(git_dir)
+        return _common_dir_from_gitdir(git_dir, dot_git)
     return None
 
 
-def _common_dir_from_gitdir(git_dir: Path) -> Path | None:
-    """Resolve the common `.git` directory from a worktree admin `git_dir`.
+def _gitdir_matches_checkout(git_dir: Path, dot_git: Path) -> bool:
+    """Verify `<git_dir>/gitdir` links back to `dot_git` when present.
+
+    Args:
+        git_dir: Candidate worktree admin directory.
+        dot_git: Checkout `.git` file that pointed to `git_dir`.
+
+    Returns:
+        `True` when `<git_dir>/gitdir` points back to `dot_git.parent`.
+    """
+    gitdir_file = git_dir / "gitdir"
+    if not _is_real_file(gitdir_file):
+        return False
+    try:
+        raw = _read_bytes_recovering_perms(gitdir_file).decode("utf-8").strip()
+        return Path(raw).parent.resolve() == dot_git.parent.resolve()
+    except OSError, UnicodeDecodeError:
+        return False
+
+
+def _common_dir_from_gitdir(git_dir: Path, dot_git: Path) -> Path | None:
+    """Resolve the common `.git` directory from a verified worktree admin `git_dir`.
 
     Args:
         git_dir: Resolved `.git/worktrees/<name>` directory.
+        dot_git: Checkout `.git` file that referenced `git_dir`.
 
     Returns:
-        Resolved common `.git` directory, or `None` when unavailable.
+        Resolved common `.git` directory, or `None` when unverified or absent.
     """
+    if not _is_real_dir(git_dir) or not _gitdir_matches_checkout(git_dir, dot_git):
+        return None
     commondir = git_dir / "commondir"
     if _is_real_file(commondir):
         with suppress(OSError, UnicodeDecodeError):
-            rel = commondir.read_bytes().decode("utf-8").strip()
+            rel = _read_bytes_recovering_perms(commondir).decode("utf-8").strip()
             candidate = (git_dir / rel).resolve()
-            if candidate.is_dir():
+            if _is_real_dir(candidate):
                 return candidate
-    if git_dir.parent.name == "worktrees" and git_dir.parent.parent.is_dir():
+    if git_dir.parent.name == "worktrees" and _is_real_dir(git_dir.parent.parent):
         return git_dir.parent.parent.resolve()
     return None
 
 
-def validate_repo_git_worktrees(
-    repo_root: Path, normalized_paths: Sequence[str] = ()
-) -> list[str]:
-    """Discover unique common `.git` directories and validate their worktree state.
+def _find_enclosing_common_git_dir(start: Path) -> Path | None:
+    """Walk upward from `start` to locate the enclosing repository's common `.git`.
+
+    Args:
+        start: Starting directory (repository root, worktree, or subdirectory).
+
+    Returns:
+        Resolved common `.git` directory, or `None` when outside any git repo.
+    """
+    try:
+        current = start.resolve()
+    except OSError:
+        return None
+    while True:
+        if (common := _resolve_common_git_dir(current)) is not None:
+            return common
+        if current.parent == current:
+            return None
+        current = current.parent
+
+
+def _extra_in_repo_common_dirs(
+    repo_root: Path,
+    normalized_paths: Sequence[str],
+    boundary: Path,
+    seen: set[Path],
+) -> list[Path]:
+    """Collect unique in-boundary `.git` directories referenced by edited paths.
 
     Args:
         repo_root: Hook repository root directory.
         normalized_paths: Normalized edited file paths from the payload.
+        boundary: Enclosing repository root boundary that extra `.git` dirs must
+            remain inside.
+        seen: Already-discovered common `.git` directories.
+
+    Returns:
+        Additional common `.git` directories strictly within `boundary`.
+    """
+    extra: list[Path] = []
+    for raw_path in normalized_paths:
+        common = _resolve_common_git_dir(
+            resolve_file_repo_root(Path(raw_path), repo_root)
+        )
+        if common is None or common in seen or not common.is_relative_to(boundary):
+            continue
+        seen.add(common)
+        extra.append(common)
+    return extra
+
+
+def validate_repo_git_worktrees(
+    repo_root: Path,
+    normalized_paths: Sequence[str] = (),
+    *,
+    skip_primary: bool = False,
+) -> list[str]:
+    """Discover in-repo common `.git` directories and validate their git state.
+
+    Walks upward from `repo_root` so subdirectory `cwd` values still guard the
+    enclosing repository, and bounds extra path-discovered `.git` directories to
+    stay within the primary repository boundary.
+
+    Args:
+        repo_root: Hook repository root directory or subdirectory.
+        normalized_paths: Normalized edited file paths from the payload.
+        skip_primary: Skip validating the primary enclosing `.git` when already
+            validated earlier in the same hook invocation.
 
     Returns:
         Collected `[git-guard]` diagnostic and remediation notices.
     """
-    roots = [
-        repo_root,
-        *(resolve_file_repo_root(Path(p), repo_root) for p in normalized_paths),
-    ]
-    common_dirs: list[Path] = []
-    seen: set[Path] = set()
-    for root in roots:
-        common = _resolve_common_git_dir(root)
-        if common is not None and common not in seen:
-            seen.add(common)
-            common_dirs.append(common)
+    primary = _find_enclosing_common_git_dir(repo_root)
+    boundary = primary.parent.resolve() if primary is not None else repo_root.resolve()
+    seen: set[Path] = set() if primary is None else {primary}
+    common_dirs = [] if primary is None or skip_primary else [primary]
+    common_dirs.extend(
+        _extra_in_repo_common_dirs(repo_root, normalized_paths, boundary, seen)
+    )
     return [msg for common in common_dirs for msg in validate_git_worktrees(common)]
 
 

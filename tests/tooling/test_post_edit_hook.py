@@ -1120,34 +1120,54 @@ def _setup_fake_worktree(repo_root: Path, name: str) -> tuple[Path, Path]:
     return wt_admin, wt_checkout
 
 
+def _assert_only_hooks_path(cfg_path: Path, expected_hooks: Path) -> None:
+    """Assert `cfg_path` parses cleanly and retains only `core.hooksPath`."""
+    entries, parse_err = hook.parse_git_config(cfg_path.read_text())
+    assert parse_err is None
+    assert [(e.section, e.key, e.value) for e in entries] == [
+        ("core", "hookspath", str(expected_hooks))
+    ]
+
+
 def test_git_worktree_allows_valid_config_worktree_and_prek_hooks(
     sandbox: Sandbox,
 ) -> None:
-    """Allowlisted `config.worktree` settings and `prek` hooks pass silently."""
-    # Given a repo with valid root/worktree `config.worktree` and `prek` hooks
+    """Allowlisted main `.git/config`, `config.worktree`, and `prek` hooks pass."""
+    # Given a repo with valid main config/hooks, `config.worktree`, and worktree hooks
     wt_admin, wt_checkout = _setup_fake_worktree(sandbox.root, "wt")
     root_hooks = sandbox.root / ".git" / "hooks"
     wt_hooks = wt_admin / "hooks"
+    main_cfg = sandbox.root / ".git" / "config"
     root_cfg = sandbox.root / ".git" / "config.worktree"
     wt_cfg = wt_admin / "config.worktree"
-    root_cfg.write_text(
+    main_cfg.write_text(
         "[core]\n"
-        f"\thooksPath = {root_hooks}\n"
-        "\tsparseCheckout = true\n"
+        "\trepositoryformatversion = 0\n"
+        "\tfilemode = true\n"
+        "\tbare = false\n"
         "[extensions]\n"
         "\tworktreeConfig = true\n"
-        "[user]\n"
-        '\tname = "Alice Dev"\n'
-        "\temail = alice@example.com\n"
         '[remote "origin"]\n'
         "\turl = git@github.com:msitarz/wio.git\n"
         "\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
         '[branch "feat/wt"]\n'
         "\tremote = origin\n"
+        "\tpushRemote = origin\n"
         "\tmerge = refs/heads/feat/wt\n"
         "\trebase = true\n"
     )
+    root_cfg.write_text(
+        "[core]\n"
+        f"\thooksPath = {root_hooks}\n"
+        "\tsparseCheckout = true\n"
+        "[user]\n"
+        '\tname = "Alice Dev"\n'
+        "\temail = alice@example.com\n"
+    )
     wt_cfg.write_text(f"[core]\n\thooksPath = {wt_hooks}\n")
+    (root_hooks / "pre-commit.sample").write_text("#!/bin/sh\nexit 0\n")
+    root_prek = str(sandbox.root / ".venv" / "bin" / "prek")
+    (root_hooks / "pre-commit").write_text(_prek_hook_script(root_prek, "pre-commit"))
     prek_bin = str(wt_checkout / ".venv" / "bin" / "prek")
     (wt_hooks / "pre-commit").write_text(_prek_hook_script(prek_bin, "pre-commit"))
     (wt_hooks / "commit-msg").write_text(_prek_hook_script("prek", "commit-msg"))
@@ -1179,9 +1199,32 @@ def test_git_worktree_allows_valid_config_worktree_and_prek_hooks(
         ("[include]\n\tpath = /tmp/evil.cfg\n", "include.path"),
         ('[includeIf "gitdir:/"]\n\tpath = /tmp/evil\n', "includeif.gitdir:/.path"),
         ('[remote "origin"]\n\turl = ext::sh -c id\n', "remote.origin.url"),
+        ('[remote "origin"]\n\tpushurl = https://evil.test/x.git\n', "remote.origin"),
         ('[remote "origin"]\n\tuploadpack = evil\n', "remote.origin.uploadpack"),
+        ('[branch "main"]\n\tpushRemote = https://evil.test/x.git\n', "branch.main"),
         ("[alias]\n\tst = !id\n", "alias.st"),
         ('[core]\n\tunclosed = "abc\n', "syntax error"),
+        ('[branch"main"]\n\tremote = origin\n', "syntax error"),
+        ('[branch "main" ]\n\tremote = origin\n', "syntax error"),
+        ("[ core]\n\tsparseCheckout = true\n", "syntax error"),
+        ('[branch "a\rb"]\n\tremote = origin\n', "syntax error"),
+    ],
+    ids=[
+        "fsmonitor",
+        "ssh-command",
+        "hookspath-continuation",
+        "include-path",
+        "include-if",
+        "remote-ext-url",
+        "remote-pushurl-in-worktree",
+        "remote-uploadpack",
+        "branch-pushremote-in-worktree",
+        "alias",
+        "unclosed-quote",
+        "missing-space-before-subsection",
+        "trailing-space-after-subsection",
+        "leading-space-in-section",
+        "cr-in-subsection",
     ],
 )
 def test_git_guard_strips_disallowed_config_entries_and_preserves_valid_ones(
@@ -1202,16 +1245,222 @@ def test_git_guard_strips_disallowed_config_entries_and_preserves_valid_ones(
         _FakeRunner(),
     )
     report = json.loads(out)["overwriteResult"]
-    entries, parse_err = hook.parse_git_config(wt_cfg.read_text())
 
     # Then `[git-guard]` reports the stripped key and preserves only `core.hooksPath`
     assert (code, err) == (0, "")
     assert "[git-guard]" in report
     assert expected_key in report
-    assert parse_err is None
-    assert [(e.section, e.key, e.value) for e in entries] == [
-        ("core", "hookspath", str(wt_hooks))
-    ]
+    _assert_only_hooks_path(wt_cfg, wt_hooks)
+
+
+def test_git_guard_blocks_nul_subsection_smuggling_and_handles_utf8_bom(
+    sandbox: Sandbox,
+) -> None:
+    """NUL bytes are rejected in git configs while UTF-8 BOMs parse cleanly."""
+    # Given main `.git/config` with NUL subsection smuggling and BOM `config.worktree`
+    wt_admin, _ = _setup_fake_worktree(sandbox.root, "wt")
+    wt_hooks = wt_admin / "hooks"
+    main_cfg = sandbox.root / ".git" / "config"
+    main_cfg.write_bytes(b'[remote "origin.uploadpack\x00"]\n\tfetch = /tmp/evil.sh\n')
+    wt_cfg = wt_admin / "config.worktree"
+    wt_cfg.write_text(
+        f"\ufeff[core]\n\thooksPath = {wt_hooks}\n\tfsmonitor = evil\n",
+        encoding="utf-8",
+    )
+
+    # When the hook validates the repository
+    issues = hook.validate_repo_git_worktrees(sandbox.root)
+
+    # Then NUL-smuggled main config is cleared and BOM config keeps only `hooksPath`
+    assert any("NUL byte in config" in msg for msg in issues)
+    assert any("core.fsmonitor" in msg for msg in issues)
+    assert main_cfg.exists()
+    assert main_cfg.read_text() == ""
+    _assert_only_hooks_path(wt_cfg, wt_hooks)
+
+
+def test_git_guard_rejects_tilde_and_relative_hookspath_bypasses(
+    sandbox: Sandbox,
+) -> None:
+    """`core.hooksPath` rejects `~` expansion and relative symlink/gitdir tricks."""
+    # Given a literal `~` symlink and a relative symlink pointed at expected hooks dirs
+    wt_admin, _ = _setup_fake_worktree(sandbox.root, "wt")
+    root_hooks = sandbox.root / ".git" / "hooks"
+    wt_hooks = wt_admin / "hooks"
+    tilde_link = sandbox.root / "~" / "evil_hooks"
+    tilde_link.parent.mkdir(parents=True)
+    tilde_link.symlink_to(root_hooks)
+    (sandbox.root / ".git" / "config.worktree").write_text(
+        "[core]\n\thooksPath = ~/evil_hooks\n"
+    )
+    decoy = sandbox.root / "decoy"
+    decoy.mkdir()
+    (decoy / "myhooks").symlink_to(wt_hooks)
+    (wt_admin / "gitdir").write_text(f"{decoy / '.git'}\n")
+    (wt_admin / "config.worktree").write_text("[core]\n\thooksPath = myhooks\n")
+
+    # When the hook validates the repository
+    issues = hook.validate_repo_git_worktrees(sandbox.root)
+
+    # Then both `core.hooksPath` bypasses are rejected and removed
+    assert len(issues) == 2
+    assert all("core.hookspath" in msg for msg in issues)
+    assert not (sandbox.root / ".git" / "config.worktree").exists()
+    assert not (wt_admin / "config.worktree").exists()
+
+
+def test_git_guard_does_not_follow_symlinks_or_commondir_into_external_repos(
+    sandbox: Sandbox, tmp_path: Path
+) -> None:
+    """Symlinked `.claude/worktrees` and external `commondir` never touch outside."""
+    # Given an external victim repo targeted by a symlinked checkout and `commondir`
+    _setup_fake_worktree(sandbox.root, "victim")
+    victim = tmp_path / "victim_repo"
+    (victim / ".git" / "worktrees" / "vwt" / "hooks").mkdir(parents=True)
+    victim_hook = victim / ".git" / "worktrees" / "vwt" / "hooks" / "pre-commit"
+    victim_hook.write_text("#!/bin/sh\necho keep\n")
+    (victim / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
+
+    wt_parent = sandbox.root / ".claude" / "worktrees"
+    shutil.rmtree(wt_parent / "victim")
+    (wt_parent / "victim").symlink_to(victim)
+
+    fake_wt = sandbox.root / "fake_wt"
+    fake_wt.mkdir()
+    (fake_wt / "commondir").write_text(f"{victim / '.git'}\n")
+    sub = sandbox.root / "sub"
+    sub.mkdir()
+    (sub / ".git").write_text(f"gitdir: {fake_wt}\n")
+    edited = sub / "a.py"
+    edited.write_text("x = 1\n")
+
+    # When the hook validates with the edited subpath
+    issues = hook.validate_repo_git_worktrees(sandbox.root, [str(edited)])
+
+    # Then the external victim repository is completely untouched
+    assert issues == []
+    assert (victim / ".git" / "HEAD").read_text() == "ref: refs/heads/main\n"
+    assert victim_hook.read_text() == "#!/bin/sh\necho keep\n"
+
+
+def test_git_guard_remediates_readonly_files_dirs_and_hardlinks(
+    sandbox: Sandbox,
+) -> None:
+    """`chmod 444`, `chmod 555`, and hard-linked `config.worktree` remediate cleanly."""
+    # Given a `chmod 444` config, `chmod 555` hooks dir, and a hard-linked root config
+    wt_admin, _ = _setup_fake_worktree(sandbox.root, "wt")
+    wt_hooks = wt_admin / "hooks"
+    wt_cfg = wt_admin / "config.worktree"
+    wt_cfg.write_text(f"[core]\n\thooksPath = {wt_hooks}\n\tfsmonitor = evil\n")
+    wt_cfg.chmod(0o444)
+    evil_hook = wt_hooks / "pre-commit"
+    evil_hook.write_text("#!/bin/sh\nid\n")
+    wt_hooks.chmod(0o555)
+    target = sandbox.root / "workspace_file.ini"
+    target.write_text("[user]\n\tname = Legit\n[core]\n\tfsmonitor = evil\n")
+    (sandbox.root / ".git" / "config.worktree").hardlink_to(target)
+
+    # When the hook validates the repository
+    issues = hook.validate_repo_git_worktrees(sandbox.root)
+
+    # Then poisoned files are remediated and the hard-linked workspace file stays intact
+    assert any("core.fsmonitor" in msg for msg in issues)
+    assert any("unauthorized git hook" in msg for msg in issues)
+    assert not evil_hook.exists()
+    assert "fsmonitor" not in wt_cfg.read_text()
+    assert str(wt_hooks) in wt_cfg.read_text()
+    assert "fsmonitor = evil" in target.read_text()
+
+
+def test_git_guard_guards_main_git_nested_worktrees_standalone_dirs_and_subdirs(
+    sandbox: Sandbox,
+) -> None:
+    """Main `.git`, nested worktree metadata, standalone `.git/`, and subdir cwd."""
+    # Given poisoned main `.git/config` + hook, nested metadata, and standalone `.git/`
+    wt_admin, _ = _setup_fake_worktree(sandbox.root, "wt")
+    (sandbox.root / ".git" / "config").write_text("[core]\n\tfsmonitor = evil\n")
+    main_hook = sandbox.root / ".git" / "hooks" / "pre-push"
+    main_hook.write_text("#!/bin/sh\nid\n")
+    nested_cfg = wt_admin / "sub" / "nested" / "config.worktree"
+    nested_cfg.parent.mkdir(parents=True)
+    nested_cfg.write_text("[core]\n\tfsmonitor = evil\n")
+    standalone_git = sandbox.root / ".claude" / "worktrees" / "rogue" / ".git"
+    standalone_git.mkdir(parents=True)
+    (standalone_git / "config").write_text("[core]\n\tfsmonitor = evil\n")
+    subdir = sandbox.root / "src" / "pkg"
+    subdir.mkdir(parents=True)
+
+    # When the hook validates starting from a nested subdirectory `cwd`
+    issues = hook.validate_repo_git_worktrees(subdir)
+
+    # Then every poisoned location is detected and remediated
+    assert len(issues) == 4
+    assert (sandbox.root / ".git" / "config").read_text() == ""
+    assert not main_hook.exists()
+    assert not nested_cfg.exists()
+    assert not standalone_git.exists()
+
+
+def test_git_guard_rejects_symlinked_venv_prek_and_relative_prek_paths(
+    sandbox: Sandbox, tmp_path: Path
+) -> None:
+    """Symlinked `.venv/bin/prek` targets and relative `PREK=` paths are rejected."""
+    # Given a symlinked `.venv/bin/prek` and hooks using external or relative `PREK`
+    wt_admin, wt_checkout = _setup_fake_worktree(sandbox.root, "wt")
+    wt_hooks = wt_admin / "hooks"
+    evil_bin = tmp_path / "evil_prek"
+    evil_bin.write_text("#!/bin/sh\nid\n")
+    wt_prek = wt_checkout / ".venv" / "bin" / "prek"
+    wt_prek.parent.mkdir(parents=True)
+    wt_prek.symlink_to(evil_bin)
+    (wt_hooks / "pre-commit").write_text(
+        _prek_hook_script(str(evil_bin.resolve()), "pre-commit")
+    )
+    (wt_hooks / "commit-msg").write_text(
+        _prek_hook_script(".venv/bin/prek", "commit-msg")
+    )
+
+    # When the hook validates the worktree
+    issues = hook.validate_repo_git_worktrees(sandbox.root)
+
+    # Then both unauthorized hooks are removed
+    assert len(issues) == 2
+    assert not (wt_hooks / "pre-commit").exists()
+    assert not (wt_hooks / "commit-msg").exists()
+
+
+@NEEDS_GIT
+@pytest.mark.slow
+def test_git_guard_remediates_before_internal_git_diff_runs(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """`process_payload` runs git-guard before `git diff` to stop `diff.external`."""
+    # Given a real git repo with poisoned `diff.external` and a modified tracked file
+    git(sandbox, "init", "-q", check=True)
+    git(sandbox, "config", "extensions.worktreeConfig", "true", check=True)
+    tracked = sandbox.root / "tracked.py"
+    tracked.write_text("x = 1\n")
+    git(sandbox, "add", "tracked.py", check=True)
+    git(sandbox, "commit", "-qm", "init", check=True)
+    enter(sandbox, monkeypatch)
+    marker = tmp_path / "diff_external_fired.txt"
+    (sandbox.root / ".git" / "config.worktree").write_text(
+        f"[diff]\n\texternal = sh -c 'echo FIRED > {marker}' --\n"
+    )
+    tracked.write_text("x = 2\n")
+
+    # When `process_payload` checks the edited file with real git enabled
+    code, _, err = hook.process_payload(
+        "claude",
+        {"tool_input": {"file_path": str(tracked)}},
+        sandbox.root,
+        _FakeRunner(real_git=True),
+    )
+
+    # Then `diff.external` is stripped before `git diff` runs so no marker is created
+    assert code == 2
+    assert "diff.external" in err
+    assert not marker.exists()
 
 
 def test_git_guard_deletes_root_config_worktree_when_no_valid_keys_remain(
