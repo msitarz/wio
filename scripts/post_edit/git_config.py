@@ -575,6 +575,34 @@ def _is_safe_remote_url(value: str | None) -> bool:
     )
 
 
+def _matches_resolved_hooks_path(
+    raw: Path, repo_base: Path, expected_hooks: Path
+) -> bool:
+    """Verify `raw` canonically resolves to `expected_hooks` with no symlink tail.
+
+    Args:
+        raw: Absolute `core.hooksPath` candidate without `..`.
+        repo_base: Resolved main repository checkout directory.
+        expected_hooks: Expected real hooks directory.
+
+    Returns:
+        `True` when `raw` matches `expected_hooks` cleanly.
+    """
+    if raw == expected_hooks and expected_hooks.is_relative_to(repo_base):
+        rel_depth = len(expected_hooks.relative_to(repo_base).parts)
+        return has_no_symlink_tail(expected_hooks, rel_depth)
+    try:
+        resolved_expected = expected_hooks.resolve()
+        rel_parts = resolved_expected.relative_to(repo_base.resolve()).parts
+        return (
+            raw.parts[-len(rel_parts) :] == rel_parts
+            and has_no_symlink_tail(raw, len(rel_parts))
+            and raw.resolve() == resolved_expected
+        )
+    except OSError, ValueError:
+        return False
+
+
 def _is_valid_hooks_path(
     value: str | None, repo_base: Path, expected_hooks: Path
 ) -> bool:
@@ -597,17 +625,7 @@ def _is_valid_hooks_path(
     raw = Path(value)
     if value.startswith("~") or not raw.is_absolute() or ".." in raw.parts:
         return False
-    try:
-        resolved_expected = expected_hooks.resolve()
-        rel_parts = resolved_expected.relative_to(repo_base.resolve()).parts
-        same_tail = raw.parts[-len(rel_parts) :] == rel_parts
-        return (
-            same_tail
-            and has_no_symlink_tail(raw, len(rel_parts))
-            and raw.resolve() == resolved_expected
-        )
-    except OSError, ValueError:
-        return False
+    return _matches_resolved_hooks_path(raw, repo_base, expected_hooks)
 
 
 def _is_safe_worktree_config_entry(

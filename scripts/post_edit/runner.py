@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Subprocess runner types and execution helper for post-edit hooks."""
 
-import subprocess
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -38,6 +37,8 @@ def run_subprocess(args: Sequence[str], cwd: Path) -> CommandResult:
     Returns:
         Captured `CommandResult`, or exit code 127 when the binary is absent.
     """
+    import subprocess
+
     try:
         done = subprocess.run(
             list(args),
