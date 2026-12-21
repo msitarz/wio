@@ -30,10 +30,13 @@ def test_one_run_reports_every_problem_once_and_sorted(wio: Wio) -> None:
     # When `wio config check` runs
     output = wio.check_config("checks-several")
 
-    # Then each of the five is reported once, the output is sorted, and the exit
-    # code is 1
-    assert [line.split(": ")[1] for line in output.lines] == SEVERAL
-    assert all(line.startswith("error: ") for line in output.lines)
+    # Then each of the five is reported once, sorted, with the describe footer,
+    # and the exit code is 1
+    assert [line.split(": ")[1] for line in output.lines[:-1]] == SEVERAL
+    assert all(line.startswith("error: ") for line in output.lines[:-1])
+    assert output.lines[-1] == (
+        "Run `wio describe config` for valid settings and keys."
+    )
     assert output.exit_code == 1
 
 
@@ -47,10 +50,10 @@ def test_every_error_also_stops_the_other_commands(wio: Wio) -> None:
     listed = wio.run(["config", "list"])
 
     # Then the command exits 2, standard output is empty, and standard error holds
-    # each of the five errors, written as `check` writes them
+    # each of the five errors, written as `check` writes them (without footer)
     assert listed.exit_code == 2
     assert listed.stdout == ""
-    assert listed.stderr.splitlines() == checked.lines
+    assert listed.stderr.splitlines() == checked.lines[:-1]
 
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)

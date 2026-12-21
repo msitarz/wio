@@ -96,13 +96,15 @@ def test_one_report_holds_errors_and_warnings(wio: Wio) -> None:
     # When `wio rules check` runs
     output = wio.run(["rules", "check"])
 
-    # Then it prints the two warnings and the error in the order of the places,
-    # and exits 1
-    assert len(output.lines) == 3
+    # Then it prints the two warnings, the error, and the describe footer, exit 1
+    assert len(output.lines) == 4
     assert output.lines[0].startswith(f"warning: {OWNER}: ")
     assert output.lines[1].startswith(f"warning: {LOUD}:6: ")
     assert output.lines[2].startswith("error: stages.s.rules_include[0]: ")
     assert "demo.XYZ" in output.lines[2]
+    assert (
+        output.lines[3] == "Run `wio describe rules` for valid rule and manifest keys."
+    )
     assert output.exit_code == 1
 
 
@@ -118,8 +120,11 @@ def test_warnings_alone_and_nothing_exit_0(wio: Wio) -> None:
     _demo(wio, reference="demo.ARC", loud=False, owner=False)
     clean = wio.run(["rules", "check"])
 
-    # Then the first prints the two warnings and the second passes, each exit 0
-    assert [line.split(":")[0] for line in warned.lines] == ["warning", "warning"]
+    # Then the first prints the two warnings and footer, the second passes, exit 0
+    assert [line.split(":")[0] for line in warned.lines[:-1]] == ["warning", "warning"]
+    assert warned.lines[-1] == (
+        "Run `wio describe rules` for valid rule and manifest keys."
+    )
     assert warned.exit_code == 0
     assert (clean.stdout, clean.exit_code) == (PASSES, 0)
 
@@ -145,9 +150,12 @@ def test_each_fault_is_reported_once(wio: Wio) -> None:
     # When `wio rules check` runs
     output = wio.run(["rules", "check"])
 
-    # Then each of the four faults is one line and nothing else is printed
-    kinds = [tuple(line.split(": ")[:2]) for line in output.lines]
+    # Then each of the four faults is one line followed by the describe footer
+    kinds = [tuple(line.split(": ")[:2]) for line in output.lines[:-1]]
     assert len(kinds) == 4
+    assert output.lines[-1] == (
+        "Run `wio describe rules` for valid rule and manifest keys."
+    )
     assert sorted(kinds) == [
         ("error", f"{RULES}/demo/ARC001-open.md:1"),
         ("error", f"{RULES}/demo/ruleset.toml#rule_presets.local.rules_include[0]"),
@@ -176,12 +184,15 @@ def test_the_whole_repository_is_judged(wio: Wio) -> None:
     # When `wio rules check` runs
     output = wio.run(["rules", "check"])
 
-    # Then it prints a warning for each rule and exits 0
-    assert [line.split(": ")[1] for line in output.lines] == [
+    # Then it prints a warning for each rule followed by the footer and exits 0
+    assert [line.split(": ")[1] for line in output.lines[:-1]] == [
         f"{RULES}/spare/ARC001-a-rule.md",
         f"{RULES}/used/ARC001-a-rule.md",
     ]
-    assert all(line.startswith("warning: ") for line in output.lines)
+    assert all(line.startswith("warning: ") for line in output.lines[:-1])
+    assert output.lines[-1] == (
+        "Run `wio describe rules` for valid rule and manifest keys."
+    )
     assert output.exit_code == 0
 
 

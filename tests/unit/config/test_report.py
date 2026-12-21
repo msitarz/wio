@@ -4,7 +4,7 @@
 import json
 
 from wio.config.loader import Loaded
-from wio.config.report import report
+from wio.config.report import DESCRIBE_HINT, report
 from wio.models.diagnostics import Diagnostic
 
 ERROR = Diagnostic("error", "works.nonsense", "unknown key `nonsense`")
@@ -53,7 +53,11 @@ def test_an_error_exits_1_and_a_warning_or_note_exits_0() -> None:
 
     # Then the exit codes are 1, 0 and 0, and every diagnostic is printed
     assert codes == [1, 0, 0]
-    assert report(with_error, as_json=False)[0].count("\n") == 2
+    assert report(with_error, as_json=False)[0].splitlines() == [
+        "warning: stages.a: unused",
+        "error: works.nonsense: unknown key `nonsense`",
+        DESCRIBE_HINT,
+    ]
 
 
 def test_a_warning_or_note_alone_does_not_say_the_check_passed() -> None:

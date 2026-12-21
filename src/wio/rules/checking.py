@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 PASSES: Final = "The rules pass."
 """What `wio rules check` says when it has nothing to report."""
 
+DESCRIBE_HINT: Final = "Run `wio describe rules` for valid rule and manifest keys."
+"""Footer appended in text mode when diagnostics include an unknown key."""
+
 
 def check_rules(
     root: Path, config: Config, files: FileSystem
@@ -70,5 +73,10 @@ def run_check(services: Services, args: Namespace, stdio: Stdio) -> int:
     """
     config = services.settings.load()
     found = check_rules(services.repository.root(), config, services.files)
-    stdio.stdout.write(render_check(found, as_json=args.json, passes=PASSES))
-    return int(has_error(found))
+    failed = has_error(found)
+    has_unknown_key = any(d.message.startswith("unknown key ") for d in found)
+    footer = DESCRIBE_HINT if has_unknown_key else None
+    stdio.stdout.write(
+        render_check(found, as_json=args.json, passes=PASSES, footer=footer)
+    )
+    return int(failed)

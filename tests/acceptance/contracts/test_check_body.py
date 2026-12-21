@@ -16,7 +16,7 @@ B = ".agents/wio/works/b/README.md"
 PASSES = "The contracts pass.\n"
 MISSING_GOALS = f"error: {A}: The section `Goals` is required by the template `t`\n"
 KEY = (
-    f"warning: {B}: Unknown key `depend_on` in the metadata. "
+    f"warning: {B}: unknown key `depend_on` in the metadata. "
     "Did you mean `depends_on`?\n"
 )
 IGNORED = "The directive list is ignored because the contract follows the template `t`"

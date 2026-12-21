@@ -55,15 +55,24 @@ def render_json(diagnostics: Iterable[Diagnostic]) -> str:
 
 
 def render_check(
-    diagnostics: Iterable[Diagnostic], *, as_json: bool, passes: str
+    diagnostics: Iterable[Diagnostic],
+    *,
+    as_json: bool,
+    passes: str,
+    footer: str | None = None,
 ) -> str:
     """Render the result of a `check` command.
 
-    `json` is imported only when `as_json` is set.
+    `json` is imported only when `as_json` is set. When `footer` is given and
+    non-empty, it is appended on its own line after the diagnostics in text mode
+    only; JSON output and the clean `passes` banner stay unchanged.
     """
     ordered = sort_diagnostics(diagnostics)
     if as_json:
         return render_json(ordered) + "\n"
     if not ordered:
         return passes + "\n"
-    return render_text(ordered) + "\n"
+    text = render_text(ordered)
+    if footer:
+        return f"{text}\n{footer}\n"
+    return text + "\n"
