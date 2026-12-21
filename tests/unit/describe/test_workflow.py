@@ -179,7 +179,7 @@ def test_describe_command_invariants_cover_workflow_commands() -> None:
             "--cite",
             "requires `--result`",
             "review event",
-            "no spaces",
+            "optional whitespace around commas",
             "one commit paragraph",
             "git commit --allow-empty",
             "--require",

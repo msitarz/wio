@@ -13,5 +13,4 @@ trigger: always_on
 - Pass `-q` to `pytest` and inspect diffs incrementally (`git show <sha> --stat`
   plus `read_file` or file-scoped diffs instead of `git diff main..HEAD`).
 - Do not chain multiple `wio describe ... --inline` calls in one command.
-- Pass `--items` to `wio trailers` without spaces (`--items AC-1,AC-2`).
 - Skip standalone final `git status` turns after `git commit` succeeds.
