@@ -61,6 +61,7 @@ _SAMPLE_CONFIG = f"""\
 
 [roots.docs]
 paths = ["."]
+# <ruleset>.all is built in and selects every rule in the ruleset.
 rule_presets = ["demo.all"]
 
 {_CONFIG_BODY}"""
@@ -95,13 +96,12 @@ depends_on = []
 """
 
 _SAMPLE_CONTRACT = """\
-+++
-wio = 1
+<!-- wio
 id = "aaa111"
 template = "feature.leaf"
 roots = ["docs"]
 depends_on = []
-+++
+-->
 
 # Sample feature
 
@@ -325,12 +325,16 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                 "wio trailers none",
                 "wio trailers aaa111 deliver implement --items AC-1",
                 (
+                    "git commit -m 'feat: implement sample Work' "
+                    '-m "$(wio trailers aaa111 deliver implement --items AC-1)"'
+                ),
+                (
                     "wio trailers aaa111 deliver review --result pass "
                     "--judge agent --cite AC-1=pass"
                 ),
                 "wio trailers check --require commit-msg.txt",
                 "wio trailers fold block main..HEAD",
-                "wio trailers fold body main..HEAD",
+                "printf 'Summary\\n' | wio trailers fold body main..HEAD",
             ),
             files=(
                 _STANDALONE_CONFIG_FILE,
@@ -353,19 +357,30 @@ def engine_examples() -> tuple[DescribeExample, ...]:
         DescribeExample(
             title="End-to-end wio project workflow",
             commands=(
-                "wio check",
                 "wio lock",
+                "wio check",
                 "wio trailers none",
                 ("git commit -m 'chore: bootstrap wio project' -m 'Wio-Work: none'"),
                 "wio next",
                 "wio context aaa111 deliver implement",
                 "wio trailers aaa111 deliver implement --items AC-1",
                 (
+                    "git commit -m 'feat: implement sample' "
+                    '-m "$(wio trailers aaa111 deliver implement --items AC-1)"'
+                ),
+                (
                     "printf 'feat: implement sample\\n\\n"
                     "Wio-Work: aaa111\\nWio-Action: deliver\\n"
                     "Wio-Stage: implement\\nWio-Items: AC-1\\n' "
                     "| wio trailers check --require -"
                 ),
+                (
+                    "git commit --allow-empty -m 'chore: review sample' "
+                    '-m "$(wio trailers aaa111 deliver review --result pass '
+                    '--judge agent --cite AC-1=pass)"'
+                ),
+                "git rm .agents/wio/works/sample/README.md",
+                "git commit -m 'chore: retire sample Work' -m 'Wio-Work: none'",
             ),
             files=_PROJECT_FILES,
         ),

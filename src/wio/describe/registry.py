@@ -84,13 +84,15 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "Bootstrap",
         "`wio init` writes minimal valid `.agents/wio/config.toml` "
         "with `[works.defaults.actions]`, allowing template-less Works via "
-        "`wio contracts new`. Add templates, rulesets, roots, and "
+        "`wio contracts new`. Add templates, rulesets (and rules with "
+        "`wio rules new`), roots, and "
         "`.agents/wio/wio.lock` with `wio lock` incrementally, and validate "
         "them together with `wio check`. Run `wio "
         "describe <command> [--json]` for a command's forms, invariants, and "
         "authoring references; pass `--example` to `wio describe [<command>]` "
         "for complete, valid examples (oversized harness output writes to "
-        "`$TMPDIR/wio/describe/` and prints the path). `wio describe config` "
+        "`$TMPDIR/wio/describe/` and prints the path; pass `--inline` to print "
+        "it directly). `wio describe config` "
         "lists every `WIO_*` environment control (`WIO_AUTO`, `WIO_HOME`, "
         "`WIO_LOG`, `WIO_PREFER_HARNESS`).",
     ),
@@ -99,24 +101,30 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "Run `wio next`, then `wio context <work> <action> "
         "<stage>` (oversized harness bundles write to a temporary file and "
         "print its path), perform the work, run `wio trailers <work> <action> "
-        "<stage> ...`, commit with those trailers, and run `wio next` again. "
+        "<stage> ...`, commit with those trailers in one paragraph (for "
+        "example, `git commit -F commit-msg.txt` or a single `-m`, not one "
+        "`-m` per trailer line), and run `wio next` again. "
         "Use `wio trailers none` outside a Work and `wio trailers fold` for "
         "squash-merge pull requests.",
     ),
     WorkflowStep(
         "State boundaries",
         "Work contracts are static specs in git; progress "
-        "is in `Wio-*` git commit trailers read by `wio next`. The per-clone "
-        "JSONL event log is outside the repo under `$WIO_HOME/log/` "
-        "(`~/.agents/wio/log/` by default) and always records set `WIO_*` "
-        "environment variables.",
+        "is in `Wio-*` git commit trailers read by `wio next`. Retire a "
+        "completed Work by deleting its contract file with `git rm` and "
+        "committing with `Wio-Work: none`; its `Wio-*` records stay in git "
+        "history. The per-clone JSONL event log is outside the repo under "
+        "`$WIO_HOME/log/` (`~/.agents/wio/log/` by default) and always "
+        "records set `WIO_*` environment variables.",
     ),
     WorkflowStep(
         "Gates and reviews",
         "`wio trailers <work> <action> <stage> --result "
         "<r>` prints commit trailers and records a clone log review event; "
-        "once committed it advances `wio next`. `wio log review` only records "
-        "a clone log event: it prints no trailers and does not advance `wio next`. "
+        "once committed it advances `wio next`. When a gate review makes no "
+        "file edits, commit its trailers with `git commit --allow-empty`. "
+        "`wio log review` only records a clone log event: it prints no "
+        "trailers and does not advance `wio next`. "
         '`WIO_AUTO` bypasses unconfirmed `judge = "human"` gates without forging '
         "`Wio-Judge: human` commits; agent-judged gates and explicit non-`pass` "
         "records remain enforced.",
@@ -153,8 +161,10 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "stdout and exits 1 without running downstream checks."
             ),
             (
-                "Aggregates diagnostics across selected topics in "
-                "`sort_diagnostics` order without short-circuiting."
+                "Aggregates diagnostics across selected topics without "
+                "short-circuiting, sorted by single-path locations first, "
+                "natural path order (numeric segments by value), severity "
+                "(error, warning, note), then message."
             ),
             (
                 "Text output prints `All checks pass.` when empty or one "
@@ -303,16 +313,20 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "broken dependencies."
             ),
             (
+                "Retire a completed Work by removing its contract file with "
+                "`git rm` and committing with `Wio-Work: none`; its `Wio-*` "
+                "records stay in git history."
+            ),
+            (
                 "Retired `depends_on` ids pass `check` when effective `Wio-*` "
                 "records at `HEAD` (and any configured `completion_ref`) satisfy "
                 "each required `@dependencies:<action>` action under current "
                 "pipelines."
             ),
             (
-                "Work ids are 6 characters (`ID_LENGTH = 6`) from the "
-                "32-character `ID_ALPHABET` (`0123456789abcdefghjkmnpqrstvwxyz`, "
-                "excluding `i`, `l`, `o`, `u`), collision-checked against "
-                "existing Works on creation."
+                "Work ids are 6 characters from the 32-character alphabet "
+                "`0123456789abcdefghjkmnpqrstvwxyz` (excluding `i`, `l`, `o`, "
+                "`u`), collision-checked against existing Works on creation."
             ),
             (
                 "Section `pattern=` directives extract item ids referenced by "
@@ -454,6 +468,10 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "`log review` auto-resolves the reviewed commit from git history; it "
                 "prints no commit trailers and does not advance `wio next`."
             ),
+            (
+                "`log show` retains the latest review per judge and reviewed "
+                "commit for each work, action, and stage."
+            ),
         ),
     ),
     "next": CommandDescription(
@@ -579,7 +597,7 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Directives appear in one `<!-- wio: ... -->` comment at the "
                 "end of a heading."
             ),
-            "Supported directives are derived directly from `wio.formats.directives`.",
+            "Supported directives are listed in the Template directives table below.",
         ),
     ),
     "trailers": CommandDescription(
@@ -625,8 +643,10 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "`--result`, and is refused without `--result`."
             ),
             (
-                "`--result` or `--cite` writes a review event to the clone log "
-                "(`--cite` does not print a `Wio-Cite:` trailer)."
+                "`--result` (with optional `--cite`) writes a review event to "
+                "the clone log (`--cite` requires `--result` and does not "
+                "print a `Wio-Cite:` trailer). When a gate review makes no file "
+                "edits, commit its trailers with `git commit --allow-empty`."
             ),
             (
                 "`check --require` exempts git-generated subjects beginning `Merge `, "
@@ -650,8 +670,16 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "so historical records stay valid."
             ),
             (
-                "`--items` accepts comma-separated item ids matching contract "
-                "section `pattern=` directives and writes `Wio-Items`."
+                "`--items` accepts comma-separated item ids with no spaces "
+                "after commas (for example, `--items AC-1,AC-2`) matching "
+                "contract section `pattern=` directives and writes `Wio-Items` "
+                "formatted as `AC-1, AC-2`."
+            ),
+            (
+                "Pass the entire trailer block as one commit paragraph (for "
+                "example, `git commit -F commit-msg.txt` or a single `-m` "
+                "containing the `wio trailers` output), not one `-m` per "
+                "trailer line."
             ),
         ),
     ),

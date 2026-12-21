@@ -104,10 +104,13 @@ def test_describe_engine_workflow_covers_bootstrap_loop_boundaries_and_gates() -
         "$WIO_HOME/log/",
         "~/.agents/wio/log/",
         "WIO_*",
+        "git rm",
+        "Wio-Work: none",
     ):
         assert term in steps["State boundaries"]
     for term in (
         "--result",
+        "git commit --allow-empty",
         "wio log review",
         "does not advance",
         "WIO_AUTO",
@@ -127,10 +130,12 @@ def test_describe_command_invariants_cover_workflow_commands() -> None:
             "canonical order",
             "absent `.agents/wio/wio.lock`",
             "without running downstream checks",
-            "`sort_diagnostics`",
+            "natural path order",
+            "error, warning, note",
             "`All checks pass.`",
             "`--json`",
         ),
+        "contracts": ("git rm", "Wio-Work: none"),
         "init": ("[works.defaults.actions]", "overwrites", "outside a git"),
         "next": (
             "git commit `Wio-*`",
@@ -164,6 +169,7 @@ def test_describe_command_invariants_cover_workflow_commands() -> None:
             "log.record_env_vars",
             "git history",
             "does not advance",
+            "latest review per judge and reviewed commit",
         ),
         "trailers": (
             "required on gates",
@@ -171,7 +177,11 @@ def test_describe_command_invariants_cover_workflow_commands() -> None:
             "--judge",
             "defaults to `agent`",
             "--cite",
+            "requires `--result`",
             "review event",
+            "no spaces",
+            "one commit paragraph",
+            "git commit --allow-empty",
             "--require",
             "Merge ",
             "Revert ",

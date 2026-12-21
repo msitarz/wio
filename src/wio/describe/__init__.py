@@ -63,6 +63,11 @@ class DescribeSpec:
             help="Write the description as a single-line JSON object.",
         )
         add_delivery_options(parser, noun="description")
+        parser.epilog = (
+            "In a harness session, output exceeding the effective byte "
+            "threshold writes to $TMPDIR/wio/describe/ and prints only the "
+            "path unless --inline or --output is passed."
+        )
 
 
 def describe() -> DescribeSpec:
