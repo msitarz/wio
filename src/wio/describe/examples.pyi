@@ -25,7 +25,9 @@ class DescribeExample:
         - `title` is a non-empty human-readable heading.
         - `commands` holds deterministic `wio` commands or trailer invocations.
         - `files` holds ordered `ExampleFile` entries whose extracted files pass
-          the corresponding `wio ... check` commands.
+          the corresponding `wio ... check` commands (directly for
+          `engine_examples`, or overlaid onto that scaffold for
+          `command_examples`).
     """
 
     title: str
@@ -53,7 +55,9 @@ def command_examples(name: str) -> tuple[DescribeExample, ...]:
         - Returns a non-empty tuple of deterministic, timestamp-free examples
           for every command in `registered_commands()`.
         - Each example exercises `name`'s live `wio <name>` forms and valid
-          config, template, contract, rule, or trailer syntax.
+          config, template, contract, rule, or trailer syntax; commands that
+          depend on the shared project scaffold point to
+          `wio describe --example` rather than duplicating it.
 
     Args:
         name: Registered subcommand name.

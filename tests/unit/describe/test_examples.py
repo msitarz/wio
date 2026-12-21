@@ -113,6 +113,25 @@ def test_command_examples_cover_every_registered_command(command: str) -> None:
     _assert_rendered_examples(first, text, payload)
 
 
+@pytest.mark.parametrize(
+    "command",
+    [name for name in registered_commands() if name not in {"describe", "init"}],
+)
+def test_command_examples_reference_engine_scaffold_without_duplicating_config(
+    command: str,
+) -> None:
+    """Point subcommand examples at `wio describe --example` instead of duplicating."""
+    # Given a registered subcommand that operates on a wio project scaffold
+    # When its examples are queried
+    examples = command_examples(command)
+    paths = {file.path for ex in examples for file in ex.files}
+
+    # Then it points to `wio describe --example` and omits the shared config/contract
+    assert all("wio describe --example" in ex.title for ex in examples)
+    assert ".agents/wio/config.toml" not in paths
+    assert ".agents/wio/works/sample/README.md" not in paths
+
+
 def test_command_examples_raises_wio_error_for_unknown_command() -> None:
     """AC-2: `command_examples('bogus')` raises `WioError` naming valid commands."""
     # Given an unregistered command name
