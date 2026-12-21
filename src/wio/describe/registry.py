@@ -90,7 +90,8 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "describe <command> [--json]` for a command's forms, invariants, and "
         "authoring references; pass `--example` to `wio describe [<command>]` "
         "for complete, valid examples (oversized harness output writes to "
-        "`$TMPDIR/wio/describe/` and prints the path). `wio describe config` "
+        "`$TMPDIR/wio/describe/` and prints the path; pass `--inline` to print "
+        "it directly). `wio describe config` "
         "lists every `WIO_*` environment control (`WIO_AUTO`, `WIO_HOME`, "
         "`WIO_LOG`, `WIO_PREFER_HARNESS`).",
     ),
@@ -99,7 +100,8 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "Run `wio next`, then `wio context <work> <action> "
         "<stage>` (oversized harness bundles write to a temporary file and "
         "print its path), perform the work, run `wio trailers <work> <action> "
-        "<stage> ...`, commit with those trailers, and run `wio next` again. "
+        "<stage> ...`, commit with those trailers in one paragraph (not one "
+        "`-m` per trailer line), and run `wio next` again. "
         "Use `wio trailers none` outside a Work and `wio trailers fold` for "
         "squash-merge pull requests.",
     ),
@@ -639,10 +641,10 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "`--result`, and is refused without `--result`."
             ),
             (
-                "`--result` or `--cite` writes a review event to the clone log "
-                "(`--cite` does not print a `Wio-Cite:` trailer). When a gate "
-                "review makes no file edits, commit its trailers with "
-                "`git commit --allow-empty`."
+                "`--result` (with optional `--cite`) writes a review event to "
+                "the clone log (`--cite` requires `--result` and does not "
+                "print a `Wio-Cite:` trailer). When a gate review makes no file "
+                "edits, commit its trailers with `git commit --allow-empty`."
             ),
             (
                 "`check --require` exempts git-generated subjects beginning `Merge `, "
@@ -666,8 +668,16 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "so historical records stay valid."
             ),
             (
-                "`--items` accepts comma-separated item ids matching contract "
-                "section `pattern=` directives and writes `Wio-Items`."
+                "`--items` accepts comma-separated item ids with no spaces "
+                "after commas (for example, `--items AC-1,AC-2`) matching "
+                "contract section `pattern=` directives and writes `Wio-Items` "
+                "formatted as `AC-1, AC-2`."
+            ),
+            (
+                "Pass the entire trailer block as one commit paragraph (for "
+                "example, `git commit -F commit-msg.txt` or a single `-m` "
+                "containing the `wio trailers` output), not one `-m` per "
+                "trailer line."
             ),
         ),
     ),

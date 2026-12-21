@@ -61,6 +61,7 @@ _SAMPLE_CONFIG = f"""\
 
 [roots.docs]
 paths = ["."]
+# <ruleset>.all is built in and selects every rule in the ruleset.
 rule_presets = ["demo.all"]
 
 {_CONFIG_BODY}"""
@@ -325,12 +326,16 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                 "wio trailers none",
                 "wio trailers aaa111 deliver implement --items AC-1",
                 (
+                    "git commit -m 'feat: implement sample Work' "
+                    '-m "$(wio trailers aaa111 deliver implement --items AC-1)"'
+                ),
+                (
                     "wio trailers aaa111 deliver review --result pass "
                     "--judge agent --cite AC-1=pass"
                 ),
                 "wio trailers check --require commit-msg.txt",
                 "wio trailers fold block main..HEAD",
-                "wio trailers fold body main..HEAD",
+                "printf 'Summary\\n' | wio trailers fold body main..HEAD",
             ),
             files=(
                 _STANDALONE_CONFIG_FILE,
@@ -360,6 +365,10 @@ def engine_examples() -> tuple[DescribeExample, ...]:
                 "wio next",
                 "wio context aaa111 deliver implement",
                 "wio trailers aaa111 deliver implement --items AC-1",
+                (
+                    "git commit -m 'feat: implement sample' "
+                    '-m "$(wio trailers aaa111 deliver implement --items AC-1)"'
+                ),
                 (
                     "printf 'feat: implement sample\\n\\n"
                     "Wio-Work: aaa111\\nWio-Action: deliver\\n"
