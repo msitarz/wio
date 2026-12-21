@@ -101,11 +101,12 @@ root_independent = true
 
 # Stages. A stage marked `gate` judges an artifact, and each of its records
 # carries a result. `session = "fresh"` asks for a new agent session, so the
-# reviewer does not share the author's context. Every non-human stage sets
-# `[stages.<name>.harnesses.antigravity]` `next_metadata` with its Antigravity
-# `invoke_subagent(...)` call (`Model="flash"` on bounded documentation and
-# mechanical review stages, `Model="inherit"` elsewhere) so `wio-deliver` stays
-# harness-agnostic. The define, amend and ratify
+# reviewer does not share the author's context. Every non-human stage delegated
+# to a subagent sets `[stages.<name>.harnesses.antigravity]` `next_metadata`
+# with its Antigravity `invoke_subagent(...)` call (`Model="flash"` on bounded
+# documentation and mechanical review stages, `Model="inherit"` elsewhere) so
+# `wio-deliver` stays harness-agnostic; `define` runs interactively in the main
+# session via the `wio-define` skill. The define, amend and ratify
 # stages select the contract root, whose presets give the rules for writing
 # contracts, and their gates and the amend and ratify stages add the contracts
 # preset they need. The deliver stages select the Work's roots, whose
@@ -116,24 +117,8 @@ root_independent = true
 # the rules for its own work.
 
 [stages.define]
-goal = """\
-Interview the driver until the intent is clear, using the draft's Purpose and \
-Intent as working space. Decide whether the Work is a leaf (`feature.leaf` for \
-new module boundaries or `.pyi` stubs, `direct` for small/declarative or \
-single-boundary changes that still promote `wio describe` and docs, or \
-`minimal` for small internal changes or bug fixes that change neither \
-`wio describe` nor docs) or a parent (`feature.parent`). Print that template \
-with `wio templates show <name>` (or `wio contracts skeleton <name> --work \
-<id>`), and rewrite the contract in its shape, keeping the Work's id and its \
-dependencies and not its roots or actions, so that the new template's roots \
-and actions apply; the Intent section does not carry over. Ask the driver for \
-anything still missing. For a parent, create its children with `wio contracts \
-new feature --parent <id> --title <title>`. Check the result with `wio \
-contracts check`."""
+skill = "wio-define"
 roots = ["contract"]
-
-[stages.define.harnesses.antigravity]
-next_metadata = 'invoke_subagent(TypeName="self", Model="inherit")'
 
 [stages.review-contract]
 gate = true

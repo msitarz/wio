@@ -120,6 +120,7 @@ def _project(
     shutil.copy(REPO / ".agents/wio/config.toml", _config(root))
     shutil.copytree(REPO / ".agents/wio/templates", root / ".agents/wio/templates")
     shutil.copytree(REPO / ".agents/wio/rules", root / ".agents/wio/rules")
+    shutil.copytree(REPO / ".agents/skills", root / ".agents/skills")
     defaults = {
         "parent/README.md": _work("a1b2c3", constraints=("C-1",)),
         "parent/k3m9xq/README.md": _work("k3m9xq", items=("AC-1", "AC-3")),
