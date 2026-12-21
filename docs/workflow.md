@@ -4,10 +4,11 @@ This repository builds wio on wio. Its live configuration is in
 [.agents/wio/config.toml](../.agents/wio/config.toml), its templates in
 [.agents/wio/templates](../.agents/wio/templates), and its rulesets in
 [.agents/wio/rules](../.agents/wio/rules). Engine concepts live in
-[concepts.md](concepts.md). To diagnose past session telemetry or evolve this
-workflow safely, use
+[concepts.md](concepts.md). To explore this workflow, diagnose past session
+telemetry, or evolve it safely, use
+[`wio-guide`](../.agents/skills/wio-guide/SKILL.md) (read-only workflow Q&A),
 [`wio-analyse`](../.agents/skills/wio-analyse/SKILL.md) (read-only session
-analysis) and
+analysis), and
 [`wio-workflow-tune`](../.agents/skills/wio-workflow-tune/SKILL.md)
 (progressive workflow tuning).
 
