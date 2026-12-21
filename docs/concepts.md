@@ -22,9 +22,9 @@ That is the whole engine:
    its directives require, from its template or, without one, from its own
    headings.
 3. **Compile.** Given a Work, an **action** and a **stage**, `wio context`
-   prints a bundle: the stage's goal or a pointer to its skill, the contract
-   with the inheritable sections of its ancestors, and the **rules** selected
-   for the stage.
+   prints a bundle: the stage's goal, skill pointer or human confirmation
+   guidance, the contract with the inheritable sections of its ancestors, and
+   the **rules** selected for the stage.
 4. **Record.** Every commit of a stage carries a **record** in its message,
    and wio reads progress from those records, never from the files.
 
@@ -62,11 +62,11 @@ else (skills, stage presets, rule presets, rulesets, the event log) plugs into
 these.
 
 The engine prepares and describes the work; it does not move it forward. That is
-the job of a **driver**: whoever advances a Work through its stages. Today the
-driver is a human, later it can be an orchestrator. The driver names the action
-and the stage, honors the gates and decides what happens after a back-edge. The
-engine never decides these things itself. It can propose the next step, and it
-warns about inconsistencies, but it never blocks a choice.
+the job of a **driver**: whoever advances a Work through its stages, whether a
+human or an orchestrator. The driver names the action and the stage, honors the
+gates and decides what happens after a back-edge. The engine never decides
+these things itself. It can propose the next step, and it warns about
+inconsistencies, but it never blocks a choice.
 
 ```mermaid
 flowchart LR
@@ -107,7 +107,7 @@ not say yet; elsewhere, too, *open* marks a form that is not settled
 | `[actions]` | *optional* | The actions whose pipelines the Work replaces. | [Where the pipeline comes from](#where-the-pipeline-comes-from) |
 | `[x]` | *optional* | The one table for the project's own data: wio skips its contents, while any other unknown key of a contract gets a warning. | [Anatomy](#anatomy) |
 | `tracks` | *reserved* | Planned: which items of other Works an item contributes to. | [Tracking items](#tracking-items-planned) |
-| First heading | *open* | The Work's title. | [Anatomy](#anatomy) |
+| First heading | *optional* | The Work's title. | [Anatomy](#anatomy) |
 | `##` headings | — | The sections checked against their directives, from the template or, without one, from the contract's own headings, and the ones a descendant inherits. | [Checking a contract](#checking-a-contract-against-its-template) |
 | Directory layout | — | Under `nesting`, a Work's parent is the Work of the nearest directory above that holds exactly one; under `flat`, no Work has a parent. | [Parent and leaf](#parent-and-leaf) |
 
@@ -116,12 +116,12 @@ not say yet; elsewhere, too, *open* marks a form that is not settled
 | Symbol | Presence | Purpose | See |
 | --- | --- | --- | --- |
 | `kind` | *required* | The declared kind the template serves. | [Kinds and entry templates](#kinds-and-entry-templates) |
-| `description` | *open* | What tools show when they list templates. | [What a template is](#what-a-template-is) |
+| `description` | *optional* | What tools show when they list templates. | [What a template is](#what-a-template-is) |
 | `shape` | *optional* | A free description of the Work the author expected, such as `"leaf"` or `"parent"`. | [What a template is](#what-a-template-is) |
-| `[actions]` | *open* | The default pipeline of each action. | [Where the pipeline comes from](#where-the-pipeline-comes-from) |
-| `[contract]` | *open* | The metadata of the contracts the template produces. | [From template to contract](#from-template-to-contract) |
+| `[actions]` | *optional* | The default pipeline of each action. | [Where the pipeline comes from](#where-the-pipeline-comes-from) |
+| `[contract]` | *optional* | The metadata of the contracts the template produces. | [From template to contract](#from-template-to-contract) |
 | `<!-- wio: required -->` | *optional* | The section must be present in the contract. | [Directives](#directives) |
-| `<!-- wio: items>=N -->` | *optional* | The section must hold at least `N` items; what counts is *open*. | [Directives](#directives) |
+| `<!-- wio: items>=N -->` | *optional* | The section must hold at least `N` items. | [Directives](#directives), [Item ids](#item-ids) |
 | `<!-- wio: pattern=... -->` | *optional* | The section's items must match a regular expression, and the matches are their item ids; it is written plainly or between double quotes. | [Directives](#directives), [Item ids](#item-ids) |
 | `<!-- wio: inherit -->` | *optional* | The section is included in every descendant's resolved view. | [Inheritance, computed](#inheritance-computed) |
 
@@ -142,32 +142,32 @@ name carries no meaning, and the rule may be at any depth of its ruleset.
 
 | Symbol | Presence | Purpose | See |
 | --- | --- | --- | --- |
-| `description` | *open* | What the ruleset is for. | [Rulesets on disk](#rulesets-on-disk) |
-| `[families]` | *open* | The code prefixes the ruleset owns, with their topics. | [Codes and families](#codes-and-families) |
+| `description` | *optional* | What the ruleset is for. | [Rulesets on disk](#rulesets-on-disk) |
+| `[families]` | *optional* | The code prefixes the ruleset owns, with their topics. | [Codes and families](#codes-and-families) |
 | `[rule_presets.<name>]` | *optional* | The ruleset's rule presets, with `rules_include` and `rules_exclude` naming its own items by bare name. | [Rule presets](#rule-presets) |
 
 ### The config
 
 | Symbol | Presence | Purpose | See |
 | --- | --- | --- | --- |
-| `[gates] results` | *open* | The results a gate can record. | [The event log](#the-event-log) |
+| `[gates] results` | *optional* | The results a gate can record; `pass`, `fail` and `unknown` by default. | [The event log](#the-event-log) |
 | `[works] dir` | *optional* | The Works directory, relative to the repository root; `.agents/wio/works` by default. | [Which files are Works](#which-files-are-works) |
 | `[works] hierarchy` | *optional* | The hierarchy mode, `"flat"` or `"nesting"`; `"flat"` by default. | [Parent and leaf](#parent-and-leaf) |
 | `[works.defaults.actions]` | *optional* | The default actions of a contract without a template. | [Where the pipeline comes from](#where-the-pipeline-comes-from) |
 | `[templates] dir` | *optional* | The templates directory, relative to the repository root; `.agents/wio/templates` by default. | [Kinds and entry templates](#kinds-and-entry-templates) |
 | `[templates.kinds]` | *optional* | The valid kinds, each with its entry template. | [Kinds and entry templates](#kinds-and-entry-templates) |
-| `[actions.<name>]` | *open* | An action, with its `description`, `after`, `invalidated_by`, `on_demand`, `completion_ref`, `prolog` and `epilog`. | [What an action is](#what-an-action-is), [What `wio next` proposes](#what-wio-next-proposes) |
-| `[roots.<name>]` | *open* | A root: its `paths`, and its `rule_presets` (*optional*), which select its rules. | [Roots and rulesets](#9-roots-and-rulesets) |
-| `[stages.<name>]` | *open* | A stage: exactly one of `goal` and `skill` is required, and `rules_include`, `rules_exclude`, `roots`, `gate`, `judge`, `session`, `next_metadata` and `harnesses` are optional. | [Stage](#7-stage) |
-| `[stage_presets]` | *open* | Named, ordered lists of stages. | [Stage presets](#13-stage-presets-process-built-on-the-engine) |
+| `[actions.<name>]` | *optional* | An action, with its `description`, `after`, `invalidated_by`, `on_demand`, `completion_ref`, `prolog` and `epilog`. | [What an action is](#what-an-action-is), [What `wio next` proposes](#what-wio-next-proposes) |
+| `[roots.<name>]` | *optional* | A root: its `paths`, and its `rule_presets` (*optional*), which select its rules. | [Roots and rulesets](#9-roots-and-rulesets) |
+| `[stages.<name>]` | *optional* | A stage: non-human stages require exactly one of `goal` and `skill`; `judge = "human"` gates set neither `goal`, `skill`, nor `session = "fresh"`; `rules_include`, `rules_exclude`, `roots`, `gate`, `judge`, `session`, `next_metadata` and `harnesses` are optional. | [Stage](#7-stage) |
+| `[stage_presets]` | *optional* | Named, ordered lists of stages. | [Stage presets](#13-stage-presets-process-built-on-the-engine) |
 | `[rule_presets.<name>]` | *optional* | Named selections of rules, with `rules_include` and `rules_exclude`. | [Rule presets](#rule-presets) |
 | `[rulesets.<name>]` | *optional* | A ruleset's `alias` (*optional*, at most one) and `root_independent` (*optional*, `false` by default). | [Rulesets on disk](#rulesets-on-disk) |
 | `rules_always_include` | *optional* | Rules every stage gets, over any root's or stage's exclude. | [How a rule is selected](#how-a-rule-is-selected) |
 | `rules_always_exclude` | *optional* | Codes and families no stage gets: the final veto. | [How a rule is selected](#how-a-rule-is-selected) |
-| `[skills] paths` | *open* | Where wio looks for skills first. | [Stage](#7-stage) |
+| `[skills] paths` | *optional* | Where wio looks for skills first. | [Stage](#7-stage) |
 | `[trailers] reader` | *optional* | How records are read from messages: `scan` or `git`. | [Reading records](#reading-records) |
 | `[log]` | *optional* | Harness definitions, harness preference and additional environment variables for the event log. | [Log settings](../src/wio/config/README.md#log-settings) |
-| Bundle settings | *optional* | A size threshold and the separator between the items of the rules section; their keys are *open*. | [The context compiler](#11-the-context-compiler) |
+| `[bundle]` | *optional* | `separator` between rules-section items (`\n\n` by default), `size_threshold` in UTF-8 bytes, and per-harness overrides under `[bundle.harnesses.<name>]`. | [The context compiler](#11-the-context-compiler) |
 
 `wio config` shows these settings with their source (`list` and `show`), and
 `wio config check` prints every diagnostic of the file, one
@@ -183,8 +183,8 @@ every other command refuse the config. Bare `wio config` prints the help.
 | `<ruleset>.<item>` | — | In `rules_*` and `rule_presets`, a family, code or preset of a ruleset, by name or alias. | [Names and references](#names-and-references) |
 | `all` | — | After `<ruleset>.`, the preset that holds the whole ruleset. | [Rule presets](#rule-presets) |
 | `@work` | — | In a stage's `roots`, the Work's roots. | [Which roots a stage selects](#which-roots-a-stage-selects) |
-| `@descendants:<action>` | — | In `invalidated_by`, that action on any descendant. | [What `wio next` proposes](#what-wio-next-proposes) |
-| `@dependencies:<action>` | — | In `invalidated_by`, that action on the Works in `depends_on`. | [What `wio next` proposes](#what-wio-next-proposes) |
+| `@descendants:<action>` | — | In `after` and `invalidated_by`, that action on any descendant. | [What `wio next` proposes](#what-wio-next-proposes) |
+| `@dependencies:<action>` | — | In `after` and `invalidated_by`, that action on the Works in `depends_on`. | [What `wio next` proposes](#what-wio-next-proposes) |
 
 ### Commit messages
 
@@ -203,8 +203,12 @@ every other command refuse the config. Bare `wio config` prints the help.
 | Symbol | Presence | Purpose | See |
 | --- | --- | --- | --- |
 | `$WIO_HOME` | *optional* | The Wio home, where the event log lives; `~/.agents/wio` by default. | [The Wio home](#the-wio-home) |
-| `$TMPDIR` | — | Where a bundle is written when no path is given. | [The context compiler](#11-the-context-compiler) |
+| `$WIO_AUTO` | *optional* | Enables human-gate bypass in `wio next` and `wio context` (`1`, `true`, `yes`, `on`; empty, `0`, `false`, `no`, `off` disables). | [Gate](#8-gate) |
+| `$WIO_PREFER_HARNESS` | *optional* | Comma-separated harness preference order overriding `[log] prefer_harness`, or `none` to clear it. | [Sessions](#sessions) |
+| `$WIO_LOG` | *optional* | Set to `off` to disable writing to the event log. | [The event log](#the-event-log) |
+| `$TMPDIR` | — | Where a bundle or `wio describe` output is written when delivered to a default temporary file. | [The context compiler](#11-the-context-compiler) |
 | `.agents/wio/config.toml` | — | The config. | [Glossary](../GLOSSARY.md) |
+| `.agents/wio/wio.lock` | — | Optional workflow lockfile checked by `wio lock check`, `wio check` and `wio context`. | [The workflow lockfile](#the-workflow-lockfile) |
 | Works directory | — | Where wio looks for Works: `[works] dir`, `.agents/wio/works` by default. | [Which files are Works](#which-files-are-works) |
 | Templates directory | — | The templates: `[templates] dir`, `.agents/wio/templates` by default; a file without a `wio` block is ignored. | [Kinds and entry templates](#kinds-and-entry-templates) |
 | `.agents/wio/rules/` | — | The repository's rulesets, one directory each. | [Rulesets on disk](#rulesets-on-disk) |
@@ -294,16 +298,16 @@ TOML comments in metadata are not carried when wio prepares or rewrites a
 block; explanations for the agent belong in the Markdown body of the template.
 Its authoring comments are kept in the contract.
 
-wio knows these keys, and an unknown key is a **warning**, in contracts,
-templates and rules alike, naming the key and the known key it is close to, if
-any ("unknown key `depend_on`; did you mean `depends_on`?"). A typo is visible
-and nothing is blocked. The config is different: a key it does not know is an
-error, because every command reads it. A known key with a wrong type, such as a
-string where a list belongs, is an error. Keys planned for later, such as
-`tracks` for tracking items, are reserved and do not warn. Data of a project's
-own goes in a table named exactly `[x]`. wio skips whatever it holds and never
-warns about it, while a table of any other unknown name warns like any unknown
-key:
+wio knows these keys, and an unknown key is a **warning** in contracts and
+rules, naming the key and the known key it is close to, if any ("unknown key
+`depend_on`; did you mean `depends_on`?"). A typo is visible and nothing is
+blocked. The config and templates are stricter: a key they do not know is an
+error, because every command or contract built from them reads it. A known key
+with a wrong type, such as a string where a list belongs, is an error. Keys
+planned for later, such as `tracks` for tracking items, are reserved and do not
+warn. Data of a project's own goes in a table named exactly `[x]`. wio skips
+whatever it holds and never warns about it, while a table of any other unknown
+name warns like any unknown key:
 
 ```toml
 [x]
@@ -414,9 +418,9 @@ docs/superpowers/specs/
 
 Each file gains a `+++` block on its first line, with the marker and a
 generated id, and keeps the rest of its text as it was. Ids are generated, not
-made up ([Identity and location](#identity-and-location)); until
-`wio contracts adopt` writes the block in v0.2
-([Open points](#15-open-points)), a person or a script adds it:
+made up ([Identity and location](#identity-and-location)); until a command such
+as `wio contracts adopt` writes the block ([Open points](#15-open-points)), a
+person or a script adds it:
 
 ```markdown
 +++
@@ -641,22 +645,23 @@ its case, and a name that no template has is an error that lists the names that
 exist. A project with a template error is refused, as `wio templates list`
 refuses it.
 
-Carrying an existing Work's identity into a skeleton belongs to `wio contracts`,
-and `--work` and `--keep` are not options of `wio templates show`. With
-`--work <id>`, a skeleton of `wio contracts` is the one for that existing Work:
-`template` is the requested template, and the Work's `id` and `depends_on` are
-carried over, because they are its identity and its ordering in any template.
-Everything else comes from the new template's defaults. `--keep <key>`, which
-can be repeated, carries more on request: it takes any key or table of the Work,
-so `--keep roots` and `--keep actions` keep its roots and its action overrides,
-and `--keep x` keeps data of its own, which a move between templates would
-otherwise lose. The keys that the skeleton handles already, `id`, `template`,
-`depends_on` and `wio`, cannot be kept. wio knows no procedure for moving
-between templates, so it never decides what else to keep: the skill that knows
-its templates does. On standard error, wio lists the Work's metadata the
-skeleton does not carry, so nothing is dropped silently; standard output stays
-the skeleton. A stage that moves a Work to another template uses `wio contracts`
-with `--work`, so the Work keeps its id and its records.
+Carrying an existing Work's identity into a skeleton belongs to
+`wio contracts skeleton`, and `--work` and `--keep` are not options of
+`wio templates show`. With `--work <id>`, `wio contracts skeleton <name>`
+prepares the skeleton for that existing Work: `template` is the requested
+template, and the Work's `id` and `depends_on` are carried over, because they
+are its identity and its ordering in any template. Everything else comes from
+the new template's defaults. `--keep <key>`, which can be repeated, carries
+more on request: it takes any key or table of the Work, so `--keep roots` and
+`--keep actions` keep its roots and its action overrides, and `--keep x` keeps
+data of its own, which a move between templates would otherwise lose. The keys
+that the skeleton handles already, `id`, `template`, `depends_on` and `wio`,
+cannot be kept. wio knows no procedure for moving between templates, so it never
+decides what else to keep: the skill that knows its templates does. On standard
+error, wio lists the Work's metadata the skeleton does not carry, so nothing is
+dropped silently; standard output stays the skeleton. A stage that moves a Work
+to another template uses `wio contracts skeleton` with `--work`, so the Work
+keeps its id and its records.
 
 ### Kinds and entry templates
 
@@ -709,8 +714,8 @@ does not know about it. It only checks the result. So a kind's templates and the
 skills of its define stages are written together, as one package: the skills
 know which templates the kind has, name them, and print them with
 `wio templates show <name>`, and the agent rewrites the contract in the chosen
-shape, keeping the Work's identity with `wio contracts`. wio does not rewrite
-contracts itself.
+shape, keeping the Work's identity with `wio contracts skeleton`. wio does not
+rewrite contracts itself.
 
 `wio templates list` prints the templates grouped by kind, kinds and names in
 sorted order, each template on a line with its name, an `[entry]` mark where
@@ -908,10 +913,10 @@ Under **`nesting`**, directories are the hierarchy:
 Under **`flat`**, no Work has a parent or children, and any number of Works may
 share a directory. What a hierarchy gives therefore gives nothing:
 `@descendants` resolves to nothing, and the config's `@descendants:<action>`
-in `invalidated_by` matches nothing and warns about nothing; no Work inherits a
-section, because no Work has an ancestor; the cycle check sees only
-`depends_on`. What a template's `shape` means is the workflow's, and wio does
-not compare it with the tree in either mode.
+in `after` and `invalidated_by` matches nothing and warns about nothing; no
+Work inherits a section, because no Work has an ancestor; the cycle check sees
+only `depends_on`. What a template's `shape` means is the workflow's, and wio
+does not compare it with the tree in either mode.
 
 In both modes, a directory between the Works directory and a Work need not be a
 Work: a plain directory only groups files, so a project can group its spec
@@ -974,10 +979,11 @@ names the roots it touches in `roots`, using the names the config gives them.
   ([The context compiler](#11-the-context-compiler)).
 - An empty `roots` list and a missing one mean the same: no roots. Templates can
   therefore keep `roots = []` as a placeholder.
-- `roots` may be empty. That is not an error in `wio contracts check`. It fails
-  only when a stage selects rules by the Work's roots
-  ([Which roots a stage selects](#which-roots-a-stage-selects)), and then
-  loudly.
+- `roots` may be empty. That is not an error in `wio contracts check`. When a
+  stage selects rules by the Work's roots
+  ([Which roots a stage selects](#which-roots-a-stage-selects)), `wio context`
+  emits a warning and selects no rules rather than refusing the run
+  ([context checks](../src/wio/context/README.md#refusing-what-cannot-be-trusted)).
 
 How many roots a leaf may have is a choice of the workflow. A workflow can ask
 for exactly one root per leaf, so that a Work spanning a FastAPI backend
@@ -1037,27 +1043,32 @@ depends_on = ["a7b2c4", "k3m9xq"]
 - `wio contracts check` verifies that every id exists and that there are no
   cycles. Under `nesting`, each parent also depends implicitly on its
   children, and that edge counts too.
-- A `depends_on` id that is not in the tree is looked up in the history: wio
-  reads the latest record of that Work reachable from `HEAD`, with the
-  configured reader. With no record at all it is an **error**, because the id is
-  mistyped or the Work never got anywhere. With a record it is a **note** that
-  shows that record ("depends on removed Work `y4k2mq`, last record:
-  `deliver`/`system-review`, pass"), and the dependency counts as satisfied for
-  ordering and for the cycle check. wio does not interpret action names, so it
-  cannot tell why the Work was deleted; the driver reads the note and decides
-  whether the dependents still hold, and `wio contracts show` lists them.
-- A dependency means the other Work comes first. Which of its actions must have
-  run is open ([Open points](#15-open-points)). It applies to the Work that
-  lists it and to no other: a parent's dependency holds back only that parent,
-  and a child that needs the same Work lists it itself. So the graph is exactly
-  the listed edges plus each parent's implicit dependency on its children, and
-  that is the graph the cycle check walks. A sibling may build on one child of a
-  parent while the parent's integration waits for the sibling. Whether a
-  dependency also holds back the dependent's definition is an open point.
+- A `depends_on` id that is not an active Work in the tree is verified against
+  git history using the dependent's `@dependencies:<action>` prerequisites
+  ([Checking the Works](../src/wio/contracts/README.md#checking-the-works)).
+  When the dependent has no `@dependencies:<action>` target, or when no
+  effective record exists for that id in first-parent history, it is an
+  **error** (`The dependency <id> is not a Work`). Otherwise, wio checks the
+  retired Work's history against candidate pipelines from the project's current
+  templates and `[works.defaults.actions]`, honoring reverts, `invalidated_by`
+  and `completion_ref` while bypassing unconfirmed human gates: a satisfied
+  retired dependency passes silently, while an unsatisfied, unlanded or
+  unverifiable one reports an error with guidance.
+- Which actions wait on `depends_on` is configured by `@dependencies:<action>`
+  in an action's `after` list
+  ([What `wio next` proposes](#what-wio-next-proposes)): a workflow can hold
+  back delivery on `@dependencies:deliver`, hold back definition on
+  `@dependencies:define`, or let independent actions proceed in parallel. A
+  listed dependency applies to the Work that lists it and to no other: a
+  parent's dependency holds back only that parent, and a child that needs the
+  same Work lists it itself. So the graph is exactly the listed edges plus each
+  parent's implicit dependency on its children, and that is the graph the cycle
+  check walks. A sibling may build on one child of a parent while the parent's
+  integration waits for the sibling.
 
 ### Tracking items (planned)
 
-This is planned for v0.2 or v0.3 and is not part of v0.1.
+This is planned and not yet implemented.
 
 A parent's items, such as its acceptance criteria, are usually established by
 its descendants together, and the parent is written before they exist. So the
@@ -1220,31 +1231,29 @@ happens and check invariants afterwards.
 
 ### What `wio next` proposes
 
-This comes in v0.2 and is not part of v0.1, and this section is a sketch. It
-records the direction chosen (currency from records, `after` for order,
-`invalidated_by` for staleness, on-demand actions, gates with results). The Work
-that builds `wio next` settles the details against the records v0.1 produces.
-The record format is fixed in v0.1. Config keys may be added in v0.2, and the
-keys v0.1 defines keep their meaning: `gates.results` stays the vocabulary, and
-which results let the next stage start becomes a key of its own, such as
-`[gates] continue = ["pass"]`. The cases it must settle are listed in the
-[open points](#15-open-points).
+`wio next` proposes the next action and stage for active Works from the
+effective records in git first-parent history
+([advisor guarantees](../src/wio/next/README.md#guarantees)). It is read-only
+and advisory: the driver may still run another stage or action.
 
-`wio next` proposes the next action and stage for a Work. It is a heuristic over
-the records in the git history ([Records](#records)), and the driver may do
-something else. Every proposal says so in one fixed line.
-
-- Actions are considered in the order that `after` gives: an action comes after
-  the actions it lists, and actions with no relation between them are ordered by
-  name, so the order never depends on how the config file is laid out. `after`
-  means order and nothing else. A cycle in `after` is an error in
-  `wio config check`, and so is an entry that starts with `@`, because `after`
-  has no such form yet; one is added when a Work needs it, such as
-  `@descendants:deliver` to order a Work after its descendants' delivery. An
-  `@` prefix in `invalidated_by` other than the ones defined is reserved for
-  v0.2: v0.1 accepts it with a note and does not read it. On-demand
-  actions are never proposed. The proposal is the first stage, in the first
-  action, that is not current.
+- Records are read along `HEAD`'s first-parent history, oldest first, dropping
+  reverted commits (and restoring them on revert-of-revert) and skipping
+  malformed records and `Wio-Work: none`.
+- Actions are considered in the order that `after` gives, breaking ties
+  alphabetically by name so the order never depends on file layout. An action's
+  `after` entries may name another action of the same Work,
+  `@dependencies:<action>` (that action on every Work in `depends_on`), or
+  `@descendants:<action>` (that action on every descendant). `wio config check`
+  rejects same-Work `after` cycles, invalid `@` prefixes, undeclared actions,
+  and plain `after` entries naming an `on_demand` action without a
+  `completion_ref`. When a proposed action's scoped `after` target is not yet
+  complete (or has not landed on its `completion_ref`), `wio next` marks the
+  Work `blocked` with its blocking Work ids and any `completion_blockers`.
+- Unstarted `on_demand` actions are skipped. Once an `on_demand` action has a
+  fresh record in its latest cycle, `wio next` continues proposing its
+  remaining stages and gates until the pipeline passes.
+- An `@` prefix in `invalidated_by` other than `@descendants:` and
+  `@dependencies:` produces a note in `wio config check` and is ignored.
 - A stage is **current** when it has a record, and its latest record is newer
   than the latest record of every earlier stage in the same pipeline. When an
   earlier stage is done again after a back-edge, the stages after it stop being
@@ -1257,7 +1266,7 @@ something else. Every proposal says so in one fixed line.
 
   ```toml
   [actions.deliver]
-  after = ["define"]
+  after = ["define", "@dependencies:deliver", "@descendants:deliver"]
   invalidated_by = ["define", "amend", "@descendants:deliver"]
   ```
 
@@ -1280,9 +1289,11 @@ something else. Every proposal says so in one fixed line.
 - Only stages in the Work's current pipeline count. Records of a stage that the
   pipeline no longer contains are ignored, for example after a leaf is promoted
   to a parent with a different pipeline.
-- A gate's latest record carries its result, and which results let the next
-  stage start is declared with the results, when `wio next` is built. A gate
-  with `judge = "human"` is passed only by a result that a human judged.
+- On a gate stage, only `pass` lets the next stage start; any other result
+  (such as `fail` or `unknown`) proposes the previous stage again (or retries a
+  first-stage gate). A gate with `judge = "human"` requires `Wio-Judge: human`,
+  unless `WIO_AUTO` is enabled to bypass unconfirmed human gates without
+  bypassing agent-judged gates or explicit non-`pass` records.
 
 In a workflow like [wio's own](workflow.md), defining runs top-down and
 delivering runs bottom-up over a tree. A parent is defined before the Works its
@@ -1297,8 +1308,11 @@ leaves depend on it.
 
 ### Invariants wio checks
 
-`wio contracts check`, `wio templates check` and `wio config check` verify
-mechanically what wio relies on, and they do not judge how a workflow is built:
+`wio check` runs the project's config, templates, contracts, rules and lockfile
+checks together (each also available through `wio config check`,
+`wio templates check`, `wio contracts check`, `wio rules check` and
+`wio lock check`). They verify mechanically what wio relies on, and do not
+judge how a workflow is built:
 
 - Every template a contract names exists, and its kind is a declared kind.
   Every kind's entry template exists and has that kind.
@@ -1318,17 +1332,21 @@ mechanically what wio relies on, and they do not judge how a workflow is built:
   action; it is not an empty pipeline. Work with no stage to run belongs in a
   ticketing system, not in the repository.
 - Every action name, stage preset id and stage name in a template, a contract or
-  `[works.defaults.actions]` exists, `after` has no cycle and names no on-demand
-  action, the names in `invalidated_by` are declared actions with a known
-  prefix, and every stage's skill can be found.
+  `[works.defaults.actions]` exists, same-Work `after` has no cycle, scoped
+  `after` entries use `@dependencies:<action>` or `@descendants:<action>` with
+  a declared action, plain `after` names no on-demand action unless it declares
+  a `completion_ref`, the names in `invalidated_by` are declared actions with a
+  known prefix, and every stage's skill can be found.
 - Every root a contract or a stage names is a root in the config. The config
   keys roots, stage presets and actions by name, so TOML itself rejects a
   duplicate name.
 - The paths the config names are normalized paths inside the repository: the
   paths of a root, which are also unique within it, `[skills] paths`,
   `[templates] dir` and `[works] dir`.
-- Every `depends_on` id exists, and there are no cycles in the graph of listed
-  dependencies plus each parent's implicit dependency on its children.
+- Every `depends_on` id is an active Work or a retired Work verified against
+  git history for required `@dependencies:<action>` targets
+  ([Dependencies](#dependencies)), and there are no cycles in the graph of
+  listed dependencies plus each parent's implicit dependency on its children.
 - No stage appears twice in one pipeline. Records key on the Work, the action
   and the stage, so two positions of one stage could not be told apart.
 - Required sections are present, as the contract's directives say
@@ -1349,8 +1367,8 @@ A stage definition has these parts:
 | Part | Meaning |
 | --- | --- |
 | `name` | Identifier used in config, rules, records and logs. |
-| `goal` | A short text that says what to produce. Used when the instructions fit in a few lines. Exactly one of `goal` and `skill`. |
-| `skill` | A skill name, used instead of a goal when the procedure needs references, templates or scripts. Exactly one of `goal` and `skill`. |
+| `goal` | A short text that says what to produce. Used when the instructions fit in a few lines. Exactly one of `goal` and `skill` on non-human stages; forbidden when `judge = "human"`. |
+| `skill` | A skill name, used instead of a goal when the procedure needs references, templates or scripts. Exactly one of `goal` and `skill` on non-human stages; forbidden when `judge = "human"`. |
 | `rules_include`, `rules_exclude` | Optional. Which rules the stage adds and drops, after its roots' rule presets ([How a rule is selected](#how-a-rule-is-selected)). |
 | `roots` | Optional. Which roots the stage selects rules from ([Which roots a stage selects](#which-roots-a-stage-selects)). Without it, the stage uses the Work's roots. |
 | `gate` | Optional. `true` when the stage judges an artifact, so each of its records carries a result ([Gate](#8-gate)). |
@@ -1378,11 +1396,14 @@ next_metadata = "model=luna; effort=low"
 A stage's `session` and `next_metadata` can vary by harness
 ([Sessions](#sessions)).
 
-A stage has exactly one of a goal and a skill: with both or with neither,
-`wio config check` reports an error, so moving a stage from a goal to a skill
-means replacing the key and no goal silently stands in for a missing skill. A
-stage with a skill hands its procedure to that skill. The engine does not care
-which; it prints the goal or names the skill, and compiles the rules.
+A non-human stage has exactly one of a goal and a skill: with both or with
+neither, `wio config check` reports an error, so moving a stage from a goal to
+a skill means replacing the key and no goal silently stands in for a missing
+skill. A stage with `judge = "human"` is a pure human approval gate and sets
+neither `goal`, `skill`, nor `session = "fresh"`, because no reviewer session
+runs for it. A stage with a skill hands its procedure to that skill. The engine
+does not care which; it prints the goal, confirmation guidance or skill
+pointer, and compiles the rules.
 
 wio does not load or run skills, but it finds them, so it can check that a
 stage's skill exists and tell when it changed. A skill is a directory named
@@ -1429,7 +1450,7 @@ driver follows, not a rule the engine enforces.
 Nobody stores it. "Which stage is the Work at" is a decision, not a fact that
 the repository can answer. A stage may have produced a valid artifact that did
 not pass its review, and with back-and-forth the answer is not even monotonic.
-So the **driver** names the stage: the human in v0.1, an orchestrator later. The
+So the **driver** names the stage: a human or an orchestrator. The
 command that starts a session (`wio context`, given the Work, the action and the
 stage) is the declaration. What the history can say is which stages left a
 record, and `wio next` proposes from that
@@ -1479,10 +1500,12 @@ result: `wio trailers` refuses a gate's record without one, and a stage that is
 not a gate cannot record one. The bundle's header says when a stage is a gate.
 
 Who judges is the workflow's business. A review can be done by an agent in a
-fresh session with different rules, or by a human. A human approval is a review
-stage too, for example `architecture-approval`, whose goal says that a person
-approves the artifact. A review that changes no files records its result in an
-empty commit.
+fresh session with different rules, or by a human. A gate with
+`judge = "human"` is a pure human approval gate: it sets neither `goal`,
+`skill`, nor `session = "fresh"`, so no reviewer session runs for it, and
+`wio context` renders confirmation guidance (or notes when `WIO_AUTO` bypasses
+confirmation). A review that changes no files records its result in an empty
+commit.
 
 A gate's record says who judged it, in `Wio-Judge`. A commit's author cannot,
 because agents commit under the person's git identity and a squash merge gives
@@ -1490,19 +1513,15 @@ a pull request one author. A record without `Wio-Judge` was judged by a human,
 so a person who records a result by hand adds nothing. `wio trailers --result`
 always writes the trailer: `agent` by default, because agents run the tool, and
 `human` with `--judge human` when a person judged, whether they ran the command
-or told the agent to record their decision. A gate with `judge = "human"`
-needs a human's judgment, and the bundle's header says that a person must
-judge. `wio trailers` does not refuse `agent` for it: the reviewer session that
-the stage's goal or skill starts records its own result with `agent`, and the
-driver then records theirs with `human`, each a record and each an event. The
-gate is passed by a result that a human judged, and `wio next` reads from the
-history in v0.2 which record counts. Until then the driver reads it. This is a
-stated claim, not a proof: an agent could type `--judge human`. But the claim is
-explicit and reviewable, and the tool's default cannot produce it by accident.
-
-In v0.2 a gate with `judge = "human"` may need neither a goal nor a skill, so
-that it has no reviewer session and only the human judges. Today every stage
-has exactly one of the two ([Stage](#7-stage)), and so does such a gate.
+or told the agent to record their decision. A gate with `judge = "human"` needs
+a human's judgment, and the bundle's header says that a person must judge.
+`wio trailers` does not refuse `agent` for it, while `wio next` requires a
+`pass` record with `Wio-Judge: human` to pass a `judge = "human"` gate—unless
+`WIO_AUTO` is enabled, which bypasses unconfirmed human gates without writing a
+human record to history or bypassing explicit non-`pass` records. `Wio-Judge`
+is a stated claim, not a proof: an agent could type `--judge human`. But the
+claim is explicit and reviewable, and the tool's default cannot produce it by
+accident.
 
 There is no gate object to learn and no approval flag, only stages marked
 `gate = true` that record a result.
@@ -1520,11 +1539,11 @@ good gate looks like, are the [workflow's](workflow.md#6-gates).
 
 ### What the engine enforces
 
-In v0.1, the engine describes gates and the driver honors them. `wio context`
-prints the stage's session advice, and `wio trailers` records the result. It
-does not block anything. Enforcement (for example refusing to start a stage
-whose gate did not pass) belongs to a later orchestrator, which keeps the state
-in its own run record and not in the repository.
+The engine describes gates, proposes next steps through `wio next`, prints
+session advice in `wio context`, and records results through `wio trailers`. It
+does not block a driver from running another stage. Hard enforcement (for
+example refusing to start a stage whose gate did not pass) belongs to an
+orchestrator, which keeps its own run state outside the repository.
 
 ## 9. Roots and rulesets
 
@@ -1607,8 +1626,8 @@ rules: it picks the roots that count, and each of them brings its
 
 ### Paths
 
-In v0.1 `paths` are descriptive. Rules are selected by root name, never by
-path, so paths are used for three things:
+`paths` are descriptive. Rules are selected by root name, never by path, so
+paths are used for three things:
 
 - the header of each group of rules in a bundle, so the agent knows which files
   the rules are for ([The context compiler](#11-the-context-compiler));
@@ -2012,8 +2031,9 @@ Two commands report problems of rule selection, and what each reports follows
 from what it reads. `wio config check` reads the config and the names of the
 directories under `.agents/wio/rules/` and whether each has a `ruleset.toml`,
 and nothing of a rule file. `wio rules check` reads the rule files and the
-manifests, so it owns every check that needs them. A `rules_*` key on a template
-or a contract is the templates and contracts Works' to report.
+manifests, so it owns every check that needs them. A `rules_*` key on a
+template or a contract is reported by `wio templates check` or
+`wio contracts check`.
 
 `wio config check` reports these errors:
 
@@ -2087,13 +2107,14 @@ Output, printed to the session:
    separator, but not the metadata. The skill's files therefore count through
    their hash in the header. References and scripts are part of a skill's
    procedure, so all its files count, but not symbolic links among them.
-2. The stage's goal, or, for a stage with a skill, one fixed instruction to read
-   it: "This stage's procedure is the skill `wio-define`. Read
-   `.agents/skills/wio-define/SKILL.md` and follow it; its other files are in
-   the same directory." The path is relative to the repository. The bundle does
-   not include the skill's text, so it stays small and works with any harness
-   that can read files, and a harness that loads the skill itself can use it as
-   usual.
+2. The stage's goal, human confirmation guidance for a `judge = "human"` gate
+   (noting active `WIO_AUTO` bypass when set), or, for a stage with a skill,
+   one fixed instruction to read it: "This stage's procedure is the skill
+   `wio-define`. Read `.agents/skills/wio-define/SKILL.md` and follow it; its
+   other files are in the same directory." The path is relative to the
+   repository. The bundle does not include the skill's text, so it stays small
+   and works with any harness that can read files, and a harness that loads the
+   skill itself can use it as usual.
 3. The resolved contract: the Work plus inheritable sections from its
    ancestors, without their metadata blocks and directive comments
    ([What it is](#what-it-is)).
@@ -2157,18 +2178,28 @@ Properties that matter:
 - **Explainable**: `wio rules list --explain` lists why each rule was included
   or excluded, without changing the bundle.
 - **Sized**: harnesses truncate long command output, and a truncated bundle
-  looks complete. The header states the body size in UTF-8 bytes; an optional
-  threshold in the same unit warns when that size is greater, and `--output`
-  writes the bundle to a file that the agent reads with its file tools. Without
-  a path it writes `wio/<repo>/<bundle-id>.md` in the temporary directory and
-  prints that path. The temporary directory is `$TMPDIR` when that is set to a
-  non-empty value, used as it is without a test: harnesses set it to a directory
-  their sandbox lets the session write, which a configured path might not be.
-  When `$TMPDIR` is unset or empty it is `/tmp` on Linux or `/private/tmp` on
-  macOS, if a small test file can be written there; otherwise the command fails
-  and says to set `$TMPDIR` or to pass a path. `--output <path>` writes where it
-  is told, and a path inside the worktree gets a warning, because an uncommitted
-  bundle can be committed by mistake and marks the tree as changed.
+  looks complete. The header states the body size in UTF-8 bytes. When
+  `wio context` runs inside a detected harness session without `--output` or
+  `--inline` and the full rendered bundle exceeds `[bundle] size_threshold`
+  (or `[bundle.harnesses.<name>] size_threshold`, falling back to `4096` bytes
+  when unset), it automatically writes `wio/<repo>/<bundle-id>.md` in the
+  temporary directory and prints only that path; `--inline` forces standard
+  output. On inline delivery, an explicit threshold emits a body-size warning
+  when `bundle.size` exceeds it
+  ([output delivery](../src/wio/context/README.md#output-delivery)). `--output`
+  without a path writes to the same default temporary file. The temporary
+  directory is `$TMPDIR` when that is set to a non-empty value, used as it is
+  without a test: harnesses set it to a directory their sandbox lets the
+  session write, which a configured path might not be. When `$TMPDIR` is unset
+  or empty it is `/tmp` on Linux or `/private/tmp` on macOS, if a small test
+  file can be written there; otherwise the command fails and says to set
+  `$TMPDIR` or to pass a path. `--output <path>` writes where it is told, and a
+  path inside the worktree gets a warning, because an uncommitted bundle can be
+  committed by mistake and marks the tree as changed.
+- **Lock-checked**: when `.agents/wio/wio.lock` exists, `wio context` compares
+  it with the working tree before delivery, warns on drift or read errors
+  without blocking, and records its `lock_id` in the `context` event
+  ([The workflow lockfile](#the-workflow-lockfile)).
 - **Once per session, and again when needed**: the bundle is injected at session
   start. If the harness compacts the context, the session runs the command
   again and gets the same bundle id. If the contract is amended afterwards, the
@@ -2313,10 +2344,10 @@ in `HEAD` is one that the change being committed deletes, so the commit that
 retires or abandons a Work still carries its record, and its ids are checked
 against `HEAD`'s contract.
 
-In v0.1 the write form takes one Work and refuses a list of Works; the list form
-that this section describes comes later. `wio trailers none` prints
-`Wio-Work: none` for a commit that belongs to no Work, and takes no action,
-stage or option.
+Currently the write form takes one Work and refuses a list of Works;
+`wio trailers check`, `wio trailers fold` and `wio next` read multi-Work lists.
+`wio trailers none` prints `Wio-Work: none` for a commit that belongs to no
+Work, and takes no action, stage or option.
 
 With `--result` it also writes the `review` event to the event log, with the
 items `--cite` names (such as `--cite ARC001=fail --cite AC-2=pass`), so a
@@ -2337,21 +2368,11 @@ of another action or stage, for example a squash merge that holds a whole pull
 request's records, is not skipped: it holds the artifact. So every call of a
 gate that takes several commits finds the same commit, and a gate records its
 result on each of its commits, because only the latest record counts. The walk
-reads records with the configured reader; it is the one place v0.1 reads records
-from the history. `--reviewed <sha>` overrides the rule, for example for a
-review of an older commit. Review events reach the
+reads records with the configured reader. Review events reach the
 [log sink](../src/wio/log/README.md#appending-an-event) after the result passes
-the form's checks. The override and the comparison warnings below remain part
-of the design.
-`wio trailers --result` warns when the commit it works out differs from the one
-recorded by the gate's `context` event, because then the artifact changed while
-it was under review, and when the review started on a tree with uncommitted
-changes, because then no commit holds all of what was judged. The event it
-compares with is this session's first `context` event for the gate, where the
-review started. When wio cannot see the session id, it is the earliest `context`
-event for the same Work, action and stage from the same working directory since
-the latest `review` event for them, so a bundle injected again after the
-artifact changed does not move the start of the review.
+the form's checks. An explicit `--reviewed <sha>` override and warnings that
+compare the reviewed commit against the gate's starting `context` event remain
+planned extensions to this command.
 
 `wio trailers check` reads a commit message or a pull request body. It has two
 modes, because a message is checked either when it is written or long after.
@@ -2384,10 +2405,6 @@ as an error at commit time and as a warning afterwards: for `scan`, a `Wio-`
 line in a paragraph that is not a record, for example one with a prose line or
 a wrapped value inside; for `git`, a record that is not in the message's last
 paragraph.
-
-Writing and checking records is part of v0.1, and so is the short walk back
-from `HEAD` that finds a gate's reviewed commit. Reading progress from the
-history comes with `wio next` in v0.2.
 
 ### Reading records
 
@@ -2440,8 +2457,8 @@ an error, because it would put the state in a different place for each working
 directory. Wio creates the directory on the first write and never writes
 elsewhere in the user's directories. Only the adapter of the default reads the
 user's home directory, and only when `$WIO_HOME` is unset, so a test sets
-`$WIO_HOME` and no component needs to know about `HOME`. In v0.1 it holds the
-event log, and the personal workflows beyond v0.2 would live there too.
+`$WIO_HOME` and no component needs to know about `HOME`. Today it holds the
+event log, and personal workflows may live there later.
 
 A harness may forbid the session to write there. Wio then warns, names the path
 and says to add an exception to the harness's configuration so that sessions can
@@ -2459,12 +2476,13 @@ codes, times and the working directory. The configured environment variables
 determine which values the sink places in the envelope. The log is personal
 to one machine, so the history answers "what was done" for everyone, and the
 log answers "what I started". Writing it never
-blocks a command, a failure is only a warning, and it can be turned off. In v0.1
-it records two events:
+blocks a command, a failure is only a warning, and `WIO_LOG=off` turns it off.
+It records two events:
 
 - `context`: a session started a stage, with the Work, action, stage, bundle id,
-  size, the code and file hash of each rule it received, the harness and the
-  session id. For a gate, it also records
+  size, the code and file hash of each rule it received, the harness, the
+  session id, and the 12-character `lock_id` when a valid
+  `.agents/wio/wio.lock` is present. For a gate, it also records
   the commit the review starts from, found with the same rule as the reviewed
   commit (skipping the gate's own commits), and whether the working tree had
   uncommitted changes. A second review of the same artifact, after an `unknown`
@@ -2500,10 +2518,27 @@ reads this activity from all the files of the clone's log.
 
 The sink reads the
 [configured harness variables](../src/wio/log/README.md#harness-session)
-from the recording process. A
-harness session id can join an event to its transcript for token and cost
-analysis. When the process has no session id, the envelope still carries a
-time and working directory for correlating activity.
+from the recording process, and also records every set `WIO_*` variable so
+control flags such as `WIO_AUTO` stay visible in the log. A harness session id
+can join an event to its transcript for token and cost analysis. When the
+process has no session id, the envelope still carries a time and working
+directory for correlating activity.
+
+### The workflow lockfile
+
+An optional `.agents/wio/wio.lock` file snapshots everything `wio context`
+compiles project bundles from: `.agents/wio/config.toml`, templates, rules
+under `.agents/wio/rules/`, and stage-referenced project skills (excluding
+user-level skills), with SHA-256 digests and repo-relative paths
+([`wio.lock`](../src/wio/lock/README.md)).
+
+- `wio lock` validates the config and rewrites `.agents/wio/wio.lock`
+  deterministically so workflow edits appear in pull request diffs.
+- `wio lock check` (and `wio check` when the lockfile is present) fails on
+  drift, missing entries, or parse errors.
+- `wio context` warns before delivery when the working tree disagrees with
+  `.agents/wio/wio.lock` without blocking the session, and records its
+  12-character `lock_id` in the `context` event.
 
 ## 13. Stage presets: process built on the engine
 
@@ -2513,7 +2548,7 @@ preset** is a named, ordered list of stages, and this section is about it. A
 named apart, in the config and in the text, because one word for both would
 make every mention ambiguous.
 
-The engine ships no stage presets in v0.1. A stage preset becomes the pipeline
+The engine ships no built-in stage presets. A stage preset becomes the pipeline
 of an action wherever a template or a contract names it, so most contracts
 never list stages themselves.
 
@@ -2567,15 +2602,6 @@ and its own selection give it.
   and a shared boundary is a leaf of its own, so interleaved stages
   are not needed. Records and the log key on the Work, the action and the stage,
   so they can be added later.
-- Whether defining a Work holds back on its dependencies, so the dependent's
-  contract can cite the dependency's contract, while independent Works are
-  defined in parallel. The first split exercise leans towards yes.
-- Which results let a gate's next stage start, for `wio next`, for example
-  `pass` continues and `fail` goes back, and that a gate with
-  `judge = "human"` is passed only by a human's result.
-- Whether a stage with `gate = true` and `judge = "human"` may have neither a
-  goal nor a skill, so that no reviewer session runs and only the human judges.
-  Every stage has exactly one of the two today.
 - Path hints for rules inside a root, so a ruleset can say which files of the
   root it is for, for example tests colocated with sources. The preferred shape
   is paths on a root's rule preset:
@@ -2590,7 +2616,7 @@ and its own selection give it.
   It changes only how bundles and `wio rules list --path` show rules, not which
   rules a stage selects.
 - A scope check that warns when a change touches files outside the roots of the
-  Work its records name. It needs the record reader, so it belongs with v0.2.
+  Work its records name.
 - Whether `wio contracts new` also avoids ids that appear in the history, so a
   deleted Work's id is never reused with its old records.
 - Suppressing a diagnostic, and a stable code on each one, so users can look
@@ -2602,71 +2628,41 @@ and its own selection give it.
   style-preserving parser.
 - Importing existing specs that carry no marker: a mode that takes every `.md`
   file with front matter and an `id` as a Work, and configurable id generation.
-  An id such as `SPEC-012` is already valid. The mode needs default
-  actions for contracts without a template, since such specs name none
-  ([Where the pipeline comes from](#where-the-pipeline-comes-from)).
+  An id such as `SPEC-012` is already valid.
 - A named file template as the default, `[works] default_template`, for
   defaults that need directives, such as a section every adopted spec must
   have; setting it together with `[works.defaults.actions]` would be an error.
 - Moving `shape` from the template's metadata into the config, beside the
   kinds.
-- `wio init`, planned for v0.2, which writes a minimal config whose
-  `[works.defaults.actions]` gives a project's contracts their actions without
-  a template.
-- `wio contracts adopt <file>...`, planned for v0.2, which adds the marker and
-  a generated id to an existing file, so marking a spec takes one command.
-- Generated integrations with workflows such as Kiro, for v0.3 or later:
-  `wio init` would detect them and write config for them, never code paths in
-  the engine.
+- `wio contracts adopt <file>...`, which adds the marker and a generated id to
+  an existing file, so marking a spec takes one command.
+- Generated integrations with workflows such as Kiro: `wio init` would detect
+  them and write config for them, never code paths in the engine.
 - A third hierarchy mode, exclusive like the other two and never mixed with
   `nesting`, in which a `parent` id field gives the hierarchy and directories
   mean nothing. Some tools' front matter already has a `parent` key, such as
   MADR's for Jekyll navigation, so such a field must not collide with it.
-- A config default for the path that `wio contracts new` writes, planned for
-  v0.2, such as `[works] new_path = "{slug}/spec.md"`, whose key and
-  placeholder are provisional, so that people and agents need not pass
-  `--path` each time.
-- Sibling splits and the joining of stage presets, which come after v0.1. A
-  sibling split has no channel for shared constraints; passing inheritable
-  sections along `depends_on` could close that.
-- Tracing a parent's items to the child items that establish them (v0.2 or
-  v0.3). The proposed design is under [Tracking items](#tracking-items-planned),
-  and the shape of its `[tracks]` table is open. Tracing a parent's constraints
-  is not covered.
+- A config default for the path that `wio contracts new` writes, such as
+  `[works] new_path = "{slug}/spec.md"`, whose key and placeholder are
+  provisional, so that people and agents need not pass `--path` each time.
+- Sibling splits and the joining of stage presets. A sibling split has no
+  channel for shared constraints; passing inheritable sections along
+  `depends_on` could close that.
+- Tracing a parent's items to the child items that establish them. The proposed
+  design is under [Tracking items](#tracking-items-planned), and the shape of
+  its `[tracks]` table is open. Tracing a parent's constraints is not covered.
 - Giving a Work that designs a shared boundary the contracts of its sibling
   Works as context. For now a stage goal or a skill asks the agent to read them.
-- The order of records in a history with merge commits, where "the order of
-  the history" is not a total order. Topological order, oldest first, is the
-  likely answer, for `wio next` to settle.
 - A directive by which a template asks for coverage of its items, such as that
-  every item of a section is cited by some stage's records before a gate. v0.1
-  only carries ids ([Item ids](#item-ids)), and records already hold what such
-  a check would read, so adding it later breaks nothing.
+  every item of a section is cited by some stage's records before a gate. Today
+  wio only checks that cited ids exist ([Item ids](#item-ids)), and records
+  already hold what such a check would read, so adding it later breaks nothing.
 - Recipes for harness hooks that inject the bundle again after compaction.
-- A lock file for the whole workflow, like `uv.lock`, for v0.3 or later.
-  `.agents/wio/wio.lock` records everything `wio context` compiles bundles from:
-  the config, each template, each rule a layer selects (its ruleset, code,
-  name and file hash), and each skill a stage names (where it was found and a
-  hash of its files), and later where a copied ruleset came from.
-  - `wio lock` rewrites it on purpose, so a change to the workflow shows up in
-    the pull request's diff: a code that now names a different rule, an edited
-    skill, a new template.
-  - `wio context` warns, before compiling a bundle, when the repository is out
-    of sync with the lock and names what changed. `wio lock check` fails on the
-    same differences, for a project that wants unreviewed workflow changes to
-    stop CI. wio itself still never blocks a session.
-  - A **lock id**, a hash of the lock, is recorded in every `context` event. Two
-    sessions with the same lock id ran under the same workflow, as two with the
-    same bundle id saw the same context. A skill found in a user's directory is
-    part of the lock too, so a machine that runs a different version of it shows
-    up as a mismatch.
-  - It is the natural unit of evaluation: two commits, each with its
-    `wio.lock`, run the same Work, and the results are compared by a skill, a
-    human gate, or both. An evaluation is then a Work of its own kind, with its
-    own template and actions, so the evaluation harness uses the engine rather
-    than sitting beside it.
-- Personal workflows, beyond v0.2: a user's own `~/.agents/wio` providing a
-  workflow for a repository, in two cases with different problems.
+- Lockfile follow-ons: recording where a copied ruleset came from in
+  `.agents/wio/wio.lock`, and using `wio.lock` as the unit of comparison for a
+  separate evaluation harness.
+- Personal workflows: a user's own `~/.agents/wio` providing a workflow for a
+  repository, in two cases with different problems.
   - **Inside a repository that uses wio.** A team member layers their own
     rulesets, stages, stage or rule presets, or templates over the project's
     config. Personal rule presets for the project's roots are the easy start,
@@ -2693,23 +2689,17 @@ and its own selection give it.
 - The environment variables that harnesses set for their temp directory, to
   check before `$TMPDIR`: verify them in the documentation of Claude Code,
   Codex, pi, opencode and Hermes.
-- Cases the `wio next` Work must settle, found on paper:
-  - a gate's record under `define` or `amend` makes delivery stale even when
-    the contract did not change, for example a second opinion on a defined
-    contract;
-  - the gate of an on-demand action is never proposed once its first stage has
-    run, because the action is never proposed;
-  - "delivered", which `depends_on` and a parent's implicit dependency on its
-    children rely on, names no action in an engine without built-in actions;
-    `after` could take `@descendants:` and `@dependencies:` to say which;
-  - retiring finished leaves before their parent is delivered leaves the parent
-    with nothing for `@descendants` to resolve;
-  - dropping an edge to a retired Work changes the dependent's contract, and no
-    action clearly matches that change;
-  - staleness flows up the tree through `@descendants:` but not down, although
-    inherited constraints flow down when a parent is amended.
-- How users get the skills wio offers. In v0.1, `wio-define` lives in this
-  repository at `.agents/skills/wio-define/` and is copied, like a ruleset. A
-  command that installs it from the package may come later.
-- The exact list of harness skill directories wio searches, checked against
-  each harness's documentation when it is built.
+- Finer-grained invalidation in `wio next`: today any record of an action
+  listed in `invalidated_by` (including a gate record, such as a second opinion
+  on a defined contract) makes downstream actions stale even when the contract
+  did not change.
+- Downward staleness propagation in `wio next`: `invalidated_by` flows
+  staleness up the tree through `@descendants:` and along `depends_on` through
+  `@dependencies:`, not down from an amended parent to its descendants even
+  though inherited sections flow down.
+- How users get packaged skills wio may offer (for example, a command that
+  installs them from the package instead of copying them from a repository).
+- The exact built-in list of harness skill directories wio searches: today wio
+  searches `.agents/skills` and `.claude/skills` by default (after
+  `[skills] paths`), and expanding the built-in list requires checking each
+  harness's documentation.
