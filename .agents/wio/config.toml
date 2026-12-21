@@ -319,11 +319,14 @@ next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
 goal = """\
 Carry the lasting rules, reasons and diagrams of the contracts this Work \
 promotes into the README.md and GLOSSARY.md of the directories they touched, \
-linking instead of copying. The sources are the Work's contract, those of its \
-descendants, and those of the delivered Works its contract says it retires. The \
-stage only promotes the docs. Keep the selected contracts for review and retire \
-them in the commit that completes delivery (docs-review when WIO_AUTO bypasses \
-confirm, otherwise confirm)."""
+linking instead of copying. Also check docs/concepts.md (its Section 2 index, \
+affected concept sections, and Section 15 open points) and, if the Work \
+changed this repository's workflow, docs/workflow.md, updating any affected \
+statements and removing resolved open points. The sources are the Work's \
+contract, those of its descendants, and those of the delivered Works its \
+contract says it retires. The stage only promotes the docs. Keep the selected \
+contracts for review and retire them in the commit that completes delivery \
+(docs-review when WIO_AUTO bypasses confirm, otherwise confirm)."""
 # The docs are written after the code, so the rules for keeping the contract
 # true while writing code, which the repo root brings, do not apply.
 rules_include = ["verification.VER003"]
@@ -336,14 +339,17 @@ next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
 [stages.docs-review]
 gate = true
 goal = """\
-Judge whether the docs lost any guarantee of the promoted contracts. Read \
-each contract from the working tree. Check that every guarantee it states is \
-kept: in the README.md and GLOSSARY.md files with its reason, or in a stub, \
-docstring or test that they link to. On fail, keep the selected contracts and \
-redo promote-docs. On pass, retire the selected contracts in the docs-review \
-commit if WIO_AUTO bypasses confirm and docs-review completes delivery. \
-Otherwise keep them until the commit recording a confirm pass, and retire \
-them in that commit."""
+Judge whether the docs lost any guarantee of the promoted contracts or left \
+engine docs stale. Read each contract from the working tree. Check that every \
+guarantee it states is kept: in the README.md and GLOSSARY.md files with its \
+reason, or in a stub, docstring or test that they link to. Also check \
+docs/concepts.md (its Section 2 index, affected concept sections, and Section \
+15 open points) and, if this repository's workflow changed, docs/workflow.md, \
+failing the gate if claims or open points contradicted or resolved by the Work \
+were left stale. On fail, keep the selected contracts and redo promote-docs. \
+On pass, retire the selected contracts in the docs-review commit if WIO_AUTO \
+bypasses confirm and docs-review completes delivery. Otherwise keep them until \
+the commit recording a confirm pass, and retire them in that commit."""
 # The docs are written after the code, so the rules for keeping the contract
 # true while writing code, which the repo root brings, do not apply.
 rules_include = ["verification.VER003", "verification.VER005"]
