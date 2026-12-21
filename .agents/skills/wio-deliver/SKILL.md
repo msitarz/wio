@@ -38,7 +38,7 @@ Repeat until delivery reaches a human gate or finishes:
      delivered to a file), complete only that stage in the worktree, iterate
      with targeted single tools (or `make changed`), let `git commit` (`prek`)
      run the full fast suite once, and commit using `wio trailers <work>
-     <action> <stage> --items ID1,ID2` (comma-separated, no spaces). Remind it
+     <action> <stage> --items ID1,ID2` (comma-separated). Remind it
      to inspect one sibling test before writing new CLI/JSON assertions,
      locate paths with search tools instead of guessing, re-read files after
      auto-formatting hooks modify them, and skip any standalone final

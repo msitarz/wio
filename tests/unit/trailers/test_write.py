@@ -226,11 +226,25 @@ def test_malformed_items_a_work_id_and_a_judge_are_refused_by_form(
     assert lines[1].startswith(f"{key}:")
 
 
-@pytest.mark.parametrize("items", ["AC-1,", ",AC-1", "AC-1,,AC-3", "AC-1, AC-3"])
+@pytest.mark.parametrize(
+    "items", ["AC-1, AC-3", " AC-1 ,  AC-3 "], ids=["single-space", "extra-spaces"]
+)
+def test_items_with_whitespace_around_commas_are_trimmed(items: str) -> None:
+    """Whitespace around commas in `--items` is trimmed into canonical form."""
+    # Given `k3m9xq`
+    # When the command runs with whitespace around comma-separated item ids
+    code, out, err = _run([*R, "--items", items])
+
+    # Then it exits 0 and renders `Wio-Items` with a comma and single space
+    assert (code, err) == (0, "")
+    assert "Wio-Items: AC-1, AC-3\n" in out
+
+
+@pytest.mark.parametrize("items", ["AC-1,", ",AC-1", "AC-1,,AC-3", "AC-1, ,AC-3"])
 def test_items_with_a_stray_separator_are_refused_by_form(items: str) -> None:
     """AC-3: the joined items are judged by the shape check, one finding."""
     # Given `k3m9xq`
-    # When the command runs with items that have an empty id or a space
+    # When the command runs with items that have an empty id
     code, out, err = _run([*R, "--items", items])
 
     # Then it exits 1, prints nothing on standard output and prints one `error:`

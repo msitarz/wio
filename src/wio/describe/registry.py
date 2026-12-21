@@ -670,10 +670,10 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "so historical records stay valid."
             ),
             (
-                "`--items` accepts comma-separated item ids with no spaces "
-                "after commas (for example, `--items AC-1,AC-2`) matching "
-                "contract section `pattern=` directives and writes `Wio-Items` "
-                "formatted as `AC-1, AC-2`."
+                "`--items` accepts comma-separated item ids with optional "
+                "whitespace around commas (for example, `--items AC-1,AC-2` or "
+                '`--items "AC-1, AC-2"`) matching contract section `pattern=` '
+                "directives and writes `Wio-Items` formatted as `AC-1, AC-2`."
             ),
             (
                 "Pass the entire trailer block as one commit paragraph (for "

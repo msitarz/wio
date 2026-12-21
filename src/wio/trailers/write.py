@@ -192,6 +192,11 @@ def _check_review(
     return record, Accepted(decision.event, warnings + decision.warnings)
 
 
+def _join_items(raw: str) -> str:
+    """Trim whitespace around comma-separated item ids into canonical form."""
+    return ", ".join(item.strip() for item in raw.split(","))
+
+
 def _fields(args: Namespace) -> list[tuple[str, str]]:
     """Build the fields of the record from the arguments."""
     fields = [
@@ -200,7 +205,7 @@ def _fields(args: Namespace) -> list[tuple[str, str]]:
         ("Wio-Stage", args.stage),
     ]
     if args.items is not None:
-        fields.append(("Wio-Items", ", ".join(args.items.split(","))))
+        fields.append(("Wio-Items", _join_items(args.items)))
     if args.result is not None:
         fields.append(("Wio-Result", args.result))
     if args.judge is not None or args.result is not None:
