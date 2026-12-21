@@ -112,6 +112,12 @@ def _config() -> tuple[ReferenceEntry, ...]:
             "ruleset: wio rules check errors.",
         ),
         _entry(
+            "rules directory",
+            f"{s.DEFAULT_RULES_DIR}/<ruleset>/{s.RULESET_MANIFEST_FILENAME}",
+            "Fixed location for rulesets and rule files; there is no "
+            "rules.dir config key.",
+        ),
+        _entry(
             "skill lookup",
             ", ".join(s.SKILL_DIRECTORIES),
             f"Searched after skills.paths for <skill>/{s.SKILL_FILE}.",
@@ -380,7 +386,9 @@ def _next() -> tuple[ReferenceEntry, ...]:
             "stage | reason | command | follow-up | status | blocked by",
             "Aggregate empty prints 'No Works are ready.'. Ready blocks show "
             "'stage: <action> / <stage>' with optional comma-separated flags "
-            "in brackets (for example, '[gate, session: fresh, judge: human]'), "
+            "in brackets (for example, '[gate, session: fresh, judge: human]'; "
+            "'judge: human' appears only for human gates, while default "
+            "'agent' is omitted in text brackets though emitted in JSON), "
             "'reason:', optional 'prolog:', optional 'next metadata:', "
             "'command:', and 'follow-up:'. Blocked "
             "shows 'status: blocked', optional 'blocked by:', 'reason:', and "

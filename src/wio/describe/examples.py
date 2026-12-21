@@ -96,13 +96,12 @@ depends_on = []
 """
 
 _SAMPLE_CONTRACT = """\
-+++
-wio = 1
+<!-- wio
 id = "aaa111"
 template = "feature.leaf"
 roots = ["docs"]
 depends_on = []
-+++
+-->
 
 # Sample feature
 
@@ -358,8 +357,8 @@ def engine_examples() -> tuple[DescribeExample, ...]:
         DescribeExample(
             title="End-to-end wio project workflow",
             commands=(
-                "wio check",
                 "wio lock",
+                "wio check",
                 "wio trailers none",
                 ("git commit -m 'chore: bootstrap wio project' -m 'Wio-Work: none'"),
                 "wio next",
@@ -375,6 +374,13 @@ def engine_examples() -> tuple[DescribeExample, ...]:
                     "Wio-Stage: implement\\nWio-Items: AC-1\\n' "
                     "| wio trailers check --require -"
                 ),
+                (
+                    "git commit --allow-empty -m 'chore: review sample' "
+                    '-m "$(wio trailers aaa111 deliver review --result pass '
+                    '--judge agent --cite AC-1=pass)"'
+                ),
+                "git rm .agents/wio/works/sample/README.md",
+                "git commit -m 'chore: retire sample Work' -m 'Wio-Work: none'",
             ),
             files=_PROJECT_FILES,
         ),

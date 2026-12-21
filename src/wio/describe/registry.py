@@ -84,7 +84,8 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "Bootstrap",
         "`wio init` writes minimal valid `.agents/wio/config.toml` "
         "with `[works.defaults.actions]`, allowing template-less Works via "
-        "`wio contracts new`. Add templates, rulesets, roots, and "
+        "`wio contracts new`. Add templates, rulesets (and rules with "
+        "`wio rules new`), roots, and "
         "`.agents/wio/wio.lock` with `wio lock` incrementally, and validate "
         "them together with `wio check`. Run `wio "
         "describe <command> [--json]` for a command's forms, invariants, and "
@@ -100,7 +101,8 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "Run `wio next`, then `wio context <work> <action> "
         "<stage>` (oversized harness bundles write to a temporary file and "
         "print its path), perform the work, run `wio trailers <work> <action> "
-        "<stage> ...`, commit with those trailers in one paragraph (not one "
+        "<stage> ...`, commit with those trailers in one paragraph (for "
+        "example, `git commit -F commit-msg.txt` or a single `-m`, not one "
         "`-m` per trailer line), and run `wio next` again. "
         "Use `wio trailers none` outside a Work and `wio trailers fold` for "
         "squash-merge pull requests.",

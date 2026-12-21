@@ -80,6 +80,10 @@ def test_engine_examples_include_end_to_end_files_commands_and_trailers() -> Non
     assert "Wio-Work: none" in joined_commands
     assert "Wio-Work:" in joined_commands
     assert "wio check" in joined_commands
+    assert "wio lock" in joined_commands
+    assert joined_commands.index("wio lock") < joined_commands.index("wio check")
+    assert "git commit --allow-empty" in joined_commands
+    assert "git rm .agents/wio/works/sample/README.md" in joined_commands
     assert "wio next" in joined_commands
     assert "wio trailers check" in joined_commands
     _assert_rendered_examples(first, text, payload)
