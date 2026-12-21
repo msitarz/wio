@@ -76,11 +76,13 @@ descriptions makes each command useful in isolation as well as in the overview.
 
 - **Self-contained examples (`--example`).** [`examples.pyi`](examples.pyi)
   defines the contracts for `ExampleFile`, `DescribeExample`,
-  `engine_examples`, and `command_examples`. [`render.py`](render.py) appends
-  `Examples:` (`File: <path>` fenced blocks) in text and `"examples"` in JSON
-  only when `--example` is requested; plain `--json` omits `"examples"` to
-  keep `EngineDescription` and `CommandDescription` payloads backward
-  compatible.
+  `engine_examples`, and `command_examples`. The engine example carries the full
+  project scaffold, while subcommand examples keep only command-specific file
+  snippets and point to `wio describe --example` for the shared scaffold.
+  [`render.py`](render.py) appends `Examples:` (`File: <path>` fenced blocks)
+  in text and `"examples"` in JSON only when `--example` is requested; plain
+  `--json` omits `"examples"` to keep `EngineDescription` and
+  `CommandDescription` payloads backward compatible.
   [Example unit tests](../../../tests/unit/describe/test_examples.py) and
   [self-contained acceptance tests](../../../tests/acceptance/describe/test_self_contained.py)
   verify every snippet against `wio`'s live checks (`config`, `templates`,

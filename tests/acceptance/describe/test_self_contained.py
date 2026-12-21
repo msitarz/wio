@@ -128,8 +128,13 @@ def test_describe_example_repo_reaches_ready_stage_and_valid_trailers(wio: Wio) 
     assert checked.exit_code == 0, (checked.stdout, checked.stderr)
 
 
-def _verify_one_command_example(wio: Wio, sandbox: Sandbox, command: str) -> None:
-    """Verify `wio describe <command> --example` in text, JSON, and live checks."""
+def _verify_one_command_example(
+    wio: Wio,
+    sandbox: Sandbox,
+    command: str,
+    scaffold_files: dict[str, str],
+) -> None:
+    """Verify `wio describe <command> --example` against the engine scaffold."""
     text_run = wio.run(["describe", command, "--example"])
     json_run = wio.run(["describe", command, "--example", "--json"])
     assert text_run.exit_code == 0, (command, text_run.stderr)
@@ -143,9 +148,10 @@ def _verify_one_command_example(wio: Wio, sandbox: Sandbox, command: str) -> Non
     }
     assert files == expected_files
     _reset_extracted_tree(sandbox.root)
-    for path, content in files.items():
+    merged = {**scaffold_files, **files}
+    for path, content in merged.items():
         wio.put(path, content.encode("utf-8"))
-    _check_extracted_files(wio, files)
+    _check_extracted_files(wio, merged)
 
 
 @pytest.mark.channels(Channel.CLI)
@@ -154,16 +160,20 @@ def test_describe_every_command_example_is_valid_and_drift_checked(
     sandbox: Sandbox,
 ) -> None:
     """AC-2: `wio describe <command> --example` succeeds and passes relevant checks."""
-    # Given every command listed by `wio describe --json`
+    # Given every command listed by `wio describe --json` and the engine scaffold
     assert wio.driver.git(["init", "--quiet"]).exit_code == 0
     overview = wio.run(["describe", "--json"])
     assert overview.exit_code == 0
     commands = [item["name"] for item in json.loads(overview.stdout)["commands"]]
+    scaffold = wio.run(["describe", "--example"])
+    assert scaffold.exit_code == 0
+    scaffold_files = _extract_files(scaffold.stdout)
+    _assert_has_project_file_kinds(scaffold_files)
 
     # When `wio describe <command> --example` runs and extracted snippets are checked
     # Then every command exits 0, references its forms, and passes checks
     for command in commands:
-        _verify_one_command_example(wio, sandbox, command)
+        _verify_one_command_example(wio, sandbox, command, scaffold_files)
 
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)

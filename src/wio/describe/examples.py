@@ -17,7 +17,14 @@ _SUFFIX_LANGUAGES: dict[str, str] = {
     ".toml": "toml",
 }
 
-_CONFIG_BODY = """\
+_SAMPLE_CONFIG = """\
+# Minimal project configuration with a template, root, preset, and deliver action.
+
+[roots.docs]
+paths = ["."]
+# <ruleset>.all is built in and selects every rule in the ruleset.
+rule_presets = ["demo.all"]
+
 [works]
 dir = ".agents/wio/works"
 hierarchy = "nesting"
@@ -47,24 +54,6 @@ session = "fresh"
 goal = "Review the implementation against the Work contract."
 roots = ["@work"]
 """
-
-_STANDALONE_CONFIG = f"""\
-# Minimal project configuration with a template, root, preset, and deliver action.
-
-[roots.docs]
-paths = ["."]
-
-{_CONFIG_BODY}"""
-
-_SAMPLE_CONFIG = f"""\
-# Minimal project configuration with a template, root, preset, and deliver action.
-
-[roots.docs]
-paths = ["."]
-# <ruleset>.all is built in and selects every rule in the ruleset.
-rule_presets = ["demo.all"]
-
-{_CONFIG_BODY}"""
 
 _SAMPLE_TEMPLATE = """\
 <!-- wio
@@ -178,7 +167,8 @@ class DescribeExample:
     files: tuple[ExampleFile, ...] = ()
 
 
-_STANDALONE_CONFIG_FILE = ExampleFile(".agents/wio/config.toml", _STANDALONE_CONFIG)
+_SCAFFOLD_POINTER = "uses the project scaffold from `wio describe --example`"
+
 _CONFIG_FILE = ExampleFile(".agents/wio/config.toml", _SAMPLE_CONFIG)
 _TEMPLATE_FILE = ExampleFile(".agents/wio/templates/feature.leaf.md", _SAMPLE_TEMPLATE)
 _CONTRACT_FILE = ExampleFile(".agents/wio/works/sample/README.md", _SAMPLE_CONTRACT)
@@ -199,39 +189,44 @@ _PROJECT_FILES: tuple[ExampleFile, ...] = (
 _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
     "check": (
         DescribeExample(
-            title="Validate all workflow artifacts or a topic subset",
+            title=(
+                "Validate all workflow artifacts or a topic subset "
+                f"({_SCAFFOLD_POINTER})"
+            ),
             commands=(
                 "wio check",
                 "wio check rules lock --json",
             ),
-            files=_PROJECT_FILES,
         ),
     ),
     "config": (
         DescribeExample(
-            title="Inspect and validate project configuration",
+            title=f"Inspect and validate project configuration ({_SCAFFOLD_POINTER})",
             commands=(
                 "wio config check",
                 "wio config list --json",
                 "wio config show works.dir --json",
             ),
-            files=(_STANDALONE_CONFIG_FILE,),
         ),
     ),
     "context": (
         DescribeExample(
-            title="Compile a stage context bundle inline or to a temporary file",
+            title=(
+                "Compile a stage context bundle inline or to a temporary file "
+                f"({_SCAFFOLD_POINTER})"
+            ),
             commands=(
                 "wio context aaa111 deliver implement",
                 "wio context aaa111 deliver implement --output",
                 "wio context aaa111 deliver implement --inline",
             ),
-            files=_PROJECT_FILES,
         ),
     ),
     "contracts": (
         DescribeExample(
-            title="Create, inspect, and validate Work contracts",
+            title=(
+                f"Create, inspect, and validate Work contracts ({_SCAFFOLD_POINTER})"
+            ),
             commands=(
                 'wio contracts new feature --title "Sample feature" --root docs',
                 "wio contracts list --json",
@@ -239,7 +234,6 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                 "wio contracts skeleton feature.leaf --work aaa111",
                 "wio contracts check",
             ),
-            files=(_STANDALONE_CONFIG_FILE, _TEMPLATE_FILE, _CONTRACT_FILE),
         ),
     ),
     "describe": (
@@ -260,17 +254,19 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
     ),
     "lock": (
         DescribeExample(
-            title="Write and verify the workflow lockfile",
+            title=f"Write and verify the workflow lockfile ({_SCAFFOLD_POINTER})",
             commands=(
                 "wio lock",
                 "wio lock check",
             ),
-            files=_PROJECT_FILES,
         ),
     ),
     "log": (
         DescribeExample(
-            title="Record a gate review and inspect clone log events",
+            title=(
+                "Record a gate review and inspect clone log events "
+                f"({_SCAFFOLD_POINTER})"
+            ),
             commands=(
                 (
                     "wio log review aaa111 deliver review --result pass "
@@ -278,22 +274,23 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                 ),
                 "wio log show aaa111 --json",
             ),
-            files=(_STANDALONE_CONFIG_FILE, _TEMPLATE_FILE, _CONTRACT_FILE),
         ),
     ),
     "next": (
         DescribeExample(
-            title="Evaluate ready stages across Works or for one Work",
+            title=(
+                "Evaluate ready stages across Works or for one Work "
+                f"({_SCAFFOLD_POINTER})"
+            ),
             commands=(
                 "wio next",
                 "wio next aaa111 --json",
             ),
-            files=(_STANDALONE_CONFIG_FILE, _TEMPLATE_FILE, _CONTRACT_FILE),
         ),
     ),
     "rules": (
         DescribeExample(
-            title="Author, select, and validate project rules",
+            title=(f"Author, select, and validate project rules ({_SCAFFOLD_POINTER})"),
             commands=(
                 "wio rules check",
                 "wio rules list --root docs --stage implement --explain",
@@ -303,24 +300,29 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                     '--description "Cite sources."'
                 ),
             ),
-            files=(_CONFIG_FILE, _RULESET_FILE, _RULE_FILE),
+            files=(_RULESET_FILE, _RULE_FILE),
         ),
     ),
     "templates": (
         DescribeExample(
-            title="Inspect template directives, skeletons, and validation",
+            title=(
+                "Inspect template directives, skeletons, and validation "
+                f"({_SCAFFOLD_POINTER})"
+            ),
             commands=(
                 "wio templates check",
                 "wio templates list --kind feature --json",
                 "wio templates show feature.leaf",
                 "wio templates directives --json",
             ),
-            files=(_STANDALONE_CONFIG_FILE, _TEMPLATE_FILE),
+            files=(_TEMPLATE_FILE,),
         ),
     ),
     "trailers": (
         DescribeExample(
-            title="Emit, validate, and fold Wio-* commit trailers",
+            title=(
+                f"Emit, validate, and fold Wio-* commit trailers ({_SCAFFOLD_POINTER})"
+            ),
             commands=(
                 "wio trailers none",
                 "wio trailers aaa111 deliver implement --items AC-1",
@@ -336,12 +338,7 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                 "wio trailers fold block main..HEAD",
                 "printf 'Summary\\n' | wio trailers fold body main..HEAD",
             ),
-            files=(
-                _STANDALONE_CONFIG_FILE,
-                _TEMPLATE_FILE,
-                _CONTRACT_FILE,
-                _COMMIT_MSG_FILE,
-            ),
+            files=(_COMMIT_MSG_FILE,),
         ),
     ),
 }
