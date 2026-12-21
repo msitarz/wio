@@ -44,9 +44,14 @@ sections and item-id patterns checked by `wio contracts check`.
 
 Every Work starts from `feature.draft` via
 `wio contracts new feature --title <title>` (or directly from a leaf template
-via `--template`). The `define` stage interviews the driver, then rewrites the
-contract into `feature.leaf` (new module boundaries or `.pyi` stubs), `direct`
-(small, declarative, or single-boundary changes that still promote docs and
+via `--template`). The `define` stage delegates its procedure to the
+[`wio-define`](../.agents/skills/wio-define/SKILL.md) skill, which guides
+current-state grounding, outcome splitting, template selection, progressive
+intent discovery, and fresh `review-contract` handoff (and can be regenerated
+with [`wio-define-meta`](../.agents/skills/wio-define-meta/SKILL.md) if the
+project's workflow or maturity stage changes). It rewrites the contract into
+`feature.leaf` (new module boundaries or `.pyi` stubs), `direct` (small,
+declarative, or single-boundary changes that still promote docs and
 `wio describe`), `minimal` (small internal changes or bug fixes that change
 neither `wio describe` nor docs), or `feature.parent` (integrates children).
 

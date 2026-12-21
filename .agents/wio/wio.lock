@@ -2,7 +2,7 @@ version = 1
 
 [config]
 path = ".agents/wio/config.toml"
-sha256 = "90ecd3bd6e819753bf82f50b1f64a120dd8c292c32866361154d5dcb63fc2d68"
+sha256 = "4a659e3dd95627c6ba8ee03e02ce4694e5bf0fee743fc54de9536a7cc8e58647"
 
 [[templates]]
 name = "direct"
@@ -371,3 +371,8 @@ code = "WRT003"
 name = "intent-not-verification"
 path = ".agents/wio/rules/writing/WRT003-intent-not-verification.md"
 sha256 = "18835356f78db8efd8e2f8197b39f645bd5dbd2e3d37572961f4e00caaef116d"
+
+[[skills]]
+name = "wio-define"
+path = ".agents/skills/wio-define"
+sha256 = "0e581fc553b13e4974034735e51654eb0c2e58179960b5424dbf4c4322f4294c"
