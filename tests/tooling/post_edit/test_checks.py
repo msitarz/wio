@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
+    from scripts.post_edit.runner import Mode
     from tests.sandbox import Sandbox
 
 
@@ -409,3 +410,128 @@ def test_multi_topic_edit_batches_one_wio_check_per_root(sandbox: Sandbox) -> No
         (["uv", "run", "wio", "check", "config", "rules"], sandbox.root),
         ([str(venv_wio), "check", "templates", "contracts"], worktree.resolve()),
     ]
+
+
+@pytest.mark.parametrize("mode", ["claude", "codex"])
+def test_wio_check_warnings_emit_additional_context_without_blocking(
+    sandbox: Sandbox, mode: Mode
+) -> None:
+    """Exit-0 `warning:`/`note:` output is returned as non-blocking JSON context."""
+    # Given a config edit whose `wio check` exits 0 with a warning and a note
+    cfg = sandbox.root / ".agents" / "wio" / "config.toml"
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text("[works]\n")
+    wio_output = (
+        "warning: works.old: deprecated key\nnote: works.new: prefer the newer key\n"
+    )
+
+    def runner(args: Sequence[str], _cwd: Path) -> CommandResult:
+        if args[:4] == ["uv", "run", "wio", "check"]:
+            return CommandResult(0, wio_output, "")
+        return CommandResult(0, "", "")
+
+    # When the hook runs in Claude or Codex mode
+    code, out, err = process_payload(
+        mode,
+        {"tool_input": {"file_path": str(cfg)}},
+        sandbox.root,
+        runner,
+    )
+    payload = json.loads(out)
+
+    # Then it exits 0 with empty stderr and `hookSpecificOutput.additionalContext`
+    assert (code, err) == (0, "")
+    assert payload == {
+        "hookSpecificOutput": {
+            "hookEventName": "PostToolUse",
+            "additionalContext": wio_output.rstrip("\n"),
+        }
+    }
+
+
+def test_wio_check_warnings_use_warning_header_in_antigravity_mode(
+    sandbox: Sandbox,
+) -> None:
+    """Antigravity mode surfaces exit-0 `wio check` warnings via `overwriteResult`."""
+    # Given a config edit whose `wio check` exits 0 with a warning
+    cfg = sandbox.root / ".agents" / "wio" / "config.toml"
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text("[works]\n")
+    warning = "warning: works.old: deprecated key"
+
+    def runner(args: Sequence[str], _cwd: Path) -> CommandResult:
+        if args[:4] == ["uv", "run", "wio", "check"]:
+            return CommandResult(0, f"{warning}\n", "")
+        return CommandResult(0, "", "")
+
+    # When the hook runs in Antigravity mode
+    code, out, err = process_payload(
+        "antigravity",
+        {"toolCall": {"args": {"Path": str(cfg)}}},
+        sandbox.root,
+        runner,
+    )
+    result = json.loads(out)
+
+    # Then it exits 0 with `overwriteResult` naming the warning without error wording
+    assert (code, err) == (0, "")
+    assert result["overwriteResult"] == (
+        f"File saved; post-edit checks reported warnings:\n{warning}"
+    )
+
+
+def test_wio_check_clean_pass_banner_remains_silent(sandbox: Sandbox) -> None:
+    """An exit-0 `wio check` pass banner without warnings produces no output."""
+    # Given a config edit whose `wio check` exits 0 with the pass banner
+    cfg = sandbox.root / ".agents" / "wio" / "config.toml"
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text("[works]\n")
+
+    def runner(args: Sequence[str], _cwd: Path) -> CommandResult:
+        if args[:4] == ["uv", "run", "wio", "check"]:
+            return CommandResult(0, "All checks pass.\n", "")
+        return CommandResult(0, "", "")
+
+    # When the hook runs in Claude mode
+    code, out, err = process_payload(
+        "claude", {"tool_input": {"file_path": str(cfg)}}, sandbox.root, runner
+    )
+
+    # Then it exits 0 silently
+    assert (code, out, err) == (0, "", "")
+
+
+def test_wio_check_warnings_and_errors_both_surface_with_error_precedence(
+    sandbox: Sandbox,
+) -> None:
+    """When errors and warnings occur together, Claude/Codex still exit 2 with both."""
+    # Given a config edit with a warning in the main root and an error in a worktree
+    cfg = sandbox.root / ".agents" / "wio" / "config.toml"
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text("[works]\n")
+    worktree = sandbox.root / ".claude" / "worktrees" / "wt"
+    wt_cfg = worktree / ".agents" / "wio" / "config.toml"
+    wt_cfg.parent.mkdir(parents=True)
+    (worktree / ".git").write_text("gitdir: /tmp/wt\n")
+    wt_cfg.write_text("[works]\n")
+    warning = "warning: works.old: deprecated key"
+
+    def runner(args: Sequence[str], cwd: Path) -> CommandResult:
+        if args[:4] == ["uv", "run", "wio", "check"]:
+            if cwd == sandbox.root:
+                return CommandResult(0, f"{warning}\n", "")
+            return CommandResult(1, f"{DIAGNOSTIC}\n", "")
+        return CommandResult(0, "", "")
+
+    # When the hook processes both edits in Claude mode
+    code, out, err = process_payload(
+        "claude",
+        {"tool_input": {"operations": [{"path": str(cfg)}, {"path": str(wt_cfg)}]}},
+        sandbox.root,
+        runner,
+    )
+
+    # Then it exits 2 with empty stdout and both error and warning on stderr
+    assert (code, out) == (2, "")
+    assert DIAGNOSTIC in err
+    assert warning in err

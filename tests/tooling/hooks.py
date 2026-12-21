@@ -53,6 +53,24 @@ def check_was_called(tmp_path: Path) -> bool:
     return (tmp_path / CALLED).exists()
 
 
+def assert_additional_context(code: int, out: str, err: str, expected: str) -> None:
+    """Assert a non-blocking `PostToolUse` JSON response carrying `expected`.
+
+    Args:
+        code: Hook exit code.
+        out: Hook standard output.
+        err: Hook standard error.
+        expected: Expected `hookSpecificOutput.additionalContext` text.
+    """
+    assert (code, err) == (0, "")
+    assert json.loads(out) == {
+        "hookSpecificOutput": {
+            "hookEventName": "PostToolUse",
+            "additionalContext": expected,
+        }
+    }
+
+
 def find_hook(check: str) -> dict[str, object]:
     """Find the `PostToolUse` hook of `.claude/settings.json` that runs a check.
 

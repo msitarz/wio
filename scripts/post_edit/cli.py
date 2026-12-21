@@ -21,34 +21,52 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 _ANTIGRAVITY_HEADER = "File saved, but post-edit checks reported issues:\n"
+_ANTIGRAVITY_WARNING_HEADER = "File saved; post-edit checks reported warnings:\n"
 
 
-def format_response(mode: Mode, errors: Sequence[str]) -> tuple[int, str, str]:
+def format_response(
+    mode: Mode, errors: Sequence[str], warnings: Sequence[str] = ()
+) -> tuple[int, str, str]:
     """Format hook exit code, stdout, and stderr for the target harness protocol.
+
+    Errors take precedence over warnings: when any error is present, Claude and
+    Codex exit 2 with all diagnostics on stderr. Warnings alone are non-blocking
+    (exit 0): Claude and Codex emit `hookSpecificOutput.additionalContext` JSON,
+    while Antigravity uses `overwriteResult`.
 
     Args:
         mode: Harness mode (`claude`, `codex`, or `antigravity`).
-        errors: Collected diagnostic blocks.
+        errors: Collected blocking diagnostic blocks.
+        warnings: Collected non-blocking warning/note diagnostic blocks.
 
     Returns:
         `(exit_code, stdout, stderr)` tuple.
     """
-    combined = "\n\n".join(errors)
-    match mode:
-        case "antigravity":
-            if combined:
-                body = json.dumps({"overwriteResult": _ANTIGRAVITY_HEADER + combined})
-                return 0, f"{body}\n", ""
-            return 0, "{}\n", ""
-        case "claude" | "codex":
-            if combined:
-                return 2, "", f"{combined}\n"
-            return 0, "", ""
+    combined = "\n\n".join((*errors, *warnings))
+    if not combined:
+        return (0, "{}\n", "") if mode == "antigravity" else (0, "", "")
+    match (mode, bool(errors)):
+        case ("antigravity", has_errors):
+            header = _ANTIGRAVITY_HEADER if has_errors else _ANTIGRAVITY_WARNING_HEADER
+            body = json.dumps({"overwriteResult": header + combined})
+            return 0, f"{body}\n", ""
+        case ("claude" | "codex", True):
+            return 2, "", f"{combined}\n"
+        case ("claude" | "codex", False):
+            body = json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PostToolUse",
+                        "additionalContext": combined,
+                    }
+                }
+            )
+            return 0, f"{body}\n", ""
 
 
 def _run_edit_checks(
     normalized: tuple[str, ...], repo_root: Path, runner: Runner
-) -> list[str]:
+) -> tuple[list[str], list[str]]:
     """Import and run per-file and `wio` checks only when files were edited.
 
     Args:
@@ -57,10 +75,10 @@ def _run_edit_checks(
         runner: Subprocess runner.
 
     Returns:
-        Collected per-file and `wio` diagnostics.
+        `(errors, warnings)` diagnostic lists.
     """
     if not normalized:
-        return []
+        return [], []
     from scripts.post_edit.checks import (
         check_edited_file,
         run_wio_check,
@@ -72,12 +90,14 @@ def _run_edit_checks(
         for raw in normalized
         for msg in check_edited_file(Path(raw), repo_root, runner)
     ]
-    errors.extend(
-        msg
-        for check_root, topics in wio_check_targets(normalized, repo_root)
-        if (msg := run_wio_check(topics, check_root, repo_root, runner)) is not None
-    )
-    return errors
+    warnings: list[str] = []
+    buckets = {"error": errors, "warning": warnings}
+    for check_root, topics in wio_check_targets(normalized, repo_root):
+        if (
+            finding := run_wio_check(topics, check_root, repo_root, runner)
+        ) is not None:
+            buckets[finding.severity].append(finding.output)
+    return errors, warnings
 
 
 def process_payload(
@@ -103,12 +123,9 @@ def process_payload(
     )
     normalized = tuple(normalize_path(p, mode, repo_root) for p in raw_paths)
     extra_guard = validate_repo_git_worktrees(repo_root, normalized, skip_primary=True)
-    errors = [
-        *guard_errors,
-        *extra_guard,
-        *_run_edit_checks(normalized, repo_root, runner),
-    ]
-    return format_response(mode, errors)
+    edit_errors, edit_warnings = _run_edit_checks(normalized, repo_root, runner)
+    errors = [*guard_errors, *extra_guard, *edit_errors]
+    return format_response(mode, errors, edit_warnings)
 
 
 def _parse_mode(argv: Sequence[str]) -> Mode:
