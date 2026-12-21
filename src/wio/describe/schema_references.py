@@ -195,7 +195,7 @@ def _contracts() -> tuple[ReferenceEntry, ...]:
         _entry(
             "work id",
             "6 chars from 0123456789abcdefghjkmnpqrstvwxyz",
-            "ID_LENGTH = 6 from the 32-character ID_ALPHABET (excluding i, l, "
+            "6 characters from the 32-character alphabet (excluding i, l, "
             "o, u); wio contracts new draws candidates and collision-checks "
             f"against all existing Work ids in the tree; id = "
             f"{s.RESERVED_WORK_ID!r} is reserved.",
@@ -379,9 +379,10 @@ def _next() -> tuple[ReferenceEntry, ...]:
             "text fields",
             "stage | reason | command | follow-up | status | blocked by",
             "Aggregate empty prints 'No Works are ready.'. Ready blocks show "
-            "'stage: <action> / <stage>' with optional '[gate]', '[session: "
-            "fresh]', '[judge: human]', 'reason:', optional 'prolog:', "
-            "optional 'next metadata:', 'command:', and 'follow-up:'. Blocked "
+            "'stage: <action> / <stage>' with optional comma-separated flags "
+            "in brackets (for example, '[gate, session: fresh, judge: human]'), "
+            "'reason:', optional 'prolog:', optional 'next metadata:', "
+            "'command:', and 'follow-up:'. Blocked "
             "shows 'status: blocked', optional 'blocked by:', 'reason:', and "
             "optional 'awaiting ref:'; done shows 'status: done' and 'reason:'. "
             "Any status may include 'epilog (<action>, ...):'.",
@@ -413,7 +414,7 @@ def _describe() -> tuple[ReferenceEntry, ...]:
             "bundle.harnesses.<name>.size_threshold",
             "Reads bundle.size_threshold, bundle.harnesses.<name>.size_threshold, "
             "log.harnesses, and log.prefer_harness best-effort without requiring "
-            "git or valid config (default 4096 bytes and built-in Log().harnesses; "
+            "git or valid config (default 4096 bytes and built-in harnesses; "
             "resolving multiple matches via WIO_PREFER_HARNESS / log.prefer_harness "
             "or the minimum threshold). Harness outputs > threshold write .txt "
             "or .json under $TMPDIR/wio/describe/ and print only the path.",
