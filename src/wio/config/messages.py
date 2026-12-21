@@ -5,7 +5,7 @@ import datetime
 from typing import TYPE_CHECKING
 
 from wio.config.schema import Atom, Choice, Open, PresetOrStages, Spec, Strings, Table
-lazy from wio.formats import and_list, closest_key, quote_string, quoted
+lazy from wio.formats import and_list, closest_key, quote_string
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -118,9 +118,9 @@ def unknown_key(
         elsewhere: How a message names each other table that has the key.
 
     Returns:
-        The key, the valid keys, the closest match and where the key belongs.
+        The key, the closest match and where the key belongs.
     """
-    message = f"unknown key `{key}` in {table.noun}. Valid keys: {quoted(valid)}."
+    message = f"unknown key `{key}` in {table.noun}."
     close = closest_key(key, valid)
     if close:
         message += f" Did you mean `{close}`?"

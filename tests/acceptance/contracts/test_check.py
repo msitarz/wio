@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 WORKS = ".agents/wio/works"
 PASSES = "The contracts pass.\n"
-KEY_HINT = "Unknown key `depend_on` in the metadata. Did you mean `depends_on`?"
+KEY_HINT = "unknown key `depend_on` in the metadata. Did you mean `depends_on`?"
 CYCLE = (
     "Dependency cycle: cyc001 → cyc002 (listed in depends_on) → cyc001 "
     "(listed in depends_on)"
@@ -109,9 +109,9 @@ def test_a_mistyped_key_is_told_by_its_closest_known_key(wio: Wio) -> None:
     assert output.stdout == _lines(
         [
             ("warning", f"{WORKS}/a/README.md", KEY_HINT),
-            ("warning", f"{WORKS}/b/README.md", "Unknown key `zzz` in the metadata"),
-            ("warning", f"{WORKS}/c/README.md", "Unknown key `x` in the metadata"),
-            ("warning", f"{WORKS}/d/README.md", "Unknown key `xx` in the metadata"),
+            ("warning", f"{WORKS}/b/README.md", "unknown key `zzz` in the metadata"),
+            ("warning", f"{WORKS}/c/README.md", "unknown key `x` in the metadata"),
+            ("warning", f"{WORKS}/d/README.md", "unknown key `xx` in the metadata"),
         ]
     )
     assert (output.stderr, output.exit_code) == ("", 0)
@@ -332,7 +332,7 @@ def test_several_problems_of_one_work_are_all_reported_once(wio: Wio) -> None:
             (
                 "warning",
                 f"{WORKS}/a/README.md",
-                "Unknown key `bogus_key` in the metadata",
+                "unknown key `bogus_key` in the metadata",
             ),
             ("error", f"{WORKS}/c/README.md", "`roots` must be an array of strings"),
             ("error", f"{WORKS}/t/README.md", "`template` must be a string"),

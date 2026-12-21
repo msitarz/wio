@@ -175,7 +175,7 @@ def check_keys(place: str, data: Mapping[str, object]) -> list[Diagnostic]:
 
 def _unknown_key(key: str) -> str:
     """Build the message of a metadata key that a template cannot have."""
-    message = f"Unknown key `{key}` in the metadata"
+    message = f"unknown key `{key}` in the metadata"
     close = closest_key(key, sorted(_KEYS))
     return f"{message}. Did you mean `{close}`?" if close else message
 

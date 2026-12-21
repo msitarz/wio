@@ -73,3 +73,22 @@ def test_a_check_with_nothing_to_report_prints_the_sentence_it_is_given() -> Non
     # Then the renderings are `The contracts pass.` and `[]`, each ending in a
     # newline
     assert (text, as_json) == ("The contracts pass.\n", "[]\n")
+
+
+def test_render_check_appends_footer_only_in_non_empty_text_output() -> None:
+    """`footer` is appended after diagnostics in text mode only."""
+    # Given diagnostics, an empty list, and a footer hint
+    hint = "Run `wio describe config`."
+
+    # When `render_check` runs on non-empty and empty inputs in text and JSON modes
+    text = render_check(LIST, as_json=False, passes="ok", footer=hint)
+    as_json = render_check(LIST, as_json=True, passes="ok", footer=hint)
+    clean = render_check([], as_json=False, passes="ok", footer=hint)
+
+    # Then only non-empty text output includes the footer line
+    assert text == f"note: a: reserved\nerror: stages.x: unknown stage\n{hint}\n"
+    assert json.loads(as_json) == [
+        {"severity": "note", "where": "a", "message": "reserved"},
+        {"severity": "error", "where": "stages.x", "message": "unknown stage"},
+    ]
+    assert clean == "ok\n"

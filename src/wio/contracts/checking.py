@@ -220,7 +220,7 @@ def _exempt(key: str, value: object) -> bool:
 
 def _unknown_key(key: str) -> str:
     """Word the warning for an unknown key."""
-    message = f"Unknown key `{key}` in the metadata"
+    message = f"unknown key `{key}` in the metadata"
     close = closest_key(key, _KNOWN_KEYS)
     return f"{message}. Did you mean `{close}`?" if close else message
 

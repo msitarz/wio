@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 CHECK = "uv run wio templates check"
 TEMPLATES = "/work/.agents/wio/templates"
-DIAGNOSTIC = "error: .agents/wio/templates/feature.leaf.md: Unknown key `x`"
+DIAGNOSTIC = "error: .agents/wio/templates/feature.leaf.md: unknown key `x`"
 
 
 def _run_hook(

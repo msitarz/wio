@@ -135,4 +135,5 @@ def test_a_doubtful_key_is_a_warning_that_names_the_closest_key(
     message = reading.diagnostics[0].message
     assert f"`{key.rsplit('.', 1)[-1]}`" in message
     assert f"Did you mean `{close}`?" in message
+    assert "Valid keys:" not in message
     assert reading.manifest is not None

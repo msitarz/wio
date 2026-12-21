@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 
 from wio.formats.errors import MetadataBlockError
 from wio.formats.schema import RULE_METADATA_KEYS
-from wio.formats.wording import quoted
 from wio.models.diagnostics import Diagnostic, order_diagnostics
 from wio.models.rule import Rule
 lazy from wio.formats import CODE, closest_key, read_metadata_block
@@ -170,7 +169,7 @@ def _unknown_keys(data: dict[str, object], where: str) -> list[Diagnostic]:
     for key in data:
         if key in _KEYS:
             continue
-        message = f"unknown key `{key}`. Valid keys: {quoted(_KEYS)}."
+        message = f"unknown key `{key}`."
         close = closest_key(key, _KEYS)
         if close:
             message += f" Did you mean `{close}`?"

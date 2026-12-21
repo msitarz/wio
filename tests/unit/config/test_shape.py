@@ -26,21 +26,21 @@ def _errors(text: str) -> dict[str, str]:
     return {d.where: d.message for d in loaded.diagnostics if d.severity == "error"}
 
 
-def test_an_unknown_key_suggests_the_closest_and_lists_the_valid_keys() -> None:
-    """AC-4: the error names the key, the closest match and the valid keys."""
+def test_an_unknown_key_suggests_the_closest_without_listing_all_keys() -> None:
+    """AC-4: the error names the key and closest match without valid keys."""
     # Given a stage with a key `sessions`
     text = '[stages.define]\ngoal = "g"\nsessions = "any"\n'
 
     # When the config is loaded
     errors = _errors(text)
 
-    # Then one error is at the key, says it is unknown, suggests session and lists
+    # Then one error is at the key, suggests session, and omits the full key list
     assert list(errors) == ["stages.define.sessions"]
     message = errors["stages.define.sessions"]
     assert "unknown key" in message
     assert "Did you mean `session`?" in message
-    for item in dataclasses.fields(Stage):
-        assert f"`{item.name}`" in message
+    assert "Valid keys:" not in message
+    assert f"`{dataclasses.fields(Stage)[0].name}`" not in message
 
 
 def test_a_key_that_belongs_elsewhere_names_the_tables_that_have_it() -> None:

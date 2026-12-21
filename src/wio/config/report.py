@@ -5,23 +5,28 @@ The module renders through `wio.formats` and imports `json` only for `--json`,
 as the rules of the command line ask.
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from wio.models.diagnostics import has_error
-lazy from wio.formats import render_json, render_text
+lazy from wio.formats import render_check
 
 if TYPE_CHECKING:
     from wio.config.loader import Loaded
 
 
-PASSED = "Config check passed!"
+PASSED: Final = "Config check passed!"
 """What a text run says when it found no diagnostic, in plain text."""
+
+DESCRIBE_HINT: Final = "Run `wio describe config` for valid settings and keys."
+"""Footer appended in text mode when diagnostics include an unknown key."""
 
 
 def report(loaded: Loaded, *, as_json: bool) -> tuple[str, int]:
     """Say what `wio config check` writes and how it exits for one load.
 
     The diagnostics of `loaded` are already sorted, so none is reordered here.
+    The rendering goes through `render_check` with `DESCRIBE_HINT` appended in
+    text mode only when at least one diagnostic reports an unknown key.
 
     Args:
         loaded: What `load_config` returned: every diagnostic of the shape and of
@@ -37,7 +42,9 @@ def report(loaded: Loaded, *, as_json: bool) -> tuple[str, int]:
         them and not `PASSED`.
     """
     found = loaded.diagnostics
-    code = int(has_error(found))
-    if as_json:
-        return f"{render_json(found)}\n", code
-    return f"{render_text(found) or PASSED}\n", code
+    failed = has_error(found)
+    has_unknown_key = any(d.message.startswith("unknown key ") for d in found)
+    footer = DESCRIBE_HINT if has_unknown_key else None
+    return render_check(found, as_json=as_json, passes=PASSED, footer=footer), int(
+        failed
+    )

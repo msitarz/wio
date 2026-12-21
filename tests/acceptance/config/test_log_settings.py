@@ -163,9 +163,16 @@ def test_invalid_log_settings_name_the_affected_key(
     # When the config is checked.
     checked = wio.run(["config", "check"])
 
-    # Then it exits 1 and reports one error at the affected key.
+    # Then it exits 1 and reports one error at the affected key, with the describe
+    # footer only when the error is an unknown key.
     assert checked.exit_code == 1
-    assert len(checked.lines) == 1
+    if "unknown key" in checked.lines[0]:
+        assert len(checked.lines) == 2
+        assert checked.lines[1] == (
+            "Run `wio describe config` for valid settings and keys."
+        )
+    else:
+        assert len(checked.lines) == 1
     assert checked.lines[0].startswith(f"error: {path}: ")
 
 
@@ -180,7 +187,8 @@ def test_other_commands_refuse_invalid_log_settings(wio: Wio) -> None:
     # When another command needs the config.
     refused = wio.run(["contracts", "check"])
 
-    # Then it exits 2, repeats the config error on stderr and leaves stdout empty.
+    # Then it exits 2, repeats the config error on stderr (without footer) and
+    # leaves stdout empty.
     assert refused.exit_code == 2
     assert refused.stdout == ""
-    assert refused.stderr.splitlines() == checked.lines
+    assert refused.stderr.splitlines() == checked.lines[:-1]

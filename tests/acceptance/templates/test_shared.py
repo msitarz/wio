@@ -28,9 +28,9 @@ def test_a_mistyped_key_in_a_template_names_the_closest(wio: Wio) -> None:
     # Then it reports both unknown keys, the first with
     # `Did you mean `description`?`, each at its file, and exits 1
     expected = (
-        f"error: {DIR}/close.md: Unknown key `descriptions` in the metadata. "
+        f"error: {DIR}/close.md: unknown key `descriptions` in the metadata. "
         "Did you mean `description`?\n"
-        f"error: {DIR}/far.md: Unknown key `zzz` in the metadata\n"
+        f"error: {DIR}/far.md: unknown key `zzz` in the metadata\n"
     )
     assert (output.stdout, output.exit_code) == (expected, 1)
 

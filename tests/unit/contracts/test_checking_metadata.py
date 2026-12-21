@@ -57,9 +57,9 @@ def test_an_unknown_key_is_a_warning_with_its_closest_known_key() -> None:
     assert found == [
         (
             "warning",
-            "Unknown key `depend_on` in the metadata. Did you mean `depends_on`?",
+            "unknown key `depend_on` in the metadata. Did you mean `depends_on`?",
         ),
-        ("warning", "Unknown key `zzz` in the metadata"),
+        ("warning", "unknown key `zzz` in the metadata"),
     ]
 
 
@@ -73,8 +73,8 @@ def test_a_plain_x_and_an_unknown_table_are_unknown_and_never_suggested() -> Non
     # When their keys are checked
     # Then the first two are warned of without a suggestion, and the others are not
     assert unknown == [
-        ("warning", "Unknown key `x` in the metadata"),
-        ("warning", "Unknown key `xx` in the metadata"),
+        ("warning", "unknown key `x` in the metadata"),
+        ("warning", "unknown key `xx` in the metadata"),
     ]
     assert exempt == [[], []]
 

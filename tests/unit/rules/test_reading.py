@@ -209,6 +209,7 @@ def test_an_error_and_a_warning_are_both_reported() -> None:
     by_severity = {d.severity: d.message for d in reading.diagnostics}
     assert "`code`" in by_severity["error"]
     assert "`owner`" in by_severity["warning"]
+    assert "Valid keys:" not in by_severity["warning"]
     assert reading.rule is None
 
 

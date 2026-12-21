@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from wio.formats.errors import TomlSyntaxError
 from wio.formats.grammar import FAMILY, NAME
 from wio.formats.schema import RULESET_MANIFEST_KEYS, RULESET_PRESET_KEYS
-from wio.formats.wording import item_path, join_path, quoted
+from wio.formats.wording import item_path, join_path
 from wio.models.config import RulePreset
 from wio.models.diagnostics import Diagnostic, sort_diagnostics
 from wio.models.frozen import freeze
@@ -124,7 +124,7 @@ class _Reader:
         for key in data:
             if key in known:
                 continue
-            message = f"unknown key `{key}`. Valid keys: {quoted(known)}."
+            message = f"unknown key `{key}`."
             close = closest_key(key, known)
             if close:
                 message += f" Did you mean `{close}`?"
