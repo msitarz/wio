@@ -97,9 +97,10 @@ check at `fix-review`.
 ### Retiring a contract
 
 In pipelines that include `promote-docs`, that stage carries lasting rules,
-reasons, and diagrams into the touched `README.md` and `GLOSSARY.md` files.
-Keep the selected contracts available for `docs-review`; on failure, keep them
-and redo `promote-docs`.
+reasons, and diagrams into the touched `README.md` and `GLOSSARY.md` files and
+reconciles affected sections and open points in [concepts.md](concepts.md) (and
+this file when the repository's workflow changes). Keep the selected contracts
+available for `docs-review`; on failure, keep them and redo `promote-docs`.
 
 With human confirmation required, record the final agent review pass
 (`docs-review`, or `implementation-review` in `minimal`) and keep the contracts
