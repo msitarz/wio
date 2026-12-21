@@ -8,9 +8,10 @@ import re
 import tokenize
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from scripts.post_edit.payload import is_in_repo, resolve_file_repo_root
 
@@ -24,6 +25,21 @@ _SUPPRESSION_RE = re.compile(
     r"^#[ \t]*(?:noqa|type:[ \t]*ignore|pyrefly:[ \t]*ignore)(?:[^A-Za-z0-9_-]|$)"
 )
 _WIO_TOPIC_ORDER = ("config", "rules", "templates", "contracts")
+_WARNING_PREFIXES = ("warning: ", "note: ")
+
+
+@dataclass(frozen=True)
+class WioCheckFinding:
+    """Result of a `wio check` run with blocking or non-blocking severity.
+
+    Attributes:
+        severity: `"error"` for exit code 1, or `"warning"` for exit code 0
+            `warning:` / `note:` lines.
+        output: Trimmed diagnostic text to surface to the agent.
+    """
+
+    severity: Literal["error", "warning"]
+    output: str
 
 
 def parse_added_line_numbers(diff_text: str) -> frozenset[int]:
@@ -488,10 +504,27 @@ def wio_check_topics(paths: Sequence[str]) -> tuple[str, ...]:
     return tuple(topic for topic in _WIO_TOPIC_ORDER if topic in matched)
 
 
+def _extract_non_blocking_diagnostics(stdout: str) -> str | None:
+    """Return `warning:` and `note:` lines from an exit-0 `wio check` run.
+
+    Args:
+        stdout: Standard output of `wio check`.
+
+    Returns:
+        Matching diagnostic lines joined by newlines, or `None` when absent.
+    """
+    lines = [line for line in stdout.splitlines() if line.startswith(_WARNING_PREFIXES)]
+    return "\n".join(lines) if lines else None
+
+
 def run_wio_check(
     topics: Sequence[str], check_root: Path, repo_root: Path, runner: Runner
-) -> str | None:
-    """Run `wio check <topics...>` in `check_root` and return output on exit code 1.
+) -> WioCheckFinding | None:
+    """Run `wio check <topics...>` and classify error or warning diagnostics.
+
+    Exit code 1 returns the full trimmed stdout as an `"error"` finding. Exit
+    code 0 returns only `warning:` and `note:` lines as a `"warning"` finding
+    so clean pass banners are ignored. Any other exit code returns `None`.
 
     Args:
         topics: Canonical check topics (`config`, `rules`, `templates`,
@@ -501,11 +534,18 @@ def run_wio_check(
         runner: Subprocess runner.
 
     Returns:
-        Trimmed stdout diagnostic when exit code is 1, else `None`.
+        A `WioCheckFinding` for errors or warnings, else `None`.
     """
     wio = _tool_prefix("wio", check_root, repo_root)
     result = runner([*wio, "check", *topics], check_root)
-    return result.stdout.rstrip("\n") if result.returncode == 1 else None
+    match result.returncode:
+        case 1:
+            return WioCheckFinding("error", result.stdout.rstrip("\n"))
+        case 0:
+            warnings = _extract_non_blocking_diagnostics(result.stdout)
+            return WioCheckFinding("warning", warnings) if warnings else None
+        case _:
+            return None
 
 
 def wio_check_targets(

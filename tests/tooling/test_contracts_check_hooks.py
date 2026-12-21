@@ -11,6 +11,7 @@ import pytest
 
 from tests.tooling.hooks import (
     ROOT,
+    assert_additional_context,
     check_was_called,
     find_hook,
     run_hook,
@@ -107,26 +108,43 @@ def test_the_hook_is_silent_when_the_edit_is_not_a_contract(
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize(
-    "output",
-    ["The contracts pass.", "warning: .agents/wio/works/a/README.md: A warning"],
-    ids=["the contracts pass", "a warning alone"],
-)
-def test_the_hook_is_silent_for_a_check_that_passes(
-    tmp_path: Path, output: str
-) -> None:
-    """AC-2: a passing check, and one that only warns, print nothing."""
+def test_the_hook_is_silent_for_a_check_that_passes(tmp_path: Path) -> None:
+    """AC-2: a passing check with no warnings prints nothing."""
     # Given the hook's command and a fake `uv` for a check that exits 0 with the
-    # message of a pass, and with a warning
+    # message of a pass
 
     # When the command receives the input for an edit of a contract
     code, out, err = _RUN(
-        find_hook(CHECK), tmp_path, f"{WORKS}/a/README.md", exit_code=0, output=output
+        find_hook(CHECK),
+        tmp_path,
+        f"{WORKS}/a/README.md",
+        exit_code=0,
+        output="The contracts pass.",
     )
 
     # Then it ran the check and exits 0 with no output
     assert check_was_called(tmp_path)
     assert (code, out, err) == (0, "", "")
+
+
+@pytest.mark.slow
+def test_the_hook_passes_warnings_as_additional_context(tmp_path: Path) -> None:
+    """Exit-0 warnings are returned as non-blocking `additionalContext` JSON."""
+    # Given the hook's command and a fake `uv` that exits 0 with a warning
+    warning = "warning: .agents/wio/works/a/README.md: A warning"
+
+    # When the command receives the input for an edit of a contract
+    code, out, err = _RUN(
+        find_hook(CHECK),
+        tmp_path,
+        f"{WORKS}/a/README.md",
+        exit_code=0,
+        output=warning,
+    )
+
+    # Then it ran the check, exits 0 without blocking, and emits the warning JSON
+    assert check_was_called(tmp_path)
+    assert_additional_context(code, out, err, warning)
 
 
 @pytest.mark.slow

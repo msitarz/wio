@@ -7,7 +7,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.tooling.hooks import ROOT, check_was_called, find_hook, run_hook
+from tests.tooling.hooks import (
+    ROOT,
+    assert_additional_context,
+    check_was_called,
+    find_hook,
+    run_hook,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -89,27 +95,39 @@ def test_the_hook_is_silent_when_the_edit_is_not_a_template(
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize(
-    "output",
-    ["The templates pass.", "warning: .agents/wio/templates/a.md:9: A repeat"],
-    ids=["the templates pass", "a warning alone"],
-)
-def test_the_hook_is_silent_for_a_check_that_passes(
-    tmp_path: Path, output: str
-) -> None:
-    """AC-2: a passing check, and one that only warns, print nothing."""
+def test_the_hook_is_silent_for_a_check_that_passes(tmp_path: Path) -> None:
+    """AC-2: a passing check with no warnings prints nothing."""
     # Given the hook's command and a fake `uv` for a check that exits 0 with the
-    # message of a pass, and with a warning
+    # message of a pass
 
     # When the command receives the input for an edit of a template
     code, out, err = _run_hook(
-        tmp_path, f"{TEMPLATES}/feature.leaf.md", check_exit=0, output=output
+        tmp_path,
+        f"{TEMPLATES}/feature.leaf.md",
+        check_exit=0,
+        output="The templates pass.",
     )
 
     # Then it ran the check and exits 0 with no output, so the message of a pass
     # is not printed
     assert check_was_called(tmp_path)
     assert (code, out, err) == (0, "", "")
+
+
+@pytest.mark.slow
+def test_the_hook_passes_warnings_as_additional_context(tmp_path: Path) -> None:
+    """Exit-0 warnings are returned as non-blocking `additionalContext` JSON."""
+    # Given the hook's command and a fake `uv` that exits 0 with a warning
+    warning = "warning: .agents/wio/templates/a.md:9: A repeat"
+
+    # When the command receives the input for an edit of a template
+    code, out, err = _run_hook(
+        tmp_path, f"{TEMPLATES}/feature.leaf.md", check_exit=0, output=warning
+    )
+
+    # Then it ran the check, exits 0 without blocking, and emits the warning JSON
+    assert check_was_called(tmp_path)
+    assert_additional_context(code, out, err, warning)
 
 
 @pytest.mark.slow
