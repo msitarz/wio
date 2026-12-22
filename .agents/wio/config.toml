@@ -103,8 +103,10 @@ root_independent = true
 # carries a result. `session = "fresh"` asks for a new agent session, so the
 # reviewer does not share the author's context. Every non-human stage delegated
 # to a subagent sets `[stages.<name>.harnesses.antigravity]` `next_metadata`
-# with its Antigravity `invoke_subagent(...)` call (`Model="flash"` on bounded
-# documentation and mechanical review stages, `Model="inherit"` elsewhere) so
+# with its Antigravity `invoke_subagent(...)` call (`Model="Gemini Helium (Medium)"`
+# on bounded review gates, `Model="Gemini Helium (High)"` on doc/describe
+# promotion stages that benefit from deeper reasoning, and `Model="inherit"`
+# elsewhere so running on Neon carries through) so
 # `wio-deliver` stays harness-agnostic; `define` runs interactively in the main
 # session via the `wio-define` skill. The define, amend and ratify
 # stages select the contract root, whose presets give the rules for writing
@@ -246,7 +248,7 @@ roots = ["contract"]
 session = "fresh"
 
 [stages.review-amendment.harnesses.antigravity]
-next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
+next_metadata = 'invoke_subagent(TypeName="self", Model="Gemini Helium (Medium)")'
 
 [stages.ratify]
 goal = """\
@@ -283,7 +285,7 @@ rules_include = ["verification.VER001"]
 rules_exclude = ["contract-upkeep.UPK"]
 
 [stages.promote-describe.harnesses.antigravity]
-next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
+next_metadata = 'invoke_subagent(TypeName="self", Model="Gemini Helium (High)")'
 
 [stages.describe-review]
 gate = true
@@ -298,7 +300,7 @@ rules_exclude = ["contract-upkeep.UPK", "python.PYT", "docs.DOC", "writing.WRT"]
 session = "fresh"
 
 [stages.describe-review.harnesses.antigravity]
-next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
+next_metadata = 'invoke_subagent(TypeName="self", Model="Gemini Helium (Medium)")'
 
 [stages.promote-docs]
 goal = """\
@@ -319,7 +321,7 @@ rules_exclude = ["contract-upkeep.UPK"]
 roots = ["repo"]
 
 [stages.promote-docs.harnesses.antigravity]
-next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
+next_metadata = 'invoke_subagent(TypeName="self", Model="Gemini Helium (High)")'
 
 [stages.docs-review]
 gate = true
@@ -343,7 +345,7 @@ roots = ["repo"]
 session = "fresh"
 
 [stages.docs-review.harnesses.antigravity]
-next_metadata = 'invoke_subagent(TypeName="self", Model="flash")'
+next_metadata = 'invoke_subagent(TypeName="self", Model="Gemini Helium (Medium)")'
 
 [stages.confirm]
 gate = true

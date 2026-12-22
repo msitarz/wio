@@ -13,7 +13,8 @@ single-tool fix. Split helpers upfront against `pyproject.toml` caps (`E501=88`,
 the final full-lint and `pytest --cov` gate instead of running broad test
 suites immediately before committing; after `make check` or `prek` passes fast
 tests, run only `pytest -q -m slow <targets>` if slow tests apply, never
-`pytest -m ""`.
+`pytest -m ""`. Before committing stub-heavy stages, run
+`uv run --no-sync jscpd src tests` once to catch duplicate stubs early.
 
 Why: Whole-repo check loops and `-m ""` re-runs waste minutes and high-context
 turns when scoped `prek` and targeted tools catch the same issues.

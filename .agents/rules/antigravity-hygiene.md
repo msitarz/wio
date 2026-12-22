@@ -11,6 +11,7 @@ trigger: always_on
 - Re-read a file with `read_file` before calling `edit_file` if `ruff --fix`,
   formatting, or a hook may have modified it.
 - Pass `-q` to `pytest` and inspect diffs incrementally (`git show <sha> --stat`
-  plus `read_file` or file-scoped diffs instead of `git diff main..HEAD`).
+  plus `read_file` or `git show <sha> -- <file>` for 1–2 files at a time, never
+  directory-wide `git show`, bare `git show <sha>`, or `git diff main..HEAD`).
 - Do not chain multiple `wio describe ... --inline` calls in one command.
 - Skip standalone final `git status` turns after `git commit` succeeds.
