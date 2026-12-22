@@ -2,7 +2,7 @@ version = 1
 
 [config]
 path = ".agents/wio/config.toml"
-sha256 = "4a659e3dd95627c6ba8ee03e02ce4694e5bf0fee743fc54de9536a7cc8e58647"
+sha256 = "52e06623171db9f63cb51df19e39f2ee2d18df6f8f4d97c9cf27f324f0306be6"
 
 [[templates]]
 name = "direct"
@@ -321,7 +321,7 @@ ruleset = "verification"
 code = "VER001"
 name = "iterate-with-targeted-checks"
 path = ".agents/wio/rules/verification/VER001-iterate-with-targeted-checks.md"
-sha256 = "939ee6465948a2b575835d144907fc790b81bcacde6ebf2a5c808cbbc9b0a62d"
+sha256 = "17c04bc0c3d57381da2e308e52f1bec5ad6d08cf863171a37d39b1cf14d07a12"
 
 [[rules]]
 ruleset = "verification"

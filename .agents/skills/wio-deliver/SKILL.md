@@ -48,9 +48,11 @@ Repeat until delivery reaches a human gate or finishes:
      `wio context <work> <action> <stage>` (reading the printed file path if
      delivered to a file), skip re-reading rule files already printed in
      `--- rules ---`, inspect `HEAD` via `git show <sha> --stat` and
-     file-scoped reads/diffs (never full `git diff main..HEAD`), follow its
-     stage goal and rules to record and commit the verdict (`pass`, `fail`, or
-     `unknown`), and return the verdict, commit SHA, and any findings.
+     file-scoped reads or `git show <sha> -- <file>` for 1–2 files at a time
+     (never bare `git show <sha>`, directory-wide `git show`, or full
+     `git diff main..HEAD`), follow its stage goal and rules to record and
+     commit the verdict (`pass`, `fail`, or `unknown`), and return the verdict,
+     commit SHA, and any findings.
 
 ## 3. Slow tests and completion
 
