@@ -56,6 +56,57 @@ def test_describe_honors_per_harness_and_ambiguous_thresholds(
 
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
+def test_describe_uses_top_level_custom_harness_and_ignores_legacy_log_keys(
+    wio: Wio, sandbox: Sandbox
+) -> None:
+    """AC-5: top-level custom harness drives auto-spill; legacy [log] keys do not."""
+    # Given top-level custom harness with prefer_harness and 100-byte threshold
+    wio.fixture("config/rich")
+    wio.put(
+        _CONFIG,
+        (
+            b'[harnesses.custom]\nsession = ["CUSTOM_SID"]\n'
+            b'prefer_harness = ["custom", "codex"]\n'
+            b"[bundle.harnesses.custom]\nsize_threshold = 100\n"
+        ),
+    )
+    sandbox.env["TMPDIR"] = str(sandbox.root.parent / "temp")
+    sandbox.env["CUSTOM_SID"] = "custom-1"
+    sandbox.env["CODEX_THREAD_ID"] = "codex-1"
+
+    # When `wio describe config` runs with promoted top-level keys
+    promoted = wio.run(["describe", "config"])
+
+    # Then custom's 100-byte threshold spills to temp with note on stderr
+    assert promoted.exit_code == 0
+    written = Path(promoted.stdout.strip())
+    assert promoted.stdout == f"{written}\n"
+    assert written.is_file()
+    assert promoted.stderr == (
+        f"note: wrote {len(written.read_bytes())} bytes to {written} "
+        "(pass --inline for stdout).\n"
+    )
+
+    # Given config containing only legacy [log.harnesses.custom] and prefer_harness
+    wio.put(
+        _CONFIG,
+        (
+            b'[log.harnesses.custom]\nsession = ["CUSTOM_SID"]\n'
+            b'[log]\nprefer_harness = ["custom"]\n'
+        ),
+    )
+    del sandbox.env["CODEX_THREAD_ID"]
+
+    # When `wio describe config` runs with only CUSTOM_SID set
+    legacy = wio.run(["describe", "config"])
+
+    # Then removed [log] keys are ignored and output stays inline
+    assert legacy.exit_code == 0
+    assert legacy.stderr == ""
+    assert "wio config" in legacy.stdout
+
+
+@pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 def test_describe_falls_back_best_effort_without_stderr_warnings(
     wio: Wio, sandbox: Sandbox
 ) -> None:
@@ -65,8 +116,8 @@ def test_describe_falls_back_best_effort_without_stderr_warnings(
     wio.put(
         _CONFIG,
         (
+            b"prefer_harness = 42\n"
             b"[bundle.harnesses.antigravity]\nsize_threshold = 'bad'\n"
-            b"[log]\nprefer_harness = 42\n"
         ),
     )
     sandbox.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-1"

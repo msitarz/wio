@@ -100,7 +100,8 @@ descriptions makes each command useful in isolation as well as in the overview.
   [`delivery.pyi`](delivery.pyi) specifies `read_describe_settings` and
   `deliver_output`. Harness outputs strictly greater than the active
   [size threshold](GLOSSARY.md) (including per-harness overrides under
-  `[bundle.harnesses.<name>]`, `WIO_PREFER_HARNESS` / `log.prefer_harness`, and
+  `[bundle.harnesses.<name>]`, `WIO_PREFER_HARNESS` / top-level
+  `prefer_harness`, and
   ambiguous multi-harness minimums across text and JSON) write a deterministic,
   timestamp-free `.txt` or `.json` file under `$TMPDIR/wio/describe/` and print
   only its path, emitting a one-line `note:` on `stderr` via
@@ -125,12 +126,12 @@ descriptions makes each command useful in isolation as well as in the overview.
   [`wio.cli.table`](../cli/table.py), [`command.py`](command.py) skips config
   reads when `--output` or `--inline` is passed and otherwise calls
   [`read_describe_settings`](delivery.pyi) to parse `bundle.size_threshold`,
-  `[bundle.harnesses.<name>].size_threshold`, `[log.harnesses.<name>]`, and
-  `log.prefer_harness` best-effort per field before calling
+  `[bundle.harnesses.<name>].size_threshold`, top-level `[harnesses.<name>]`,
+  and top-level `prefer_harness` best-effort per field before calling
   [`resolve_delivery_thresholds`](../formats/delivery.pyi). Valid entries are
   preserved while missing, unreadable, or invalid fields fall back individually
-  to `DEFAULT_SIZE_THRESHOLD` and built-in
-  [`Log.harnesses`](../models/config.py) without emitting config errors or
+  to `DEFAULT_SIZE_THRESHOLD`, [`DEFAULT_HARNESSES`](../models/config.py), and
+  empty `prefer_harness` without emitting config errors or
   `WIO_PREFER_HARNESS` warnings. `wio describe` never writes clone log events
   or mutates the repository.
 - **Deterministic output.** Descriptions and examples are frozen dataclasses

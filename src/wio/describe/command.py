@@ -47,7 +47,10 @@ def _resolve_thresholds(
         )
     settings = read_describe_settings(services.repository, services.files)
     return resolve_delivery_thresholds(
-        settings.bundle, settings.log, services.environment.get
+        settings.bundle,
+        settings.harnesses,
+        settings.prefer_harness,
+        services.environment.get,
     )
 
 

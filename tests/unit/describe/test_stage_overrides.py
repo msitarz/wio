@@ -65,10 +65,10 @@ def test_describe_drops_continuable_wording() -> None:
             (
                 "next_metadata",
                 "stages.<name>.harnesses.<name>",
-                "log.harnesses",
+                "top-level harnesses",
                 'next_metadata = ""',
                 "WIO_PREFER_HARNESS",
-                "log.prefer_harness",
+                "prefer_harness",
             ),
         ),
         (
@@ -78,7 +78,7 @@ def test_describe_drops_continuable_wording() -> None:
                 "stages.<name>.harnesses.<name>",
                 'next_metadata = ""',
                 "WIO_PREFER_HARNESS",
-                "log.prefer_harness",
+                "prefer_harness",
                 "without emitting a `harness` key",
             ),
         ),
@@ -102,3 +102,32 @@ def test_describe_documents_stage_overrides_and_resolution(
     # Then every required term appears across model, text, and JSON
     for term in terms:
         assert all(term in form for form in forms), (command, term)
+
+
+def test_describe_drops_legacy_log_harness_keys() -> None:
+    """AC-7: describe omits `log.harnesses` and `log.prefer_harness` everywhere."""
+    # Given the engine overview and affected command descriptors
+    engine = describe_engine()
+    forms = (
+        _flat(render_engine_text(engine)),
+        _flat(_unescape(render_engine_json(engine))),
+        *_command_forms("config"),
+        *_command_forms("context"),
+        *_command_forms("next"),
+        *_command_forms("describe"),
+        *_command_forms("log"),
+    )
+
+    # When checking rendered text, JSON, and model forms
+    config_forms = _command_forms("config")
+
+    # Then no legacy `[log]` harness key appears and promoted terms are present
+    assert all("log.harnesses" not in form for form in forms)
+    assert all("log.prefer_harness" not in form for form in forms)
+    for term in (
+        "harnesses.<name>",
+        "prefer_harness",
+        "built-in harnesses",
+        "log.record_env_vars",
+    ):
+        assert all(term in form for form in config_forms), term

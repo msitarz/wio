@@ -18,7 +18,7 @@ from wio.config.schema import (
     tables,
 )
 from wio.formats.wording import item_path, join_path
-from wio.models.config import Config, Log, Stage
+from wio.models.config import DEFAULT_HARNESSES, Config, Stage
 from wio.models.diagnostics import Diagnostic
 from wio.models.frozen import freeze
 
@@ -58,7 +58,7 @@ def read_shape(data: dict[str, object]) -> Shape:
     One walk builds the value, the diagnostics of its shape and the source of
     each key path from the same schema, so none can drift from the fields.
 
-    The log settings use open-table defaults keyed by harness name. A name
+    The top-level config uses open-table defaults keyed by harness name. A name
     present in the file replaces its whole default entry. The walk reports
     the source of both leaf settings for an inherited entry as `default`,
     using the same key paths as it does for entries from the file. A
@@ -74,7 +74,7 @@ def read_shape(data: dict[str, object]) -> Shape:
     """
     walk = _Walk()
     config = cast("Config", walk.table(schema(), data, ""))
-    config = replace(config, log=walk.with_builtin_harnesses(config.log))
+    config = walk.with_builtin_harnesses(config)
     return Shape(config, tuple(walk.found), freeze(walk.sources))
 
 
@@ -95,22 +95,22 @@ class _Walk:
         """
         self.found.append(Diagnostic("error", where, message))
 
-    def with_builtin_harnesses(self, log: Log) -> Log:
+    def with_builtin_harnesses(self, config: Config) -> Config:
         """Keep configured entries and record the leaves inherited from defaults.
 
         Args:
-            log: Log settings with the harness entries read from the file.
+            config: Config with the top-level harness entries read from the file.
 
         Returns:
-            Settings with a complete harness mapping. Each configured entry
+            Config with a complete harness mapping. Each configured entry
             replaces its built-in as a whole, including omitted parent variables.
         """
-        builtins = Log().harnesses
-        for name in builtins.keys() - log.harnesses.keys():
-            path = join_path("log.harnesses", name)
+        builtins = DEFAULT_HARNESSES
+        for name in builtins.keys() - config.harnesses.keys():
+            path = join_path("harnesses", name)
             self.sources[f"{path}.session"] = "default"
             self.sources[f"{path}.parent"] = "default"
-        return replace(log, harnesses=freeze(builtins | log.harnesses))
+        return replace(config, harnesses=freeze(builtins | config.harnesses))
 
     def table(self, spec: Table, raw: Mapping[str, object], path: str) -> object:
         """Build one table from its keys.

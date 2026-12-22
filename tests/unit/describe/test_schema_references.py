@@ -8,7 +8,7 @@ import pytest
 from wio.describe.registry import describe_command
 from wio.formats import schema
 from wio.formats.rendering import KEYS
-from wio.models.config import HierarchyMode, Log
+from wio.models.config import DEFAULT_HARNESSES, HierarchyMode
 
 if TYPE_CHECKING:
     from wio.describe.models import ReferenceEntry
@@ -33,7 +33,7 @@ def test_config_open_table_types() -> None:
         "stages.<name>.goal",
         "rule_presets.<name>.rules_include",
         "rulesets.<name>.alias",
-        "log.harnesses.<name>.session",
+        "harnesses.<name>.session",
     }
 
     # When the config schema entries are indexed
@@ -99,7 +99,7 @@ def test_contract_layout_modes_match_config() -> None:
             ),
         ),
         ("config", "skill lookup", schema.SKILL_DIRECTORIES),
-        ("config", "built-in log harnesses", tuple(Log().harnesses)),
+        ("config", "built-in harnesses", tuple(DEFAULT_HARNESSES)),
         (
             "contracts",
             "metadata keys",

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Checks for the harness and environment settings of the event log."""
+"""Checks for harness definitions, preference order, and event-log env vars."""
 
 import re
 from collections import Counter
@@ -28,16 +28,15 @@ def check_log_settings(config: Config, _inputs: CheckInputs) -> Iterator[Diagnos
     Yields:
         Errors at the setting that contains a bad name or a repeat.
     """
-    log = config.log
-    preference = "log.prefer_harness"
-    yield from _repeats(preference, log.prefer_harness)
-    unknown = sorted(set(log.prefer_harness) - log.harnesses.keys())
+    preference = "prefer_harness"
+    yield from _repeats(preference, config.prefer_harness)
+    unknown = sorted(set(config.prefer_harness) - config.harnesses.keys())
     if unknown:
         yield Diagnostic(
             "error", preference, f"unknown harness names {quoted(unknown)}."
         )
-    yield from _variables("log.record_env_vars", log.record_env_vars)
-    for name, harness in log.harnesses.items():
+    yield from _variables("log.record_env_vars", config.log.record_env_vars)
+    for name, harness in config.harnesses.items():
         yield from _check_harness(name, harness)
 
 
@@ -51,10 +50,10 @@ def check_bundle_harnesses(
         _inputs: The shared check inputs. This check reads only the config.
 
     Yields:
-        Errors at `bundle.harnesses` for names absent from `log.harnesses`.
+        Errors at `bundle.harnesses` for names absent from `harnesses`.
     """
     return _unknown_harnesses(
-        "bundle.harnesses", config.bundle.harnesses, config.log.harnesses
+        "bundle.harnesses", config.bundle.harnesses, config.harnesses
     )
 
 
@@ -67,9 +66,9 @@ def check_stage_harnesses(config: Config, _inputs: CheckInputs) -> Iterator[Diag
 
     Yields:
         Errors at `stages.<name>.harnesses` for names absent from
-        `log.harnesses`.
+        `harnesses`.
     """
-    known = config.log.harnesses
+    known = config.harnesses
     for stage_name, stage in config.stages.items():
         yield from _unknown_harnesses(
             join_path(join_path("stages", stage_name), "harnesses"),
@@ -93,7 +92,7 @@ def _unknown_harnesses(
 
 def _check_harness(name: str, harness: Harness) -> Iterator[Diagnostic]:
     """Judge a harness name and its variable lists."""
-    path = join_path("log.harnesses", name)
+    path = join_path("harnesses", name)
     if name == "none":
         yield Diagnostic("error", path, "`none` is reserved by `WIO_PREFER_HARNESS`.")
     elif not _HARNESS.fullmatch(name):

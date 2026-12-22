@@ -34,7 +34,7 @@ PHRASES: tuple[tuple[str, str], ...] = (
     (CONFIG, "stages.<name>.next_metadata"),
     (CONFIG, "[stages.<name>.harnesses.<name>]"),
     (CONFIG, 'next_metadata = ""'),
-    (CONFIG, "harnesses in log.harnesses"),
+    (CONFIG, "harnesses in top-level harnesses"),
     (CONFIG, "after orders proposals"),
     (CONFIG, "refuses unknown @ scopes"),
     (CONFIG, "same-Work on_demand action whose completion_ref is unset"),

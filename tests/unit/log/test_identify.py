@@ -8,14 +8,18 @@ standard-stream ports.
 from dataclasses import replace
 from io import StringIO
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.fakes import FakeEnvironment
 from tests.unit.fakes import FakeStdio
 from wio.log.identify import SessionIdentity, identify
-from wio.models.config import Harness, Log
+from wio.models.config import DEFAULT_HARNESSES, Harness, Log
 from wio.models.frozen import freeze
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 _DEFAULT_LOG = Log()
 _NESTED = {
@@ -26,20 +30,27 @@ _NESTED = {
 
 
 def _identify(
-    variables: dict[str, str], log: Log = _DEFAULT_LOG
+    variables: dict[str, str],
+    harnesses: Mapping[str, Harness] = DEFAULT_HARNESSES,
+    prefer_harness: tuple[str, ...] = (),
+    log: Log = _DEFAULT_LOG,
 ) -> tuple[SessionIdentity, str]:
     """Exercise the entry point with in-memory ports.
 
     Args:
         variables: The environment variables made available to the call.
-        log: The effective log settings.
+        harnesses: Effective harness definitions keyed by name.
+        prefer_harness: Configured harness preference order.
+        log: The effective event-log settings.
 
     Returns:
         The identified session fields and standard error text.
     """
     stderr = StringIO()
     environment = FakeEnvironment(Path(), variables)
-    identity = identify(log, environment, FakeStdio(stderr=stderr))
+    identity = identify(
+        harnesses, prefer_harness, log, environment, FakeStdio(stderr=stderr)
+    )
     return identity, stderr.getvalue()
 
 
@@ -155,13 +166,12 @@ def test_preference_resolves_nested_matches(
         unknown: The unavailable name that should produce a warning, if any.
     """
     # Given both harnesses, a config preference, and an optional override.
-    log = replace(_DEFAULT_LOG, prefer_harness=("codex",))
     variables = _NESTED.copy()
     if override is not None:
         variables["WIO_PREFER_HARNESS"] = override
 
     # When the session is identified.
-    identity, warnings = _identify(variables, log)
+    identity, warnings = _identify(variables, prefer_harness=("codex",))
 
     # Then the preference determines the fields and unknown names are reported.
     expected_ids = _NESTED | (
@@ -183,13 +193,10 @@ def test_preference_for_an_unmatched_harness_leaves_the_run_unresolved() -> None
     A configured harness can be preferred while being absent from this run.
     """
     # Given an effective preference for Cursor and just the built-in matches.
-    harnesses = freeze(
-        _DEFAULT_LOG.harnesses | {"cursor": Harness(("CURSOR_TRACE_ID",))}
-    )
-    log = replace(_DEFAULT_LOG, harnesses=harnesses, prefer_harness=("cursor",))
+    harnesses = freeze(DEFAULT_HARNESSES | {"cursor": Harness(("CURSOR_TRACE_ID",))})
 
     # When the session is identified.
-    identity, warnings = _identify(_NESTED, log)
+    identity, warnings = _identify(_NESTED, harnesses, ("cursor",))
 
     # Then neither built-in is selected and the valid preference is silent.
     assert identity == SessionIdentity(
@@ -206,11 +213,10 @@ def test_a_sole_match_wins_even_with_a_different_preference(override: str) -> No
         override: An empty, clearing, or unknown override.
     """
     # Given a Codex preference and the Claude Code session only.
-    log = replace(_DEFAULT_LOG, prefer_harness=("codex",))
     variables = {"CLAUDE_CODE_SESSION_ID": "c1", "WIO_PREFER_HARNESS": override}
 
     # When the session is identified.
-    identity, warnings = _identify(variables, log)
+    identity, warnings = _identify(variables, prefer_harness=("codex",))
 
     # Then Claude Code wins, with a warning for the unknown override.
     assert identity == SessionIdentity(
@@ -252,7 +258,7 @@ def test_first_set_session_and_parent_win(
         ("UNSET_SESSION", "FIRST_SESSION", "LAST_SESSION"),
         ("UNSET_PARENT", "FIRST_PARENT", "LAST_PARENT"),
     )
-    log = Log(harnesses=freeze({"cursor": harness}))
+    harnesses = freeze({"cursor": harness})
     variables = {
         "FIRST_SESSION": session,
         "LAST_SESSION": "later",
@@ -261,7 +267,7 @@ def test_first_set_session_and_parent_win(
     }
 
     # When the session is identified.
-    identity, warnings = _identify(variables, log)
+    identity, warnings = _identify(variables, harnesses)
 
     # Then the first set fields are used, with an equal parent omitted.
     assert identity == SessionIdentity(
@@ -277,13 +283,9 @@ def test_lookup_is_limited_and_ids_keep_first_occurrence_order() -> None:
     """
     # Given an added harness, a repeated name, and an unrelated environment value.
     harnesses = freeze(
-        _DEFAULT_LOG.harnesses | {"cursor": Harness(("CURSOR_TRACE_ID", "AI_AGENT"))}
+        DEFAULT_HARNESSES | {"cursor": Harness(("CURSOR_TRACE_ID", "AI_AGENT"))}
     )
-    log = replace(
-        _DEFAULT_LOG,
-        harnesses=harnesses,
-        record_env_vars=("AI_AGENT", "WIO_PREFER_HARNESS"),
-    )
+    log = replace(_DEFAULT_LOG, record_env_vars=("AI_AGENT", "WIO_PREFER_HARNESS"))
     variables = {
         "SECRET_TOKEN": "hunter2",
         "AI_AGENT": "x",
@@ -295,7 +297,7 @@ def test_lookup_is_limited_and_ids_keep_first_occurrence_order() -> None:
     stdio = FakeStdio()
 
     # When the session is identified.
-    identity = identify(log, environment, stdio)
+    identity = identify(harnesses, (), log, environment, stdio)
 
     # Then the override picks Cursor and only configured id values are retained.
     expected_reads = {
@@ -331,14 +333,11 @@ def test_custom_session_mapping_identifies_a_harness() -> None:
     A project can add a harness with its own variable names.
     """
     # Given a configured Cursor mapping and its session variable.
-    harnesses = freeze(
-        _DEFAULT_LOG.harnesses | {"cursor": Harness(("CURSOR_TRACE_ID",))}
-    )
-    log = replace(_DEFAULT_LOG, harnesses=harnesses)
+    harnesses = freeze(DEFAULT_HARNESSES | {"cursor": Harness(("CURSOR_TRACE_ID",))})
     variables = {"CURSOR_TRACE_ID": "r9"}
 
     # When the session is identified.
-    identity, warnings = _identify(variables, log)
+    identity, warnings = _identify(variables, harnesses)
 
     # Then Cursor is the sole match and supplies the session.
     assert identity == SessionIdentity("cursor", "r9", None, ("cursor",), variables)
@@ -355,22 +354,21 @@ def test_preference_also_supplies_shared_fields(
     """AC-2, AC-4 and AC-5 reuse the raw override while resolving preference."""
     # Given an override shared by two mappings and the extra recorded variables.
     name = "WIO_PREFER_HARNESS"
-    log = Log(
-        harnesses=freeze(
-            {
-                "cursor": Harness((name,)),
-                "codex": Harness(("CODEX_THREAD_ID",), (name,)),
-            }
-        ),
-        prefer_harness=("cursor",),
-        record_env_vars=(name,),
+    harnesses = freeze(
+        {
+            "cursor": Harness((name,)),
+            "codex": Harness(("CODEX_THREAD_ID",), (name,)),
+        }
     )
+    log = Log(record_env_vars=(name,))
     variables = {name: override, "CODEX_THREAD_ID": "t2"}
 
     # When both harnesses match.
     environment = FakeEnvironment(Path(), variables)
     stderr = StringIO()
-    identity = identify(log, environment, FakeStdio(stderr=stderr))
+    identity = identify(
+        harnesses, ("cursor",), log, environment, FakeStdio(stderr=stderr)
+    )
 
     # Then the override is read once and supplies its raw value to the winner.
     assert identity.matches == ("cursor", "codex")
@@ -391,8 +389,45 @@ def test_record_only_preference_warns_without_a_harness_match() -> None:
     variables = {name: "missing"}
 
     # When the session is identified without any set session variables.
-    identity, warnings = _identify(variables, log)
+    identity, warnings = _identify(variables, log=log)
 
     # Then the override is recorded verbatim and the unknown name is reported.
     assert identity == SessionIdentity(None, None, None, (), variables)
     assert warnings == "warning: WIO_PREFER_HARNESS names unknown harness 'missing'\n"
+
+
+def test_custom_top_level_harness_and_prefer_harness_populate_envelope() -> None:
+    """AC-6: custom harness, prefer_harness, EXTRA_ID, and WIO_AUTO populate ids."""
+    # Given custom harness, prefer_harness, record_env_vars, EXTRA_ID, and WIO_AUTO
+    harnesses = freeze(
+        {
+            **DEFAULT_HARNESSES,
+            "custom": Harness(("CUSTOM_SID",), ("CUSTOM_PID",)),
+        }
+    )
+    log = Log(record_env_vars=("EXTRA_ID",))
+    variables = {
+        "CUSTOM_SID": "cs1",
+        "CUSTOM_PID": "cp1",
+        "CODEX_THREAD_ID": "t1",
+        "EXTRA_ID": "ex1",
+        "WIO_AUTO": "1",
+    }
+
+    # When identify resolves the session
+    identity, warnings = _identify(
+        variables,
+        harnesses=harnesses,
+        prefer_harness=("custom", "codex"),
+        log=log,
+    )
+
+    # Then harness, session, parent, matches, and ids match AC-6
+    assert identity == SessionIdentity(
+        harness="custom",
+        session="cs1",
+        parent="cp1",
+        matches=("codex", "custom"),
+        ids=variables,
+    )
+    assert warnings == ""

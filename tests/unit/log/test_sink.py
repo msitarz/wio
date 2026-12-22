@@ -24,7 +24,7 @@ from tests.unit.fakes import (
 )
 from wio.formats.event_lines import Entry, decode_lines
 from wio.log.sink import LogSink
-from wio.models.config import Log
+from wio.models.config import DEFAULT_HARNESSES, Log
 from wio.models.events import ContextEvent, Envelope, ReviewEvent
 
 _HOME = Path("/h")
@@ -85,7 +85,15 @@ def recording() -> Recording:
     stderr = StringIO()
     stdio = FakeStdio(stderr=stderr)
     sink = LogSink(
-        environment, clock, directories, repository, filesystem, stdio, Log()
+        environment,
+        clock,
+        directories,
+        repository,
+        filesystem,
+        stdio,
+        DEFAULT_HARNESSES,
+        (),
+        Log(),
     )
     return Recording(
         sink, environment, clock, directories, repository, filesystem, stderr

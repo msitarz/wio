@@ -16,11 +16,12 @@ from wio.log.locate import EVENTS_FILE, locate_log
 from wio.models.events import Envelope
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from wio.env.ports import Clock, Directories, Environment
     from wio.io.ports import FileSystem, Repository, Stdio
-    from wio.models.config import Log
+    from wio.models.config import Harness, Log
     from wio.models.events import Event
 
 
@@ -44,7 +45,9 @@ class LogSink:
         repository: Source of the clone identity.
         filesystem: Appends the encoded line to the clone's events file.
         stdio: Standard error receives identification and recording warnings.
-        log: Effective harness mappings, preferences and extra recorded variables.
+        harnesses: Effective harness definitions keyed by name.
+        prefer_harness: Configured harness preference order for nested runs.
+        log: Effective event-log settings supplying extra recorded variables.
     """
 
     environment: Environment
@@ -53,6 +56,8 @@ class LogSink:
     repository: Repository
     filesystem: FileSystem
     stdio: Stdio
+    harnesses: Mapping[str, Harness]
+    prefer_harness: tuple[str, ...]
     log: Log
 
     def write(self, event: Event) -> None:
@@ -86,7 +91,13 @@ class LogSink:
 
     def _line(self, event: Event) -> str:
         """Stamp the event with the current session and encode its line."""
-        identity = identify(self.log, self.environment, self.stdio)
+        identity = identify(
+            self.harnesses,
+            self.prefer_harness,
+            self.log,
+            self.environment,
+            self.stdio,
+        )
         envelope = Envelope(
             time=self.clock.now(),
             directory=str(self.environment.working_directory()),

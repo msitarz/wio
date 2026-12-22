@@ -166,7 +166,9 @@ name carries no meaning, and the rule may be at any depth of its ruleset.
 | `rules_always_exclude` | *optional* | Codes and families no stage gets: the final veto. | [How a rule is selected](#how-a-rule-is-selected) |
 | `[skills] paths` | *optional* | Where wio looks for skills first. | [Stage](#7-stage) |
 | `[trailers] reader` | *optional* | How records are read from messages: `scan` or `git`. | [Reading records](#reading-records) |
-| `[log]` | *optional* | Harness definitions, harness preference and additional environment variables for the event log. | [Log settings](../src/wio/config/README.md#log-settings) |
+| `[harnesses.<name>]` | *optional* | Harness session and parent environment-variable definitions, merging with built-in defaults. | [Harnesses](../src/wio/config/README.md#harnesses) |
+| `prefer_harness` | *optional* | Harness names in preference order for nested runs. | [Harnesses](../src/wio/config/README.md#harnesses) |
+| `[log]` | *optional* | Additional environment variables (`record_env_vars`) for the event log. | [Log settings](../src/wio/config/README.md#log-settings) |
 | `[bundle]` | *optional* | `separator` between rules-section items (`\n\n` by default), `size_threshold` in UTF-8 bytes, and per-harness overrides under `[bundle.harnesses.<name>]`. | [The context compiler](#11-the-context-compiler) |
 
 `wio config` shows these settings with their source (`list` and `show`), and
@@ -204,7 +206,7 @@ every other command refuse the config. Bare `wio config` prints the help.
 | --- | --- | --- | --- |
 | `$WIO_HOME` | *optional* | The Wio home, where the event log lives; `~/.agents/wio` by default. | [The Wio home](#the-wio-home) |
 | `$WIO_AUTO` | *optional* | Enables human-gate bypass in `wio next` and `wio context` (`1`, `true`, `yes`, `on`; empty, `0`, `false`, `no`, `off` disables). | [Gate](#8-gate) |
-| `$WIO_PREFER_HARNESS` | *optional* | Comma-separated harness preference order overriding `[log] prefer_harness`, or `none` to clear it. | [Sessions](#sessions) |
+| `$WIO_PREFER_HARNESS` | *optional* | Comma-separated harness preference order overriding top-level `prefer_harness`, or `none` to clear it. | [Sessions](#sessions) |
 | `$WIO_LOG` | *optional* | Set to `off` to disable writing to the event log. | [The event log](#the-event-log) |
 | `$TMPDIR` | — | Where a bundle or `wio describe` output is written when delivered to a default temporary file. | [The context compiler](#11-the-context-compiler) |
 | `.agents/wio/config.toml` | — | The config. | [Glossary](../GLOSSARY.md) |
@@ -1375,7 +1377,7 @@ A stage definition has these parts:
 | `judge` | Optional, for a gate. `"human"` when a person must judge it ([Gate](#8-gate)). |
 | `session` | Optional. `"fresh"` when the stage needs a new session, `"any"` by default (see "Sessions" below). |
 | `next_metadata` | Optional. Free-form orchestrator metadata emitted by `wio next` when this stage is ready; `None` by default (see "Sessions" below). |
-| `harnesses.<name>` | Optional. Per-harness overrides for `session` and `next_metadata` under `[stages.<name>.harnesses.<name>]` for harnesses declared in `log.harnesses` (see "Sessions" below). |
+| `harnesses.<name>` | Optional. Per-harness overrides for `session` and `next_metadata` under `[stages.<name>.harnesses.<name>]` for harnesses declared in top-level `harnesses` (see "Sessions" below). |
 
 ```toml
 [stages.define]
@@ -1469,14 +1471,14 @@ declare `next_metadata` (a free-form string for orchestrators and drivers) and
 per-harness overrides under `[stages.<name>.harnesses.<harness>]` for both
 `session` and `next_metadata`:
 
-- `wio config check` rejects unknown `<harness>` keys absent from
-  `log.harnesses` and forbids `session = "fresh"` overrides on
+- `wio config check` rejects unknown `<harness>` keys absent from top-level
+  `harnesses` and forbids `session = "fresh"` overrides on
   `judge = "human"` gates, while allowing `next_metadata = ""`.
 - Any field omitted from a harness override inherits the stage's top-level
   default, and `next_metadata = ""` clears a stage default to `None`.
 - `wio next` (and `wio next --json`) resolves `session` and `next_metadata`
-  for the active harness using the `log.harnesses`, `WIO_PREFER_HARNESS`,
-  and `log.prefer_harness` rules in
+  for the active harness using the top-level `harnesses`,
+  `WIO_PREFER_HARNESS`, and `prefer_harness` rules in
   [shared stage resolution](../src/wio/formats/README.md#stage-settings-resolution),
   falling back to stage defaults when no single harness resolves, and emits
   them without adding a `harness` key.

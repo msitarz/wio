@@ -11,6 +11,7 @@ import pytest
 
 from wio.models import config as module
 from wio.models.config import (
+    DEFAULT_HARNESSES,
     Bundle,
     BundleHarness,
     Config,
@@ -93,20 +94,25 @@ def test_a_config_is_immutable_and_hashable() -> None:
 
 def test_config_exposes_typed_log_settings() -> None:
     """The config gives consumers immutable harness and log settings."""
-    # Given log settings with one named harness
+    # Given top-level harness settings and event-log env var settings
     harness = Harness(session=("SESSION_ID",))
-    settings = Log(harnesses=freeze({"example": harness}))
-    config = Config(log=settings)
+    log_settings = Log(record_env_vars=("EXTRA_ID",))
+    config = Config(harnesses=freeze({"example": harness}), log=log_settings)
 
-    # When a consumer reads the log settings and its harness definition
+    # When a consumer reads top-level harnesses, prefer_harness, and log settings
     log = config.log
-    example = log.harnesses["example"]
+    example = config.harnesses["example"]
 
-    # Then the config preserves the definitions and optional field defaults
-    assert log is settings
+    # Then the config preserves them and Log omits harness fields
+    assert log is log_settings
     assert example == Harness(session=("SESSION_ID",), parent=())
-    assert log.prefer_harness == ()
-    assert log.record_env_vars == ("AI_AGENT",)
+    assert config.prefer_harness == ()
+    assert tuple(DEFAULT_HARNESSES) == ("antigravity", "claude-code", "codex")
+    assert Config().harnesses == DEFAULT_HARNESSES
+    assert log.record_env_vars == ("EXTRA_ID",)
+    assert Log().record_env_vars == ("AI_AGENT",)
+    assert not hasattr(log, "harnesses")
+    assert not hasattr(log, "prefer_harness")
 
 
 def test_config_exposes_typed_bundle_harness_thresholds() -> None:

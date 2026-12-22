@@ -127,7 +127,9 @@ class Composition:
         stage = config.stages[stage_name]
         if self.environment is None:
             return stage
-        resolved = resolve_stage_settings(stage, config.log, self.environment.get)
+        resolved = resolve_stage_settings(
+            stage, config.harnesses, config.prefer_harness, self.environment.get
+        )
         return replace(stage, session=resolved.session)
 
     def _find_skill(self, name: str | None) -> FoundSkill | None:

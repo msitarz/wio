@@ -24,7 +24,7 @@ def test_valid_per_harness_bundle_thresholds_pass_check(wio: Wio) -> None:
             b"[bundle.harnesses.antigravity]\nsize_threshold = 8192\n"
             b"[bundle.harnesses.codex]\nsize_threshold = 0\n"
             b"[bundle.harnesses.claude-code]\nsize_threshold = -1\n"
-            b'[log.harnesses.custom]\nsession = ["CUSTOM_SESSION"]\n'
+            b'[harnesses.custom]\nsession = ["CUSTOM_SESSION"]\n'
             b"[bundle.harnesses.custom]\n"
         ),
     )

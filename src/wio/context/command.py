@@ -71,7 +71,10 @@ class ContextCommand:
 
         config = self._services.settings.load()
         thresholds = resolve_delivery_thresholds(
-            config.bundle, config.log, self._services.environment.get
+            config.bundle,
+            config.harnesses,
+            config.prefer_harness,
+            self._services.environment.get,
         )
         target = resolve_delivery_target(
             output=cast("OutputOption", getattr(args, "output", False)),

@@ -190,6 +190,7 @@ class _ContextEventSink:
             event: The `context` event to record.
         """
         try:
+            config = self.settings.load()
             sink = LogSink(
                 self.environment,
                 env.SystemClock(),
@@ -197,7 +198,9 @@ class _ContextEventSink:
                 self.repository,
                 self.files,
                 io.SystemStdio(),
-                self.settings.load().log,
+                config.harnesses,
+                config.prefer_harness,
+                config.log,
             )
         except Exception as error:  # noqa: BLE001 - EventSink never raises
             with suppress(Exception):
@@ -342,6 +345,8 @@ def _trailers_services(events: EventSink | None = None) -> TrailersServices:
             repository,
             files,
             io.SystemStdio(),
+            config.harnesses,
+            config.prefer_harness,
             config.log,
         )
     selector = RuleSelector(settings, repository, files, tree)

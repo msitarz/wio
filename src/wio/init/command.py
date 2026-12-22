@@ -9,7 +9,7 @@ from wio.errors import WioError
 from wio.formats.delivery import resolve_active_harness
 from wio.init.skills import CLAUDE_SKILLS_DIR, STARTER_SKILLS_DIR, starter_skills
 from wio.init.template import CONFIG_PATH, minimal_config
-from wio.models.config import Log
+from wio.models.config import DEFAULT_HARNESSES
 
 if TYPE_CHECKING:
     from argparse import Namespace
@@ -48,7 +48,8 @@ class InitCommand:
         `True`, writes only `.agents/wio/config.toml` and suppresses Claude
         symlinks. When skills are enabled and either
         `args.skills_symlink_claude` is `True` or
-        `resolve_active_harness(Log(), self.environment.get) == "claude-code"`,
+        `resolve_active_harness(DEFAULT_HARNESSES, (), self.environment.get) ==
+        "claude-code"`,
         creates relative symlinks under `.claude/skills/` while preserving
         unrelated entries. When symlinking is disabled, `.claude/` conflicts do
         not block initialization.
@@ -72,7 +73,8 @@ class InitCommand:
         include_skills = not args.no_skills
         symlink_claude = include_skills and (
             args.skills_symlink_claude
-            or resolve_active_harness(Log(), self.environment.get) == "claude-code"
+            or resolve_active_harness(DEFAULT_HARNESSES, (), self.environment.get)
+            == "claude-code"
         )
         skills = starter_skills() if include_skills else ()
         self._check_conflicts(root, skills, symlink_claude=symlink_claude)
