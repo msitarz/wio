@@ -178,7 +178,10 @@ def test_an_agent_that_fails_the_gate_records_a_fail() -> None:
         (["AC-1"], "--cite"),
         (["=pass"], "--cite"),
         (["AC-1="], "--cite"),
+        (["AC-1=pass,"], "--cite"),
+        (["AC-1=pass, ,AC-3=pass"], "--cite"),
         (["AC-1=pass", "AC-1=fail"], "AC-1"),
+        (["AC-1=pass,AC-1=fail"], "AC-1"),
         (["DOC001=fail"], "DOC001"),
     ],
     ids=[
@@ -188,7 +191,10 @@ def test_an_agent_that_fails_the_gate_records_a_fail() -> None:
         "no-equals",
         "no-key",
         "no-result",
+        "trailing-comma",
+        "blank-comma-item",
         "repeated",
+        "repeated-comma",
         "unqualified",
     ],
 )
@@ -245,6 +251,48 @@ def test_a_cite_that_is_accepted_is_in_the_event() -> None:
     assert code == 0
     cited = {"AC-1": "pass", "docs.DOC001": "fail"}
     assert sink.events == [_event("human", "pass", cited)]
+
+
+@pytest.mark.parametrize(
+    "cites",
+    [
+        ["AC-1=pass,docs.DOC001=fail"],
+        ["AC-1=pass, docs.DOC001=fail"],
+        ["AC-1=pass", "docs.DOC001=fail"],
+    ],
+    ids=["comma", "comma-space", "repeated"],
+)
+def test_comma_separated_and_repeated_cites_produce_the_same_event(
+    cites: list[str],
+) -> None:
+    """AC-2: comma-separated, spaced, and repeated `--cite` values match."""
+    # Given `k3m9xq` and the gate `docs-review`
+    argv = [*DOCS, "--result", "pass", "--judge", "human"]
+    for cite in cites:
+        argv += ["--cite", cite]
+
+    # When the command runs with each citation spelling
+    code, _, _, sink = _run(argv)
+
+    # Then it exits 0 and records both citations in order with the rule hash
+    assert code == 0
+    cited = {"AC-1": "pass", "docs.DOC001": "fail"}
+    assert sink.events == [_event("human", "pass", cited)]
+
+
+def test_unqualified_rule_code_hints_the_unique_qualified_id() -> None:
+    """An unqualified rule code matching one selected rule hints its full id."""
+    # Given `k3m9xq` and `docs-review` selecting `docs.DOC001`
+    argv = [*DOCS, "--result", "pass", "--judge", "human", "--cite", "DOC001=fail"]
+
+    # When the command runs with the unqualified rule code `DOC001`
+    code, out, err, sink = _run(argv)
+
+    # Then it refuses the cite, suggests `docs.DOC001`, and writes no event
+    assert code == 1
+    assert out == ""
+    assert "did you mean `docs.DOC001`?" in err
+    assert sink.events == []
 
 
 def test_the_event_names_the_reviewed_commit_and_the_judgment() -> None:

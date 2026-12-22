@@ -40,7 +40,13 @@ class LogSpec:
         review.add_argument("stage")
         review.add_argument("--result", required=True)
         review.add_argument("--judge", default="agent")
-        review.add_argument("--cite", action="append", default=[], metavar="KEY=RESULT")
+        review.add_argument(
+            "--cite",
+            action="append",
+            default=[],
+            metavar="KEY=RESULT",
+            help="Item ids or rule codes as KEY=RESULT, comma-separated or repeated.",
+        )
         review.add_argument(
             "--json", action="store_true", help="Write one JSON document."
         )

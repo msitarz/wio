@@ -118,10 +118,20 @@ def _payload(event: dict[str, object]) -> dict[str, object]:
 
 
 @pytest.mark.channels(Channel.CLI)
+@pytest.mark.parametrize(
+    "cites",
+    [
+        _CITES,
+        ["--cite", "AC-1=fail,AC-3=pass"],
+        ["--cite", "AC-1=fail, AC-3=pass"],
+    ],
+    ids=["repeated", "comma", "comma-space"],
+)
 def test_both_commands_record_the_same_event(
     wio: Wio,
     sandbox: Sandbox,
     artifact: str,
+    cites: list[str],
 ) -> None:
     """AC-1 shares the reviewed commit, verdict and ordered citations.
 
@@ -129,9 +139,10 @@ def test_both_commands_record_the_same_event(
         wio: Runs the two commands on the same clone.
         sandbox: Supplies their isolated Wio home.
         artifact: The commit that both commands should review.
+        cites: The citation flags in repeated or comma-separated form.
     """
     # Given identical review fields in a clone with a reviewable artifact.
-    args = [*_GATE_ARGS, "--result", "fail", "--judge", "human", *_CITES]
+    args = [*_GATE_ARGS, "--result", "fail", "--judge", "human", *cites]
 
     # When both forms record that review.
     logged = wio.run([*_LOG, *args])
@@ -145,6 +156,9 @@ def test_both_commands_record_the_same_event(
     assert first["type"] == second["type"] == "review"
     assert first["commit"] == second["commit"] == artifact
     assert _payload(first) == _payload(second)
+    cited = first["cited"]
+    assert isinstance(cited, dict)
+    assert tuple(cited) == ("AC-1", "AC-3")
 
 
 @pytest.mark.channels(Channel.CLI)

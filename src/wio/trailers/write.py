@@ -43,8 +43,8 @@ _OPTIONS = {
 }
 """The options that take one value and what `--help` says of each."""
 _CITE = (
-    "An item id or a rule code and its result, as KEY=RESULT "
-    "(logged to the clone event log, not printed as a trailer)."
+    "Item ids or rule codes with results, as KEY=RESULT, comma-separated "
+    "or repeated (logged to the clone event log, not printed as a trailer)."
 )
 
 
@@ -99,8 +99,9 @@ def configure_write(parser: ArgumentParser) -> None:
 
     It does no I/O. The positional arguments are the Work, the action and the stage,
     which argparse refuses to lack, and the options are `--items`, a comma-separated
-    list of item ids, `--result`, `--judge` and `--cite`, which may be repeated and
-    names an item or a rule and its result for the gate form. An unknown option is
+    list of item ids, `--result`, `--judge` and `--cite`, which accepts
+    comma-separated or repeated `KEY=RESULT` entries naming an item or a rule and
+    its result for the gate form. An unknown option is
     argparse's usage error.
 
     Args:

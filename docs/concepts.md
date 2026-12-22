@@ -2350,7 +2350,8 @@ Currently the write form takes one Work and refuses a list of Works;
 Work, and takes no action, stage or option.
 
 With `--result` it also writes the `review` event to the event log, with the
-items `--cite` names (such as `--cite ARC001=fail --cite AC-2=pass`), so a
+items `--cite` names (such as `--cite architecture.ARC001=fail,AC-2=pass`, or
+repeated `--cite` flags), so a
 reviewer records everything with one command. For a list of Works, each cited
 item id must be one of every Work's own item ids, the event is written once per
 Work, and the comparison with the `context` event below runs for each Work. Each

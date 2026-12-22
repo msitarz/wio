@@ -678,7 +678,8 @@ _COMMANDS: dict[str, CommandDescription] = {
             ),
             (
                 "`--result` (with optional `--cite`) writes a review event to "
-                "the clone log (`--cite` requires `--result` and does not "
+                "the clone log (`--cite` accepts comma-separated or repeated "
+                "`KEY=RESULT` entries, requires `--result`, and does not "
                 "print a `Wio-Cite:` trailer). When a gate review makes no file "
                 "edits, commit its trailers with `git commit --allow-empty`."
             ),
