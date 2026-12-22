@@ -15,3 +15,5 @@ trigger: always_on
   directory-wide `git show`, bare `git show <sha>`, or `git diff main..HEAD`).
 - Do not chain multiple `wio describe ... --inline` calls in one command.
 - Skip standalone final `git status` turns after `git commit` succeeds.
+- Group coordinator `update_steps` checklists by phase pair so they stay at
+  or below 12 items.
