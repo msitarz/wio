@@ -77,21 +77,67 @@ def _work(work_id: str, *, depends_on: str = "[]") -> bytes:
     ).encode()
 
 
+_BASE_PIPELINE = "build, review, confirm"
+_REF_PIPELINE = "build, confirm"
+
+
 def _rec(
     work_id: str,
     action: str,
     stage: str,
     *,
+    pipeline: str | None = None,
     result: str | None = None,
     judge: str | None = None,
 ) -> str:
     """Build one `Wio-*` record block."""
-    lines = [f"Wio-Work: {work_id}", f"Wio-Action: {action}", f"Wio-Stage: {stage}"]
-    if result is not None:
-        lines.append(f"Wio-Result: {result}")
-    if judge is not None:
-        lines.append(f"Wio-Judge: {judge}")
-    return "\n".join(lines)
+    fields = (
+        ("Wio-Work", work_id),
+        ("Wio-Action", action),
+        ("Wio-Pipeline", pipeline),
+        ("Wio-Stage", stage),
+        ("Wio-Result", result),
+        ("Wio-Judge", judge),
+    )
+    return "\n".join(f"{key}: {value}" for key, value in fields if value is not None)
+
+
+def _deliver_records(
+    pipeline: str = _BASE_PIPELINE, *, confirm: str | None = None
+) -> tuple[str, ...]:
+    """Build build + review-pass records for `aaa111` with an optional confirm gate."""
+    records = [
+        _rec("aaa111", "deliver", "build", pipeline=pipeline),
+        _rec(
+            "aaa111",
+            "deliver",
+            "review",
+            pipeline=pipeline,
+            result="pass",
+            judge="agent",
+        ),
+    ]
+    if confirm is not None:
+        records.append(
+            _rec(
+                "aaa111",
+                "deliver",
+                "confirm",
+                pipeline=pipeline,
+                result=confirm,
+                judge="human",
+            )
+        )
+    return tuple(records)
+
+
+def _template(stages: list[str]) -> bytes:
+    """Build a valid Work template declaring `deliver` stages."""
+    rendered = ", ".join(f'"{stage}"' for stage in stages)
+    return (
+        '<!-- wio\ndescription = "Template"\n'
+        f"[actions]\ndeliver = [{rendered}]\n-->\n\n# Template\n"
+    ).encode()
 
 
 def _setup_repo(wio: Wio, config: bytes = _BASE_CONFIG, *, commit: bool = True) -> None:
@@ -149,13 +195,7 @@ def test_retired_dependency_delivered_in_commit_history_passes(wio: Wio) -> None
     # Given retired `aaa111` completed `deliver` via folded squash commit and `bbb222`
     # depends on it
     _setup_repo(wio)
-    _commit_records(
-        wio,
-        "feat: deliver aaa111 (#1)",
-        _rec("aaa111", "deliver", "build"),
-        _rec("aaa111", "deliver", "review", result="pass", judge="agent"),
-        _rec("aaa111", "deliver", "confirm", result="pass", judge="human"),
-    )
+    _commit_records(wio, "feat: deliver aaa111 (#1)", *_deliver_records(confirm="pass"))
     _add_dependent_b(wio)
 
     # When `wio contracts check` runs
@@ -183,7 +223,9 @@ goal = "Build"
 ship = ["build"]
 """
     _setup_repo(wio, config)
-    _commit_records(wio, "feat: ship aaa111", _rec("aaa111", "ship", "build"))
+    _commit_records(
+        wio, "feat: ship aaa111", _rec("aaa111", "ship", "build", pipeline="build")
+    )
     _add_dependent_b(wio)
 
     # When `wio contracts check` runs
@@ -219,7 +261,11 @@ design = ["build"]
 ship = ["build"]
 """
     _setup_repo(wio, config)
-    _commit_records(wio, "docs: design aaa111", _rec("aaa111", "design", "build"))
+    _commit_records(
+        wio,
+        "docs: design aaa111",
+        _rec("aaa111", "design", "build", pipeline="build"),
+    )
     _add_dependent_b(wio)
 
     # When `wio contracts check` runs
@@ -247,7 +293,11 @@ goal = "Build"
 deliver = ["build"]
 """
     _setup_repo(wio, config)
-    _commit_records(wio, "feat: deliver aaa111", _rec("aaa111", "deliver", "build"))
+    _commit_records(
+        wio,
+        "feat: deliver aaa111",
+        _rec("aaa111", "deliver", "build", pipeline="build"),
+    )
     _add_dependent_b(wio)
 
     # When `wio contracts check` runs
@@ -280,12 +330,7 @@ def test_unconfirmed_human_gate_is_bypassed_without_wio_auto(wio: Wio) -> None:
     """AC-2: unconfirmed human gate bypasses even when `WIO_AUTO` is unset."""
     # Given retired `aaa111` passing stages before a human gate with `WIO_AUTO` unset
     _setup_repo(wio)
-    _commit_records(
-        wio,
-        "feat: deliver aaa111",
-        _rec("aaa111", "deliver", "build"),
-        _rec("aaa111", "deliver", "review", result="pass", judge="agent"),
-    )
+    _commit_records(wio, "feat: deliver aaa111", *_deliver_records())
     _add_dependent_b(wio)
 
     # When `wio contracts check` runs
@@ -299,13 +344,7 @@ def test_explicit_non_pass_human_gate_blocks_satisfaction(wio: Wio) -> None:
     """AC-2: latest effective `fail` or `unknown` on a human gate fails the check."""
     # Given retired `aaa111` whose latest human gate record has `Wio-Result: fail`
     _setup_repo(wio)
-    _commit_records(
-        wio,
-        "feat: deliver aaa111",
-        _rec("aaa111", "deliver", "build"),
-        _rec("aaa111", "deliver", "review", result="pass", judge="agent"),
-        _rec("aaa111", "deliver", "confirm", result="fail", judge="human"),
-    )
+    _commit_records(wio, "feat: deliver aaa111", *_deliver_records(confirm="fail"))
     _add_dependent_b(wio)
 
     # When `wio contracts check` runs
@@ -319,7 +358,11 @@ def test_unpassed_agent_judged_gate_is_not_bypassed(wio: Wio) -> None:
     """AC-2: missing pass on a `judge = "agent"` gate fails the check."""
     # Given retired `aaa111` missing an effective pass on an agent-judged gate
     _setup_repo(wio)
-    _commit_records(wio, "feat: build aaa111", _rec("aaa111", "deliver", "build"))
+    _commit_records(
+        wio,
+        "feat: build aaa111",
+        _rec("aaa111", "deliver", "build", pipeline=_BASE_PIPELINE),
+    )
     _add_dependent_b(wio)
 
     # When `wio contracts check` runs
@@ -333,7 +376,11 @@ def test_delivery_landed_on_completion_ref_passes(wio: Wio) -> None:
     """AC-3: retired dependency passes when matching evidence landed on ref."""
     # Given `completion_ref` containing `aaa111`'s commit and `HEAD` based on it
     _setup_repo(wio, _REF_CONFIG)
-    _commit_records(wio, "feat: deliver aaa111", _rec("aaa111", "deliver", "build"))
+    _commit_records(
+        wio,
+        "feat: deliver aaa111",
+        _rec("aaa111", "deliver", "build", pipeline=_REF_PIPELINE),
+    )
     _update_ref(wio, "refs/remotes/origin/main")
     _add_dependent_b(wio)
 
@@ -349,7 +396,11 @@ def test_delivery_unlanded_on_completion_ref_fails_with_ref_name(wio: Wio) -> No
     # Given `aaa111` complete at `HEAD` but not landed on `refs/remotes/origin/main`
     _setup_repo(wio, _REF_CONFIG)
     _update_ref(wio, "refs/remotes/origin/main")
-    _commit_records(wio, "feat: deliver aaa111", _rec("aaa111", "deliver", "build"))
+    _commit_records(
+        wio,
+        "feat: deliver aaa111",
+        _rec("aaa111", "deliver", "build", pipeline=_REF_PIPELINE),
+    )
     _add_dependent_b(wio)
 
     # When `wio contracts check` runs
@@ -366,7 +417,11 @@ def test_unavailable_completion_ref_fails_identifying_work_and_ref(wio: Wio) -> 
     # Given `aaa111` complete at `HEAD` and `refs/remotes/origin/main` absent locally
     _setup_repo(wio, _REF_CONFIG)
     _add_dependent_b(wio)
-    _commit_records(wio, "feat: deliver aaa111", _rec("aaa111", "deliver", "build"))
+    _commit_records(
+        wio,
+        "feat: deliver aaa111",
+        _rec("aaa111", "deliver", "build", pipeline=_REF_PIPELINE),
+    )
 
     # When `wio contracts check` runs
     output = wio.run(["contracts", "check"])
@@ -410,7 +465,9 @@ def test_delivery_reverted_on_completion_ref_fails_naming_ref(wio: Wio) -> None:
     # Given `aaa111`'s completion commit reverted on `refs/remotes/origin/main`
     _setup_repo(wio, _REF_CONFIG)
     delivered_sha = _commit_records(
-        wio, "feat: deliver aaa111", _rec("aaa111", "deliver", "build")
+        wio,
+        "feat: deliver aaa111",
+        _rec("aaa111", "deliver", "build", pipeline=_REF_PIPELINE),
     )
     wio.driver.git(["checkout", "-b", "feature"])
     _add_dependent_b(wio)
@@ -453,8 +510,15 @@ def test_reverted_delivery_at_head_fails(wio: Wio) -> None:
     delivered_sha = _commit_records(
         wio,
         "feat: deliver aaa111",
-        _rec("aaa111", "deliver", "build"),
-        _rec("aaa111", "deliver", "review", result="pass", judge="agent"),
+        _rec("aaa111", "deliver", "build", pipeline=_BASE_PIPELINE),
+        _rec(
+            "aaa111",
+            "deliver",
+            "review",
+            pipeline=_BASE_PIPELINE,
+            result="pass",
+            judge="agent",
+        ),
     )
     wio.driver.git(["revert", "--no-edit", delivered_sha])
     _add_dependent_b(wio)
@@ -473,13 +537,20 @@ def test_partial_delivery_and_invalidated_run_fail(wio: Wio) -> None:
     _commit_records(
         wio,
         "feat: deliver aaa111",
-        _rec("aaa111", "deliver", "build"),
-        _rec("aaa111", "deliver", "review", result="pass", judge="agent"),
+        _rec("aaa111", "deliver", "build", pipeline=_BASE_PIPELINE),
+        _rec(
+            "aaa111",
+            "deliver",
+            "review",
+            pipeline=_BASE_PIPELINE,
+            result="pass",
+            judge="agent",
+        ),
     )
     _commit_records(
         wio,
         "docs: amend aaa111",
-        _rec("aaa111", "amend", "build"),
+        _rec("aaa111", "amend", "build", pipeline="build"),
         file_content=b"amended\n",
     )
     _add_dependent_b(wio)
@@ -509,3 +580,105 @@ def test_mismatched_workflow_history_guides_removing_stale_dependency(wio: Wio) 
         "deliver",
         "remove `aaa111` from `depends_on`",
     )
+
+
+def test_per_contract_action_override_passes_via_recorded_pipeline(wio: Wio) -> None:
+    """AC-5: per-contract `[actions]` override passes without matching any template."""
+    # Given templates requiring `build, review, confirm` and retired `aaa111`
+    # recorded with `Wio-Pipeline: build, confirm`
+    _setup_repo(wio)
+    wio.put(
+        ".agents/wio/templates/default.md",
+        _template(["build", "review", "confirm"]),
+    )
+    _commit_records(
+        wio,
+        "feat: deliver aaa111",
+        _rec("aaa111", "deliver", "build", pipeline="build, confirm"),
+    )
+    _add_dependent_b(wio)
+
+    # When `wio contracts check` runs
+    output = wio.run(["contracts", "check"])
+
+    # Then it exits 0 with `The contracts pass.`
+    assert _passed(output)
+
+
+def test_premature_retirement_fails_despite_lighter_template(wio: Wio) -> None:
+    """AC-5: partial records under a fuller `Wio-Pipeline` fail despite light tpl."""
+    # Given a repo with 5-stage full and 3-stage minimal templates and `aaa111`
+    # partial records carrying the 5-stage `Wio-Pipeline`
+    config = (
+        _BASE_CONFIG
+        + b"\n[stages.docs]\ngoal = 'Docs'\n\n"
+        + b"[stages.docs-review]\ngate = true\ngoal = 'Docs review'\n"
+    )
+    _setup_repo(wio, config)
+    full_stages = ["build", "review", "docs", "docs-review", "confirm"]
+    wio.put(".agents/wio/templates/full.md", _template(full_stages))
+    wio.put(
+        ".agents/wio/templates/minimal.md",
+        _template(["build", "review", "confirm"]),
+    )
+    full = ", ".join(full_stages)
+    _commit_records(wio, "feat: partial aaa111", *_deliver_records(pipeline=full))
+    _add_dependent_b(wio)
+
+    # When `wio contracts check` runs
+    output = wio.run(["contracts", "check"])
+
+    # Then it fails on `bbb222` for `aaa111` and `deliver` mentioning recorded pipeline
+    assert _failed_with(output, _WORK_B_PATH, "aaa111", "deliver", "recorded pipeline")
+    assert "current pipelines" not in output.stdout
+
+
+def test_missing_wio_pipeline_fails_without_template_fallback(wio: Wio) -> None:
+    """AC-5: retired records lacking `Wio-Pipeline` fail without template fallback."""
+    # Given retired `aaa111` with legacy records omitting `Wio-Pipeline`
+    _setup_repo(wio)
+    _commit_records(
+        wio,
+        "feat: legacy deliver aaa111",
+        _rec("aaa111", "deliver", "build"),
+        _rec("aaa111", "deliver", "review", result="pass", judge="agent"),
+    )
+    _add_dependent_b(wio)
+
+    # When `wio contracts check` runs
+    output = wio.run(["contracts", "check"])
+
+    # Then it exits 1 and never falls back to default or template pipelines
+    assert _failed_with(output, _WORK_B_PATH, "aaa111", "deliver", "recorded pipeline")
+
+
+def test_redelivery_after_invalidation_uses_latest_fresh_recorded_pipeline(
+    wio: Wio,
+) -> None:
+    """AC-5: pipeline updated after `invalidated_by` resolves from fresh run."""
+    # Given `aaa111` delivered under 3 stages, amended, then re-delivered under 2
+    _setup_repo(wio)
+    _commit_records(
+        wio,
+        "feat: first deliver",
+        _rec("aaa111", "deliver", "build", pipeline=_BASE_PIPELINE),
+    )
+    _commit_records(
+        wio,
+        "docs: amend",
+        _rec("aaa111", "amend", "build", pipeline="build"),
+        file_content=b"amended\n",
+    )
+    _commit_records(
+        wio,
+        "feat: redeliver",
+        _rec("aaa111", "deliver", "build", pipeline="build, confirm"),
+        file_content=b"redelivered\n",
+    )
+    _add_dependent_b(wio)
+
+    # When `wio contracts check` runs
+    output = wio.run(["contracts", "check"])
+
+    # Then it resolves `("build", "confirm")` from the fresh run and passes
+    assert _passed(output)

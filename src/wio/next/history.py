@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from wio.models.records import Record
 
 _REVERT_LINE = re.compile(r"^This reverts commit ([0-9a-fA-F]{4,40})\.$", re.MULTILINE)
+_STAGE_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class EffectiveRecord:
         result: The gate result when present, or `None`.
         judge: The gate judge (`"human"` or `"agent"`) when present, or `None`.
         position: Zero-based index of the parsed record within `commit`.
+        pipeline: Ordered stage names from `Wio-Pipeline`, or `None` when absent.
     """
 
     commit: str
@@ -42,6 +44,7 @@ class EffectiveRecord:
     result: str | None
     judge: str | None
     position: int = 0
+    pipeline: tuple[str, ...] | None = None
 
 
 def effective_records_from_commits(
@@ -201,6 +204,31 @@ def _parse_works(raw: str | None) -> tuple[str, ...] | None:
     return works
 
 
+def _parse_pipeline(raw: str) -> tuple[str, ...] | None:
+    """Parse a `Wio-Pipeline` value into distinct stage names, or `None` if bad."""
+    if not raw:
+        return None
+    stages = tuple(raw.split(", "))
+    if any(_STAGE_NAME.fullmatch(stage) is None for stage in stages):
+        return None
+    if len(set(stages)) != len(stages):
+        return None
+    return stages
+
+
+def _optional_pipeline(raw: str | None) -> tuple[bool, tuple[str, ...] | None]:
+    """Return `(valid, pipeline)` for an optional `Wio-Pipeline` field."""
+    if raw is None:
+        return (True, None)
+    parsed = _parse_pipeline(raw)
+    return (parsed is not None, parsed)
+
+
+def _valid_gate(result: str | None, judge: str | None) -> bool:
+    """Return whether gate fields satisfy `Wio-Judge` requiring `Wio-Result`."""
+    return judge is None or result is not None
+
+
 def _parse_record(
     commit_id: str,
     record: Record,
@@ -209,7 +237,8 @@ def _parse_record(
     """Convert one parsed `Record` into zero or more `EffectiveRecord` items.
 
     Skips malformed records (repeated keys, missing required keys, `Wio-Judge`
-    without `Wio-Result`, invalid `Wio-Work` list) and `Wio-Work: none`.
+    without `Wio-Result`, invalid `Wio-Work` list, malformed `Wio-Pipeline`)
+    and `Wio-Work: none`.
 
     Args:
         commit_id: Full commit SHA carrying `record`.
@@ -229,9 +258,10 @@ def _parse_record(
     judge = fields.get("Wio-Judge")
     if works is None or not action or not stage:
         return
-    if judge is not None and result is None:
+    valid_pipeline, pipeline = _optional_pipeline(fields.get("Wio-Pipeline"))
+    if not valid_pipeline or not _valid_gate(result, judge):
         return
     for work_id in works:
         yield EffectiveRecord(
-            commit_id, work_id, action, stage, result, judge, position
+            commit_id, work_id, action, stage, result, judge, position, pipeline
         )

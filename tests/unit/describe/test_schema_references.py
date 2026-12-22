@@ -228,3 +228,33 @@ def test_trailer_keys_match_renderer_order() -> None:
         tuple(row.key for table in tables for row in table.entries if row.key in KEYS)
         == KEYS
     )
+
+
+def test_pipeline_and_retired_dependency_guidance() -> None:
+    """Trailers and contracts describe Wio-Pipeline and recorded verification."""
+    # Given the trailers and contracts descriptors
+    trailers = describe_command("trailers")
+    contracts = describe_command("contracts")
+
+    # When their invariants and reference rows are joined
+    trailer_text = " ".join(
+        (
+            *trailers.invariants,
+            *(
+                row.description
+                for table in trailers.references
+                for row in table.entries
+            ),
+        )
+    )
+    contract_text = " ".join(contracts.invariants)
+
+    # Then trailers covers emission, enforcement, and folding of Wio-Pipeline,
+    # and contracts states recorded-pipeline retired verification
+    assert "Wio-Pipeline" in trailer_text
+    assert "immediately after `Wio-Action`" in trailer_text
+    assert "missing or mismatched `Wio-Pipeline`" in trailer_text
+    assert "Folding preserves `Wio-Pipeline`" in trailer_text
+    assert "Wio-Pipeline" in contract_text
+    assert "rather than current template candidates" in contract_text
+    assert "under current pipelines" not in contract_text

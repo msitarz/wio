@@ -13,7 +13,7 @@ from wio.models.retired import (
     Unsatisfied,
 )
 from wio.next.completion import RevisionSnapshots, evaluate_action_completion
-from wio.next.state import WorkSummary, evaluate_action_evidence
+from wio.next.state import WorkSummary, evaluate_action_evidence, fresh_action_records
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from wio.io.ports import History
     from wio.models.config import Config
     from wio.models.retired import RetiredOutcome
+    from wio.next.history import EffectiveRecord
 
 
 @dataclass
@@ -39,15 +40,13 @@ class RetiredDeliveryChecker:
         self,
         work_id: str,
         action: str,
-        pipelines: Sequence[tuple[str, ...]],
         config: Config,
     ) -> RetiredOutcome:
-        """Verify whether `work_id` completed `action` under any candidate pipeline.
+        """Verify whether `work_id` completed `action` under its recorded pipeline.
 
         Args:
             work_id: The absent `depends_on` Work id to verify.
             action: The required dependency action name.
-            pipelines: Candidate resolved stage tuples.
             config: Loaded project configuration.
 
         Returns:
@@ -57,10 +56,14 @@ class RetiredDeliveryChecker:
         head = snapshots.head()
         if not any(record.work == work_id for record in head):
             return NoRecords()
+        stages = _resolve_recorded_pipeline(work_id, action, head, config)
+        if stages is None:
+            return Unsatisfied()
+        summary = WorkSummary(work_id, None, None, (), freeze({action: stages}))
         action_cfg = config.actions.get(action)
         if action_cfg is not None and action_cfg.completion_ref is not None:
-            return self._check_with_ref(work_id, action, pipelines, snapshots, config)
-        return self._check_head_only(work_id, action, pipelines, snapshots, config)
+            return _check_with_ref(summary, action, snapshots, config)
+        return _check_head_only(summary, action, head, config)
 
     def _get_snapshots(self, config: Config) -> RevisionSnapshots:
         """Return the single per-invocation `RevisionSnapshots` cache."""
@@ -68,47 +71,52 @@ class RetiredDeliveryChecker:
             self._snapshots = RevisionSnapshots(self.history, config.trailers.reader)
         return self._snapshots
 
-    def _check_head_only(
-        self,
-        work_id: str,
-        action: str,
-        pipelines: Sequence[tuple[str, ...]],
-        snapshots: RevisionSnapshots,
-        config: Config,
-    ) -> RetiredOutcome:
-        """Check candidate pipelines against `HEAD` effective records only."""
-        head = snapshots.head()
-        for stages in pipelines:
-            summary = WorkSummary(work_id, None, None, (), freeze({action: stages}))
-            complete, evidence = evaluate_action_evidence(
-                summary, action, head, config, frozenset(), auto=True
-            )
-            if complete and evidence:
-                return Satisfied()
-        return Unsatisfied()
 
-    def _check_with_ref(
-        self,
-        work_id: str,
-        action: str,
-        pipelines: Sequence[tuple[str, ...]],
-        snapshots: RevisionSnapshots,
-        config: Config,
-    ) -> RetiredOutcome:
-        """Check candidate pipelines against `HEAD` and configured `completion_ref`."""
-        best: RetiredOutcome = Unsatisfied()
-        for stages in pipelines:
-            summary = WorkSummary(work_id, None, None, (), freeze({action: stages}))
-            result = evaluate_action_completion(
-                summary, action, snapshots, config, frozenset(), auto=True
-            )
-            match result.outcome:
-                case "landed":
-                    return Satisfied()
-                case "awaiting_ref":
-                    best = AwaitingRef(result.ref)
-                case "ref_unavailable" if isinstance(best, Unsatisfied):
-                    best = RefUnavailable(result.ref)
-                case _:
-                    pass
-        return best
+def _resolve_recorded_pipeline(
+    work_id: str,
+    action: str,
+    head: Sequence[EffectiveRecord],
+    config: Config,
+) -> tuple[str, ...] | None:
+    """Resolve the recorded pipeline from the latest fresh record."""
+    fresh = fresh_action_records(work_id, action, head, config)
+    if not fresh:
+        return None
+    pipeline = fresh[-1].pipeline
+    if not pipeline or any(stage not in config.stages for stage in pipeline):
+        return None
+    return pipeline
+
+
+def _check_head_only(
+    summary: WorkSummary,
+    action: str,
+    head: Sequence[EffectiveRecord],
+    config: Config,
+) -> RetiredOutcome:
+    """Check one recorded pipeline against `HEAD` effective records only."""
+    complete, evidence = evaluate_action_evidence(
+        summary, action, head, config, frozenset(), auto=True
+    )
+    return Satisfied() if complete and evidence else Unsatisfied()
+
+
+def _check_with_ref(
+    summary: WorkSummary,
+    action: str,
+    snapshots: RevisionSnapshots,
+    config: Config,
+) -> RetiredOutcome:
+    """Check one recorded pipeline against `HEAD` and configured `completion_ref`."""
+    result = evaluate_action_completion(
+        summary, action, snapshots, config, frozenset(), auto=True
+    )
+    match result.outcome:
+        case "landed":
+            return Satisfied()
+        case "awaiting_ref":
+            return AwaitingRef(result.ref)
+        case "ref_unavailable":
+            return RefUnavailable(result.ref)
+        case _:
+            return Unsatisfied()

@@ -55,7 +55,9 @@ from key names alone: stage overrides and resolution, action `after` versus
 `works.defaults.actions`, hierarchy modes, root-to-ruleset reachability,
 `ID_ALPHABET`/`ID_LENGTH` Work ids and collision checks, ignored contract keys,
 `--keep` refusals, template tables and kind resolution, rule file placement,
-`Wio-Items` tied to section `pattern=` item ids, `wio next` text fields and
+`Wio-Pipeline` auto-emission, enforcement, fold preservation, and
+recorded-pipeline retired-dependency verification, `Wio-Items` tied to section
+`pattern=` item ids, `wio next` text fields and
 `NextStep` JSON keys, `describe` delivery controls, and the `Wio-Work`, `fold`,
 and `check` boundaries. The
 [authoring gap tests](../../../tests/unit/describe/test_authoring_gaps.py) and

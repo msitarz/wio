@@ -20,13 +20,19 @@ if TYPE_CHECKING:
     from wio.trailers.ports import Contracts
 
 type _OrderKey = Literal[
-    "Wio-Work", "Wio-Action", "Wio-Stage", "Wio-Items", "Wio-Result"
+    "Wio-Work",
+    "Wio-Action",
+    "Wio-Pipeline",
+    "Wio-Stage",
+    "Wio-Items",
+    "Wio-Result",
 ]
 """The record keys validated and ordered by `validate_record`."""
 
 _ORDER: tuple[_OrderKey, ...] = (
     "Wio-Work",
     "Wio-Action",
+    "Wio-Pipeline",
     "Wio-Stage",
     "Wio-Items",
     "Wio-Result",
@@ -167,7 +173,7 @@ def _item_findings(record: _Record, work: str, have: frozenset[str]) -> list[_Fi
 def _pipeline_findings(
     record: _Record, found_in: tuple[str, Contracts], config: Config
 ) -> list[_Finding]:
-    """Warn when a Work's pipeline does not hold the action or the stage."""
+    """Check a Work's recorded pipeline and whether its stage belongs to it."""
     work, contracts = found_in
     action, stage = _value(record, "Wio-Action"), _value(record, "Wio-Stage")
     if action is None or action not in config.actions:
@@ -179,9 +185,31 @@ def _pipeline_findings(
                 record, "Wio-Action", f"The Work `{work}` has no action `{action}`."
             )
         ]
+    found = _expected_pipeline_findings(record, work, action, stages)
     if stage in config.stages and stage not in stages:
         message = f"The stage `{stage}` is not in the `{action}` pipeline of `{work}`."
-        return [_warning(record, "Wio-Stage", message)]
+        found.append(_warning(record, "Wio-Stage", message))
+    return found
+
+
+def _expected_pipeline_findings(
+    record: _Record, work: str, action: str, expected: Sequence[str]
+) -> list[_Finding]:
+    """Require `Wio-Pipeline` to match `expected` in exact stage set and order."""
+    expected_text = ", ".join(expected)
+    raw = _value(record, "Wio-Pipeline")
+    if raw is None:
+        message = (
+            f"`Wio-Pipeline` is missing; expected `{expected_text}` "
+            f"for `{action}` of `{work}`."
+        )
+        return [_error(record, "Wio-Pipeline", message)]
+    if tuple(raw.split(", ")) != tuple(expected):
+        message = (
+            f"`Wio-Pipeline` is `{raw}`, expected `{expected_text}` "
+            f"for `{action}` of `{work}`."
+        )
+        return [_error(record, "Wio-Pipeline", message)]
     return []
 
 
@@ -190,9 +218,10 @@ def _config_checks(
 ) -> list[_Finding]:
     """Judge a record against what the config declares."""
     action, stage = _value(record, "Wio-Action"), _value(record, "Wio-Stage")
-    found = []
+    found: list[_Finding] = []
     if action is not None and action not in config.actions:
         found.append(_error(record, "Wio-Action", f"`{action}` is not an action."))
+    found.extend(_pipeline_name_checks(record, config))
     if stage is not None and stage not in config.stages:
         found.append(_error(record, "Wio-Stage", f"`{stage}` is not a stage."))
     result = _value(record, "Wio-Result")
@@ -202,6 +231,25 @@ def _config_checks(
     if known is None:
         return found
     return [*found, *_listed(record, config, result), *_gated(record, known, result)]
+
+
+def _pipeline_name_checks(record: _Record, config: Config) -> list[_Finding]:
+    """Check each stage name in `Wio-Pipeline` against `config.stages`."""
+    raw = _value(record, "Wio-Pipeline")
+    if raw is None:
+        return []
+    return _check_pipeline_stage_names(record, raw, config)
+
+
+def _check_pipeline_stage_names(
+    record: _Record, raw: str, config: Config
+) -> list[_Finding]:
+    """Check each stage name in `Wio-Pipeline` against `config.stages`."""
+    return [
+        _error(record, "Wio-Pipeline", f"`{stage}` is not a stage.")
+        for stage in raw.split(", ")
+        if stage not in config.stages
+    ]
 
 
 def _listed(record: _Record, config: Config, result: str | None) -> list[_Finding]:

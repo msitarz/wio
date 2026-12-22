@@ -50,6 +50,7 @@ class FoldedRecord:
         items: The item ids, in the order of their first appearance.
         result: The latest result of the stage, or `None` for a stage with none.
         judge: The latest judge, or `None` for a record that has none.
+        pipeline: Ordered stage names from `Wio-Pipeline`, or `None` when absent.
     """
 
     works: tuple[str, ...]
@@ -58,6 +59,7 @@ class FoldedRecord:
     items: tuple[str, ...]
     result: str | None
     judge: str | None
+    pipeline: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -297,6 +299,7 @@ def _for_each_work(values: dict[str, str]) -> list[FoldedRecord]:
     """Make a folded record for each Work that a record names."""
     work = values.get("Wio-Work", "none")
     items = values.get("Wio-Items")
+    pipeline = _parse_pipeline(values.get("Wio-Pipeline"))
     return [
         FoldedRecord(
             (one,),
@@ -305,9 +308,15 @@ def _for_each_work(values: dict[str, str]) -> list[FoldedRecord]:
             tuple(items.split(", ")) if items else (),
             values.get("Wio-Result"),
             values.get("Wio-Judge"),
+            pipeline,
         )
         for one in ([] if work == "none" else work.split(", "))
     ]
+
+
+def _parse_pipeline(raw: str | None) -> tuple[str, ...] | None:
+    """Split a `Wio-Pipeline` value into stage names, or `None` when absent."""
+    return tuple(raw.split(", ")) if raw else None
 
 
 def _merge(records: list[FoldedRecord]) -> list[FoldedRecord]:
@@ -338,6 +347,7 @@ def _same_stage(left: FoldedRecord, right: FoldedRecord) -> bool:
 def _united(earlier: FoldedRecord, later: FoldedRecord) -> FoldedRecord:
     """Make one record of two of one Work, action and stage."""
     items = earlier.items + tuple(i for i in later.items if i not in earlier.items)
+    pipeline = later.pipeline if later.pipeline is not None else earlier.pipeline
     return FoldedRecord(
         later.works,
         later.action,
@@ -345,6 +355,7 @@ def _united(earlier: FoldedRecord, later: FoldedRecord) -> FoldedRecord:
         items,
         later.result or earlier.result,
         later.judge or earlier.judge,
+        pipeline,
     )
 
 
@@ -361,6 +372,7 @@ def _by_work(records: list[FoldedRecord]) -> list[FoldedRecord]:
                 record.items,
                 record.result,
                 record.judge,
+                record.pipeline,
             )
         else:
             merged.append(record)
@@ -369,12 +381,20 @@ def _by_work(records: list[FoldedRecord]) -> list[FoldedRecord]:
 
 def _same_but_work(left: FoldedRecord, right: FoldedRecord) -> bool:
     """Tell whether two records differ in nothing but the Work."""
-    return (left.action, left.stage, left.items, left.result, left.judge) == (
+    return (
+        left.action,
+        left.stage,
+        left.items,
+        left.result,
+        left.judge,
+        left.pipeline,
+    ) == (
         right.action,
         right.stage,
         right.items,
         right.result,
         right.judge,
+        right.pipeline,
     )
 
 
@@ -389,6 +409,9 @@ def _laid_out(record: FoldedRecord) -> str:
     fields = {
         "Wio-Work": ", ".join(record.works),
         "Wio-Action": record.action,
+        "Wio-Pipeline": (
+            ", ".join(record.pipeline) if record.pipeline is not None else None
+        ),
         "Wio-Stage": record.stage,
         "Wio-Items": ", ".join(record.items),
         "Wio-Result": record.result,

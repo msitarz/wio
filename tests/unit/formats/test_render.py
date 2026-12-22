@@ -7,6 +7,7 @@ Each test is one scenario of the Work that builds the renderer.
 import pytest
 
 from wio.formats import render
+from wio.formats.rendering import KEYS
 
 FIELDS = {
     "Wio-Judge": "human",
@@ -32,3 +33,32 @@ def test_fields_given_in_any_order_come_out_in_the_order_of_the_keys() -> None:
     )
     with pytest.raises(ValueError, match="Wio-Nope"):
         render({**FIELDS, "Wio-Nope": "x"})
+
+
+def test_wio_pipeline_renders_immediately_after_wio_action() -> None:
+    """AC-1: `KEYS` and `render` place `Wio-Pipeline` immediately after `Wio-Action`."""
+    # Given a record with `Wio-Pipeline` alongside the other six keys
+    fields = {**FIELDS, "Wio-Pipeline": "build, review, confirm"}
+
+    # When `render` formats the fields
+    rendered = render(fields)
+
+    # Then `KEYS` has seven entries and `Wio-Pipeline` follows `Wio-Action`
+    assert KEYS == (
+        "Wio-Work",
+        "Wio-Action",
+        "Wio-Pipeline",
+        "Wio-Stage",
+        "Wio-Items",
+        "Wio-Result",
+        "Wio-Judge",
+    )
+    assert rendered == (
+        "Wio-Work: k3m9xq\n"
+        "Wio-Action: deliver\n"
+        "Wio-Pipeline: build, review, confirm\n"
+        "Wio-Stage: architecture-review\n"
+        "Wio-Items: AC-1\n"
+        "Wio-Result: pass\n"
+        "Wio-Judge: human\n"
+    )

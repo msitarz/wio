@@ -50,11 +50,11 @@ commit messages.
 | Rule code | The stable identifier of a rule: a family prefix and a number. |
 | Family | The letters of a rule code. They group rules by topic and belong to a ruleset. |
 | Bundle | The text `wio context` prints for a session. |
-| Record | A paragraph of `Wio-*` git trailers in a commit message that says the commit is work on a stage of one or more Works, with the item ids it addresses and, for a gate, its result and who judged it. |
+| Record | A paragraph of `Wio-*` git trailers in a commit message that says the commit is work on a stage of one or more Works, with the action's resolved pipeline (`Wio-Pipeline`), the item ids it addresses and, for a gate, its result and who judged it. |
 | Promote | To carry what a contract guarantees, with its reasons and diagrams, into the documents next to the code. |
 | Retire | To delete a contract, which git history keeps, once what it guarantees was promoted. |
 | Driver | Whoever advances the Work: a human now, an orchestrator later. It chooses the action and the stage; wio only proposes. |
-| Fold | Merging the records of a pull request body: each Work's consecutive records of a stage become one, then neighbors that differ only in the Work become one list. The commits keep every record. |
+| Fold | Merging the records of a pull request body: each Work's consecutive records of a stage become one (keeping the later `Wio-Pipeline` when present), then neighbors that differ only in the Work (sharing `Wio-Pipeline` too) become one list. The commits keep every record. |
 | Event log | Append-only record kept outside the repo, personal to one machine, for evaluation and cost analysis. |
 | Repository | The working tree the process runs in and the state of its index and changes, as the `Repository` port tells it. |
 | History | The revisions of a repository, read by revision and never changed, as the `History` port gives them. |

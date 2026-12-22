@@ -19,10 +19,19 @@ if TYPE_CHECKING:
     from tests.acceptance.dsl.wio import Wio
     from tests.sandbox import Sandbox
 
-WORK = "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture"
+WORK = (
+    "Wio-Work: k3m9xq\n"
+    "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\n"
+    "Wio-Stage: architecture"
+)
 GATE = (
-    "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture-review\n"
-    "Wio-Result: pass\nWio-Judge: human"
+    "Wio-Work: k3m9xq\n"
+    "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\n"
+    "Wio-Stage: architecture-review\n"
+    "Wio-Result: pass\n"
+    "Wio-Judge: human"
 )
 GATE_ARGS = ["trailers", "k3m9xq", "deliver", "architecture-review"]
 PASS = ["--result", "pass", "--judge", "human"]

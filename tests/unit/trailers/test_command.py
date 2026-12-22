@@ -29,7 +29,12 @@ from wio.trailers.errors import TrailersError
 if TYPE_CHECKING:
     from wio.trailers import Services
 
-R = "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture"
+R = (
+    "Wio-Work: k3m9xq\n"
+    "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\n"
+    "Wio-Stage: architecture"
+)
 MESSAGE = "feat: add x"
 
 

@@ -18,7 +18,14 @@ from tests.unit.trailers.test_write import FakeSettings
 from wio.models.commits import Commit
 from wio.trailers import Services
 from wio.trailers.errors import TrailersError
-from wio.trailers.fold import configure_fold, run_fold
+from wio.trailers.fold import (
+    Folded,
+    FoldedRecord,
+    configure_fold,
+    fold_commits,
+    render_block,
+    run_fold,
+)
 
 if TYPE_CHECKING:
     from wio.io.ports import FileSystem, History
@@ -632,3 +639,119 @@ def test_fold_body_keeps_non_record_wrapped_trailing_paragraph() -> None:
 
     # Then the trailing non-record paragraph stays intact before the new block
     assert out == f"{body}\n\n{A_IMPL}"
+
+
+def test_fold_same_stage_keeps_latest_non_none_wio_pipeline() -> None:
+    """AC-4: consecutive same-stage fold prefers `later.pipeline`, else `earlier`."""
+    # Given consecutive same-stage commits with updated then omitted `Wio-Pipeline`
+    c1 = _commit(
+        1,
+        "Wio-Work: abc123\nWio-Action: deliver\n"
+        "Wio-Pipeline: build, review\nWio-Stage: build",
+    )
+    c2 = _commit(
+        2,
+        "Wio-Work: abc123\nWio-Action: deliver\n"
+        "Wio-Pipeline: build, review, confirm\nWio-Stage: build",
+    )
+    c3 = _commit(3, "Wio-Work: abc123\nWio-Action: deliver\nWio-Stage: build")
+
+    # When `fold_commits` and `render_block` fold the commits
+    folded = fold_commits((c1, c2, c3), "scan")
+    rendered = render_block(folded)
+
+    # Then the folded record keeps the latest non-`None` pipeline after `Wio-Action`
+    assert folded.records == (
+        FoldedRecord(
+            ("abc123",),
+            "deliver",
+            "build",
+            (),
+            None,
+            None,
+            pipeline=("build", "review", "confirm"),
+        ),
+    )
+    assert rendered == (
+        "Wio-Work: abc123\n"
+        "Wio-Action: deliver\n"
+        "Wio-Pipeline: build, review, confirm\n"
+        "Wio-Stage: build\n"
+    )
+
+
+def test_fold_multi_work_merges_only_matching_wio_pipeline() -> None:
+    """AC-4: adjacent Works merge iff their `Wio-Pipeline` values match."""
+    # Given matching-pipeline and differing-pipeline adjacent Work records
+    same_a = _commit(
+        1,
+        "Wio-Work: aaa111\nWio-Action: deliver\n"
+        "Wio-Pipeline: build, confirm\nWio-Stage: build",
+    )
+    same_b = _commit(
+        2,
+        "Wio-Work: bbb222\nWio-Action: deliver\n"
+        "Wio-Pipeline: build, confirm\nWio-Stage: build",
+    )
+    diff_b = _commit(
+        3,
+        "Wio-Work: bbb222\nWio-Action: deliver\n"
+        "Wio-Pipeline: build, review, confirm\nWio-Stage: build",
+    )
+    none_b = _commit(4, "Wio-Work: bbb222\nWio-Action: deliver\nWio-Stage: build")
+
+    # When matching, differing, and set-vs-`None` pairs are folded
+    same_folded = fold_commits((same_a, same_b), "scan")
+    diff_folded = fold_commits((same_a, diff_b), "scan")
+    none_folded = fold_commits((same_a, none_b), "scan")
+
+    # Then only the matching pair folds into one multi-Work paragraph
+    assert len(same_folded.records) == 1
+    assert same_folded.records[0].works == ("aaa111", "bbb222")
+    assert same_folded.records[0].pipeline == ("build", "confirm")
+    assert len(diff_folded.records) == 2
+    assert len(none_folded.records) == 2
+
+
+def test_fold_legacy_records_without_wio_pipeline_emit_no_pipeline_line() -> None:
+    """AC-4: records omitting `Wio-Pipeline` keep `pipeline=None` and omit the line."""
+    # Given a commit whose record omits `Wio-Pipeline`
+    commits = (_commit(1, _record("aaa111", "build")),)
+
+    # When `fold_commits` and `render_block` run
+    folded = fold_commits(commits, "scan")
+    rendered = render_block(folded)
+
+    # Then `FoldedRecord.pipeline` is `None` and `Wio-Pipeline:` is absent
+    assert folded.records[0].pipeline is None
+    assert "Wio-Pipeline:" not in rendered
+
+
+def test_render_block_emits_wio_pipeline_immediately_after_wio_action() -> None:
+    """AC-4: `render_block` emits `Wio-Pipeline` right after `Wio-Action`."""
+    # Given a `Folded` block carrying a `FoldedRecord` with an explicit `pipeline`
+    folded = Folded(
+        (),
+        (
+            FoldedRecord(
+                ("aaa111",),
+                "deliver",
+                "build",
+                (),
+                None,
+                None,
+                pipeline=("build", "confirm"),
+            ),
+        ),
+    )
+
+    # When `render_block` renders the block
+    rendered = render_block(folded)
+
+    # Then `Wio-Pipeline` is emitted immediately after `Wio-Action`
+    assert rendered == (
+        "Wio-Work: aaa111\n"
+        "Wio-Action: deliver\n"
+        "Wio-Pipeline: build, confirm\n"
+        "Wio-Stage: build\n"
+    )

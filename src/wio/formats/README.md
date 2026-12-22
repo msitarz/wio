@@ -51,10 +51,16 @@ skeletons and edit metadata blocks with `tomlkit` without disturbing the body.
 
 ## The records of a message
 
-[`records.py`](records.py) implements the `scan` and `git` trailer readers and
-`check_shape`; [`rendering.py`](rendering.py) implements `render`, which always
-emits single unwrapped `Key: value` lines (never wrapping output). See
-[docs/concepts.md](../../../docs/concepts.md#reading-records) for the message
+[`records.py`](records.py) (specified by [`records.pyi`](records.pyi))
+implements the `scan` and `git` trailer readers and `check_shape`;
+[`rendering.py`](rendering.py) (specified by [`rendering.pyi`](rendering.pyi))
+implements `render`, which always emits single unwrapped `Key: value` lines
+(never wrapping output). Canonical key order places `Wio-Pipeline` immediately
+after `Wio-Action`; `check_shape` keeps `Wio-Pipeline` optional on Work records
+so historical records stay valid while rejecting malformed values and
+`Wio-Pipeline` on `Wio-Work: none`. See
+[Records](../../../docs/concepts.md#records) and
+[Reading records](../../../docs/concepts.md#reading-records) for the message
 format and reader model, and
 [record unit tests](../../../tests/unit/formats/test_records.py) for edge
 cases.

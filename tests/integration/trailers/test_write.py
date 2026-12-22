@@ -24,10 +24,14 @@ if TYPE_CHECKING:
     from tests.sandbox import Sandbox
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "trailers" / "command"
-WORK = "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture"
+WORK = (
+    "Wio-Work: k3m9xq\nWio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\nWio-Stage: architecture"
+)
 GATE = (
-    "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture-review\n"
-    "Wio-Result: pass\nWio-Judge: human"
+    "Wio-Work: k3m9xq\nWio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\n"
+    "Wio-Stage: architecture-review\nWio-Result: pass\nWio-Judge: human"
 )
 ARGS = ["trailers", "k3m9xq", "deliver", "architecture-review"]
 

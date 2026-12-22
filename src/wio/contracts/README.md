@@ -57,22 +57,27 @@ cycles (via [`hierarchy.py`](hierarchy.py)), and absent `depends_on` ids (via
 - **Retired dependency verification.** When a `depends_on` id is absent from
   active Works, the check derives required dependency actions solely from
   `@dependencies:<action>` entries in the dependent's resolved actions (no
-  hardcoded action names) and evaluates candidate pipelines gathered from
-  current valid templates (`TemplateCatalog.valid_templates`) and
-  `[works.defaults.actions]` through the consumer-owned
-  `RetiredDeliveryChecker` port. Dependents with no `@dependencies:<action>`
-  report the absent id as unknown.
+  hardcoded action names) and verifies each target solely against the
+  `Wio-Pipeline` recorded on the latest fresh effective record of that
+  `(work_id, action)` through the consumer-owned
+  [`RetiredDeliveryChecker`](ports.pyi) port (no candidate-template gathering or
+  OR-matching). Dependents with no `@dependencies:<action>` report the absent id
+  as unknown; missing `Wio-Pipeline`, malformed `Wio-Pipeline` (skipped during
+  history parsing), or stages absent from `config.stages` fail verification
+  rather than falling back to current templates.
 - **Parity with `wio next` and single-snapshot reads.** `wio.cli` wires
   `RetiredDeliveryChecker` to [`wio.next`](../next/README.md) so `wio.contracts`
-  stays isolated from sibling components. Verification is read-only, resolves
-  `HEAD` and each distinct `completion_ref` at most once per invocation,
-  bypasses unconfirmed or agent-passed `judge = "human"` gates regardless of
-  `WIO_AUTO`, requires non-empty consumed stage records, and honors reverts,
-  `invalidated_by` cutoffs, and `completion_ref` landing checks.
+  stays isolated from sibling components. Verification is read-only, reads
+  `HEAD` and each distinct `completion_ref` at most once per invocation (with no
+  `History.list_files` or `History.show` calls), bypasses unconfirmed or
+  agent-passed `judge = "human"` gates regardless of `WIO_AUTO`, requires
+  non-empty consumed stage records, and honors reverts, `invalidated_by`
+  cutoffs, and `completion_ref` landing checks.
 - **Current-workflow scope.** Historical contracts, templates, and configs are
-  never reconstructed from earlier commits; if non-reverted records exist under
-  an older workflow that satisfies no current pipeline, the error guides the
-  driver to remove the stale `depends_on` entry. Outcome variants live in
+  never reconstructed from earlier commits; if non-reverted records do not
+  satisfy the action under its recorded pipeline (for example, records from an
+  older workflow), the diagnostic guides the driver to remove the stale
+  `depends_on` entry ([`retired.pyi`](retired.pyi)). Outcome variants live in
   [`wio.models.retired`](../models/retired.py) and are covered by the
   [retired-dependency acceptance tests](../../../tests/acceptance/contracts/test_retired_dependencies.py).
 
@@ -81,7 +86,7 @@ flowchart LR
     D["depends_on ID"] --> A{"Active Work?"}
     A -- yes --> G["Check graph and cycles"]
     A -- no --> R["Derive @dependencies:<action> targets"]
-    R --> H["Evaluate candidate pipelines at HEAD"]
+    R --> H["Verify recorded Wio-Pipeline at HEAD"]
     H --> C{"completion_ref set?"}
     C -- no --> O["Pass or actionable error"]
     C -- yes --> L["Verify landed evidence on ref"]

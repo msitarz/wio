@@ -504,3 +504,70 @@ def test_malformed_unfolded_value_reports_at_opening_line(
     assert [(f.kind, f.key, f.line, f.number) for f in findings] == [
         ("malformed", key, line, number)
     ]
+
+
+@pytest.mark.parametrize("reader", ["scan", "git"])
+def test_valid_wio_pipeline_passes_shape_check_under_both_readers(
+    reader: str,
+) -> None:
+    """AC-1: valid `Wio-Pipeline` passes `check_shape` under `scan` and `git`."""
+    # Given a Work record with `Wio-Pipeline` immediately after `Wio-Action`
+    message = (
+        "Wio-Work: abc123\n"
+        "Wio-Action: deliver\n"
+        "Wio-Pipeline: build, review, confirm\n"
+        "Wio-Stage: build"
+    )
+
+    # When `check_shape` checks the record under the configured reader
+    findings = check_shape(message, "scan" if reader == "scan" else "git")
+
+    # Then no findings are reported
+    assert findings == []
+
+
+@pytest.mark.parametrize(
+    "pipeline_line",
+    [
+        "Wio-Pipeline:",
+        "Wio-Pipeline: build,review",
+        "Wio-Pipeline: build,  review",
+        "Wio-Pipeline: , build",
+        "Wio-Pipeline: build,",
+        "Wio-Pipeline: Build, review",
+        "Wio-Pipeline: build, review, build",
+    ],
+    ids=[
+        "empty",
+        "no-space",
+        "double-space",
+        "leading-comma",
+        "trailing-comma",
+        "invalid-name",
+        "duplicate-stage",
+    ],
+)
+def test_malformed_wio_pipeline_is_rejected(pipeline_line: str) -> None:
+    """AC-1: syntactically invalid `Wio-Pipeline` values produce `malformed`."""
+    # Given a Work record with a malformed `Wio-Pipeline` value
+    message = (
+        f"Wio-Work: abc123\nWio-Action: deliver\n{pipeline_line}\nWio-Stage: build"
+    )
+
+    # When `check_shape` validates the record
+    kinds = _kinds(message)
+
+    # Then one `malformed` finding is emitted for `Wio-Pipeline`
+    assert kinds == [("malformed", "Wio-Pipeline")]
+
+
+def test_wio_pipeline_is_forbidden_in_none_record() -> None:
+    """AC-1: `Wio-Pipeline` in a `Wio-Work: none` record is `malformed`."""
+    # Given a `Wio-Work: none` record carrying `Wio-Pipeline`
+    message = "Wio-Work: none\nWio-Pipeline: build"
+
+    # When `check_shape` validates the record
+    kinds = _kinds(message)
+
+    # Then `Wio-Pipeline` is rejected as `malformed`
+    assert kinds == [("malformed", "Wio-Pipeline")]

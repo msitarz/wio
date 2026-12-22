@@ -16,22 +16,23 @@ if TYPE_CHECKING:
 KEYS: Final = (
     "Wio-Work",
     "Wio-Action",
+    "Wio-Pipeline",
     "Wio-Stage",
     "Wio-Items",
     "Wio-Result",
     "Wio-Judge",
 )
-"""The six keys of a record, in the order that a record lists them."""
+"""The seven keys of a record, in the order that a record lists them."""
 
 
 def render(fields: Mapping[str, str]) -> str:
     """Render the fields of one record as a paragraph of trailers.
 
-    The keys are the six that a record has, `Wio-Work`, `Wio-Action`, `Wio-Stage`,
-    `Wio-Items`, `Wio-Result` and `Wio-Judge`, and the lines come in that order
-    whatever the order of `fields`. A key that `fields` lacks gives no line, and a
-    value is written as it is, so a value that holds a line end is the caller's to
-    refuse.
+    The keys are the seven that a record has, `Wio-Work`, `Wio-Action`,
+    `Wio-Pipeline`, `Wio-Stage`, `Wio-Items`, `Wio-Result` and `Wio-Judge`,
+    and the lines come in that order whatever the order of `fields`. A key
+    that `fields` lacks gives no line, and a value is written as it is, so a
+    value that holds a line end is the caller's to refuse.
 
     Args:
         fields: The value of each key that the record has.
@@ -41,7 +42,7 @@ def render(fields: Mapping[str, str]) -> str:
         with a newline, and nothing else.
 
     Raises:
-        ValueError: If a key is not one of the six. The message names the key.
+        ValueError: If a key is not one of the seven. The message names the key.
     """
     unknown = next((key for key in fields if key not in KEYS), None)
     if unknown is not None:
