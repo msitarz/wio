@@ -4,6 +4,12 @@
 from dataclasses import dataclass
 from typing import Literal
 
+type Judge = Literal["agent", "human"]
+"""Who judged a gate review: an agent session or the human driver."""
+
+type FindingKind = Literal["malformed", "unknown-key", "invisible"]
+"""Classification of a record shape finding."""
+
 
 @dataclass(frozen=True)
 class Trailer:
@@ -73,7 +79,7 @@ class Finding:
         message: A non-empty sentence that says what is wrong.
     """
 
-    kind: Literal["malformed", "unknown-key", "invisible"]
+    kind: FindingKind
     key: str | None
     line: str
     number: int

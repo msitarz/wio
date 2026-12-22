@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
     from pathlib import Path
 
-    from wio.contracts.actions import Pipeline, ResolvedAction
-    from wio.models.config import Action, Config
+    from wio.contracts.actions import ResolvedAction
+    from wio.models.config import Action, Config, Pipeline
 
 
 def _dependency_targets(action: Action) -> Iterator[str]:

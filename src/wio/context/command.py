@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The `wio context` command: what a run writes."""
 
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from argparse import Namespace
     from collections.abc import Callable
 
     from wio.context import Compiled, Services
-    from wio.formats.delivery import DeliveryTarget
+    from wio.formats.delivery import DeliveryTarget, OutputOption
     from wio.io.ports import Stdio
 
 
@@ -74,7 +74,7 @@ class ContextCommand:
             config.bundle, config.log, self._services.environment.get
         )
         target = resolve_delivery_target(
-            output=cast("str | Literal[False] | None", getattr(args, "output", False)),
+            output=cast("OutputOption", getattr(args, "output", False)),
             inline=bool(getattr(args, "inline", False)),
             output_bytes=len(compiled.bundle.text.encode("utf-8")),
             thresholds=thresholds,

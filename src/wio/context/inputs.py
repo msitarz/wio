@@ -2,13 +2,13 @@
 """Refuse names that cannot identify the requested context."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from wio.context.roots import selects_work_roots
 from wio.errors import WioError
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Sequence
 
     from wio.context.ports import WorkRoots
     from wio.models.config import Config
@@ -63,7 +63,9 @@ def _known_roots(work_id: str, works: WorkRoots, config: Config) -> None:
             raise WioError(message)
 
 
-def _known(kind: str, name: str, declared: Mapping[str, object]) -> None:
+def _known(
+    kind: Literal["action", "stage"], name: str, declared: Collection[str]
+) -> None:
     """Refuse an unknown name and list the declared names."""
     if name not in declared:
         names = ", ".join(f"`{item}`" for item in sorted(declared)) or "none"

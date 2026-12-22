@@ -8,6 +8,8 @@ from wio.lock.models import DiffEntry, LockSnapshot
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from wio.lock.models import LockSection
+
 
 def diff_snapshots(
     expected: LockSnapshot,
@@ -49,10 +51,10 @@ def diff_snapshots(
     return tuple(diffs)
 
 
-def _diff_section(
-    section: str,
-    expected: Mapping[str, object],
-    actual: Mapping[str, object],
+def _diff_section[T](
+    section: LockSection,
+    expected: Mapping[str, T],
+    actual: Mapping[str, T],
 ) -> list[DiffEntry]:
     """Diff one keyed section in sorted key order."""
     diffs: list[DiffEntry] = []

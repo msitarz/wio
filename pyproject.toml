@@ -160,6 +160,7 @@ extend-select = [
 "pathlib.Path.cwd".msg = "Read the working directory through the `Environment` port of `wio.env`, so a test can fix it."
 "os.getcwd".msg = "Read the working directory through the `Environment` port of `wio.env`, so a test can fix it."
 "os.getcwdb".msg = "Read the working directory through the `Environment` port of `wio.env`, so a test can fix it."
+"typing.Any".msg = "Avoid `Any`; use a narrower type, a generic, or `object` at dynamic boundaries."
 
 [tool.ruff.lint.pylint]
 max-statements = 20
@@ -183,6 +184,7 @@ known-first-party = ["wio"]
 "scripts/**" = ["TID251"]
 "src/wio/formats/**" = ["TID251"]  # the one place that may import json, tomllib, tomlkit, markdown_it and difflib
 "src/wio/env/adapters.py" = ["TID251"]  # the one place that may read the working directory
+"src/wio/config/schema.py" = ["TID251"]  # dataclasses.Field is invariant in T, so reflection needs Field[Any]
 "*.pyi" = ["PYI048", "PIE790"]  # stubs carry a docstring plus `...`
 
 [tool.rumdl]

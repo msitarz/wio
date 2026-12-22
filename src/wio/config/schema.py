@@ -190,7 +190,7 @@ def _plain(hint: object, path: str) -> Spec:
     return Atom(hint if isinstance(hint, type) else str)
 
 
-def _union(args: list[Any], path: str) -> Spec:
+def _union(args: list[object], path: str) -> Spec:
     """Derive the spec of a union without `None`."""
     if len(args) == 1:
         return _spec(args[0], path)

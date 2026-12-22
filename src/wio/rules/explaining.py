@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
     from wio.models.listing import Header, Row
-    from wio.models.rules import Layer, LayerEffect, Route
+    from wio.models.rules import EffectAction, Layer, LayerEffect, Route
     from wio.rules.anywhere import Origin, SelectedAnywhere
 
 type Chain = tuple[str, ...]
@@ -148,7 +148,7 @@ def _explained(row: Row, header: Header, anywhere: SelectedAnywhere) -> Row:
 
 
 def _chains(
-    effects: Iterable[LayerEffect], action: str, stage: str | None
+    effects: Iterable[LayerEffect], action: EffectAction, stage: str | None
 ) -> tuple[Chain, ...]:
     """Write the chains of what the layers added or removed."""
     found = [

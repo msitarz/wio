@@ -59,6 +59,9 @@ type ReasonKind = Literal["not-selected", "excluded", "vetoed", "cut-by-roots"]
 """Why a rule is out: no layer touched it, a root or stage layer removed it, an
 always exclude removed it, or the layers kept it and the roots cut it."""
 
+type ExclusionLayer = Literal["root", "stage"]
+"""Which layer removed an excluded rule."""
+
 
 @dataclass(frozen=True)
 class Reason:
@@ -76,7 +79,7 @@ class Reason:
     """
 
     kind: ReasonKind
-    layer: Literal["root", "stage"] | None
+    layer: ExclusionLayer | None
 
 
 @dataclass(frozen=True)

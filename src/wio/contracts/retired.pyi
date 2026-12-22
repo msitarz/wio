@@ -4,8 +4,8 @@
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from wio.contracts.actions import Pipeline, ResolvedAction
-from wio.models.config import Config
+from wio.contracts.actions import ResolvedAction
+from wio.models.config import Config, Pipeline
 from wio.models.diagnostics import Diagnostic
 from wio.models.retired import RetiredOutcome
 

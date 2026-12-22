@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The `wio describe` command handler."""
 
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, cast
 
 from wio.describe.delivery import (
     DescribeServices,
@@ -28,13 +28,14 @@ from wio.formats.delivery import (
 if TYPE_CHECKING:
     from argparse import Namespace
 
+    from wio.formats.delivery import OutputOption
     from wio.io.ports import Stdio
 
 
 def _resolve_thresholds(
     services: DescribeServices,
     *,
-    output: str | Literal[False] | None,
+    output: OutputOption,
     inline: bool,
 ) -> DeliveryThresholds:
     """Read best-effort settings only when auto-delivery can apply."""
@@ -93,7 +94,7 @@ class DescribeCommand:
             stdio=stdio,
             label=label,
             output_format="json" if as_json else "text",
-            output=cast("str | Literal[False] | None", getattr(args, "output", False)),
+            output=cast("OutputOption", getattr(args, "output", False)),
             inline=bool(getattr(args, "inline", False)),
         )
         return 0
@@ -105,7 +106,7 @@ class DescribeCommand:
         stdio: Stdio,
         label: str,
         output_format: OutputFormat,
-        output: str | Literal[False] | None,
+        output: OutputOption,
         inline: bool,
     ) -> None:
         """Deliver `rendered` according to explicit flags or harness threshold."""

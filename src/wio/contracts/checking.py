@@ -2,7 +2,7 @@
 """What `wio contracts check` reports about the Works."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Final
 
 from wio.contracts.actions import resolve_actions, template_actions
 from wio.contracts.body import BodyChecker
@@ -30,14 +30,16 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from wio.contracts import Services
-    from wio.contracts.actions import Pipeline, ResolvedAction
+    from wio.contracts.actions import InheritedSource, ResolvedAction
     from wio.contracts.hierarchy import Hierarchy
     from wio.contracts.ports import RetiredDeliveryChecker, TemplateCatalog
     from wio.io.ports import FileSystem, Stdio
     from wio.models.block import MetadataBlock
-    from wio.models.config import Config
+    from wio.models.config import Config, Pipeline
     from wio.models.template import Template
     from wio.models.works import Work
+
+    type _ActionMap = Mapping[str, Pipeline] | None
 
 PASSES: Final = "The contracts pass."
 """What the command says when the check has nothing to report."""
@@ -102,9 +104,9 @@ class _Templates:
         """
         self._root = root
         self._files = files
-        self._read: dict[str, Mapping[str, Pipeline] | None] = {}
+        self._read: dict[str, _ActionMap] = {}
 
-    def actions(self, template: Template) -> Mapping[str, Pipeline] | None:
+    def actions(self, template: Template) -> _ActionMap:
         """Give the actions of a template, reading its file the first time.
 
         Args:
@@ -130,7 +132,7 @@ class _CandidateCache:
         self._config = config
         self._catalog = catalog
         self._templates = templates
-        self._template_actions: tuple[Mapping[str, Pipeline] | None, ...] | None = None
+        self._template_actions: tuple[_ActionMap, ...] | None = None
         self._by_action: dict[str, tuple[tuple[str, ...], ...]] = {}
 
     def for_action(self, action: str) -> tuple[tuple[str, ...], ...]:
@@ -391,7 +393,7 @@ def _inherited_repeats(resolved: tuple[ResolvedAction, ...]) -> list[str]:
 
 def _inherited(
     template: Template | None, run: _Run
-) -> tuple[Mapping[str, Pipeline] | None, Literal["template", "defaults"]]:
+) -> tuple[_ActionMap, InheritedSource]:
     """Find the actions that a Work inherits."""
     if template is None:
         return run.config.works.defaults.actions, "defaults"

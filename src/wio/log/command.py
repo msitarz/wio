@@ -5,7 +5,7 @@ Bare help can run in any working directory.
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from wio.log.render import render
 from wio.log.show import read_report
@@ -29,7 +29,7 @@ class Arguments:
         json: Whether show uses its JSON form.
     """
 
-    log_form: str | None
+    log_form: Literal["show", "review"] | None
     log_help: Callable[[], str]
     work: str | None
     json: bool

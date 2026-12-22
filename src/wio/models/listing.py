@@ -7,13 +7,16 @@ are part of the contract between those leaves.
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from wio.models.rule import Rule
     from wio.models.rules import Decision, Routes
+
+type AppliedLayer = Literal["roots", "stage", "always fields"]
+"""The layer names reported in a listing header."""
 
 
 class Explanation(Protocol):
@@ -59,7 +62,7 @@ class Header:
 
     view: str
     work: str | None
-    layers: tuple[str, ...]
+    layers: tuple[AppliedLayer, ...]
     roots: tuple[str, ...] | None
     stage: str | None
     references: tuple[str, ...]

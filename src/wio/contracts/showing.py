@@ -21,12 +21,12 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from wio.contracts import Services
-    from wio.contracts.actions import ActionSource, Pipeline, ResolvedAction
+    from wio.contracts.actions import ActionSource, ResolvedAction
     from wio.contracts.discovery import WorkDiscovery
     from wio.contracts.hierarchy import Hierarchy
     from wio.contracts.ports import TemplateCatalog
     from wio.io.ports import FileSystem, Stdio
-    from wio.models.config import Config
+    from wio.models.config import Config, Pipeline
     from wio.models.config import Works as WorksSettings
     from wio.models.works import Work
 

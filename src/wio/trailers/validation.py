@@ -9,7 +9,7 @@ the other. It judges nothing about the record's own form, which the shape check 
 
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from wio.models.diagnostics import Diagnostic, Severity
 
@@ -19,7 +19,18 @@ if TYPE_CHECKING:
     from wio.models.config import Config, Stage
     from wio.trailers.ports import Contracts
 
-_ORDER = ("Wio-Work", "Wio-Action", "Wio-Stage", "Wio-Items", "Wio-Result")
+type _OrderKey = Literal[
+    "Wio-Work", "Wio-Action", "Wio-Stage", "Wio-Items", "Wio-Result"
+]
+"""The record keys validated and ordered by `validate_record`."""
+
+_ORDER: tuple[_OrderKey, ...] = (
+    "Wio-Work",
+    "Wio-Action",
+    "Wio-Stage",
+    "Wio-Items",
+    "Wio-Result",
+)
 """The keys that a diagnostic is about, in the order the diagnostics come in."""
 
 
@@ -48,7 +59,7 @@ class _Record:
 
     fields: tuple[Field, ...]
 
-    def get(self, key: str) -> Field | None:
+    def get(self, key: _OrderKey) -> Field | None:
         """Find a field by its key.
 
         Args:
@@ -59,7 +70,7 @@ class _Record:
         """
         return next((f for f in self.fields if f.key == key), None)
 
-    def where(self, key: str) -> str:
+    def where(self, key: _OrderKey) -> str:
         """Say where a diagnostic about a field is placed.
 
         Args:
@@ -78,7 +89,7 @@ class _Record:
 class _Finding:
     """A diagnostic and the field it is about, which orders it."""
 
-    key: str
+    key: _OrderKey
     diagnostic: Diagnostic
 
 
@@ -209,13 +220,15 @@ def _gated(record: _Record, stage: Stage, result: str | None) -> list[_Finding]:
     return []
 
 
-def _value(record: _Record, key: str) -> str | None:
+def _value(record: _Record, key: _OrderKey) -> str | None:
     """Read the value of a field."""
     field = record.get(key)
     return None if field is None else field.value
 
 
-def _finding(severity: Severity, record: _Record, key: str, message: str) -> _Finding:
+def _finding(
+    severity: Severity, record: _Record, key: _OrderKey, message: str
+) -> _Finding:
     """Make a diagnostic about a field."""
     return _Finding(key, Diagnostic(severity, record.where(key), message))
 
