@@ -328,14 +328,14 @@ ruleset = "verification"
 code = "VER001"
 name = "iterate-with-targeted-checks"
 path = ".agents/wio/rules/verification/VER001-iterate-with-targeted-checks.md"
-sha256 = "17c04bc0c3d57381da2e308e52f1bec5ad6d08cf863171a37d39b1cf14d07a12"
+sha256 = "f15f289a0c1ef4fae8403e7951131460a3dc5683357b781da2c57cccfabc87ea"
 
 [[rules]]
 ruleset = "verification"
 code = "VER002"
 name = "review-implementation-once"
 path = ".agents/wio/rules/verification/VER002-review-implementation-once.md"
-sha256 = "52bb981d7890a7b9abd6d5cb28df33a474fd33dca4d6ff4b43cf562d653365b4"
+sha256 = "f1444eaed64a3733f95bdfc320e69077431a0bce09f7b7736c4ca2bcb39f242a"
 
 [[rules]]
 ruleset = "verification"
