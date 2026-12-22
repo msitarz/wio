@@ -19,6 +19,7 @@ from wio.models.commits import Commit
 from wio.trailers import Services
 from wio.trailers.errors import TrailersError
 from wio.trailers.fold import (
+    Folded,
     FoldedRecord,
     configure_fold,
     fold_commits,
@@ -714,7 +715,6 @@ def test_fold_multi_work_merges_only_matching_wio_pipeline() -> None:
     assert len(none_folded.records) == 2
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_fold_legacy_records_without_wio_pipeline_emit_no_pipeline_line() -> None:
     """AC-4: records omitting `Wio-Pipeline` keep `pipeline=None` and omit the line."""
     # Given a commit whose record omits `Wio-Pipeline`
@@ -727,3 +727,33 @@ def test_fold_legacy_records_without_wio_pipeline_emit_no_pipeline_line() -> Non
     # Then `FoldedRecord.pipeline` is `None` and `Wio-Pipeline:` is absent
     assert folded.records[0].pipeline is None
     assert "Wio-Pipeline:" not in rendered
+
+
+def test_render_block_emits_wio_pipeline_immediately_after_wio_action() -> None:
+    """AC-4: `render_block` emits `Wio-Pipeline` right after `Wio-Action`."""
+    # Given a `Folded` block carrying a `FoldedRecord` with an explicit `pipeline`
+    folded = Folded(
+        (),
+        (
+            FoldedRecord(
+                ("aaa111",),
+                "deliver",
+                "build",
+                (),
+                None,
+                None,
+                pipeline=("build", "confirm"),
+            ),
+        ),
+    )
+
+    # When `render_block` renders the block
+    rendered = render_block(folded)
+
+    # Then `Wio-Pipeline` is emitted immediately after `Wio-Action`
+    assert rendered == (
+        "Wio-Work: aaa111\n"
+        "Wio-Action: deliver\n"
+        "Wio-Pipeline: build, confirm\n"
+        "Wio-Stage: build\n"
+    )

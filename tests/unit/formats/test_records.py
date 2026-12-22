@@ -563,7 +563,6 @@ def test_malformed_wio_pipeline_is_rejected(pipeline_line: str) -> None:
     assert kinds == [("malformed", "Wio-Pipeline")]
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_wio_pipeline_is_forbidden_in_none_record() -> None:
     """AC-1: `Wio-Pipeline` in a `Wio-Work: none` record is `malformed`."""
     # Given a `Wio-Work: none` record carrying `Wio-Pipeline`

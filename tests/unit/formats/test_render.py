@@ -9,8 +9,6 @@ import pytest
 from wio.formats import render
 from wio.formats.rendering import KEYS
 
-_PENDING = pytest.mark.skip(reason="Pending implementation of pagzxt.")
-
 FIELDS = {
     "Wio-Judge": "human",
     "Wio-Items": "AC-1",
@@ -37,7 +35,6 @@ def test_fields_given_in_any_order_come_out_in_the_order_of_the_keys() -> None:
         render({**FIELDS, "Wio-Nope": "x"})
 
 
-@_PENDING
 def test_wio_pipeline_renders_immediately_after_wio_action() -> None:
     """AC-1: `KEYS` and `render` place `Wio-Pipeline` immediately after `Wio-Action`."""
     # Given a record with `Wio-Pipeline` alongside the other six keys

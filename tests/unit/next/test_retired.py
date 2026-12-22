@@ -119,7 +119,6 @@ def _config(
     )
 
 
-@_PENDING
 def test_adapter_returns_no_records_for_unknown_or_unborn_head() -> None:
     """AC-5: returns `NoRecords` when `HEAD` has no non-reverted records for the id."""
     # Given an empty first-parent history at `HEAD` and a configured `completion_ref`

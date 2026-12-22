@@ -323,6 +323,12 @@ def _items_problem(value: str) -> str | None:
     return None
 
 
+def _pipeline_problem(value: str) -> str | None:
+    """Judge the value of `Wio-Pipeline` (stubbed pending implementation)."""
+    msg = f"Wio-Pipeline shape validation not yet implemented: {value!r}"
+    raise NotImplementedError(msg)
+
+
 def _judge_problem(value: str) -> str | None:
     """Judge the value of `Wio-Judge`."""
     return None if value in {"human", "agent"} else "must be `human` or `agent`"
@@ -331,6 +337,7 @@ def _judge_problem(value: str) -> str | None:
 _VALUE_CHECKS: dict[str, Callable[[str], str | None]] = {
     "Wio-Work": _work_problem,
     "Wio-Action": _name_problem,
+    "Wio-Pipeline": _pipeline_problem,
     "Wio-Stage": _name_problem,
     "Wio-Items": _items_problem,
     "Wio-Result": _name_problem,

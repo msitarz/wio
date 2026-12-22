@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Literal
 from wio.formats.after_ref import SameWorkRef, ScopedRef, parse_after_ref
 from wio.formats.delivery import resolve_stage_settings
 from wio.formats.schema import DEPENDENCIES_ACTION_PREFIX, DESCENDANTS_ACTION_PREFIX
+from wio.models.frozen import freeze
 from wio.next.history import EffectiveRecord
 
 if TYPE_CHECKING:
@@ -516,6 +517,31 @@ def _order_actions(actions: Sequence[str], config: Config) -> tuple[str, ...]:
         for pending in deps.values():
             pending.discard(chosen)
     return tuple(ordered)
+
+
+def fresh_action_records(
+    work_id: str,
+    action_name: str,
+    records: Sequence[EffectiveRecord],
+    config: Config,
+) -> tuple[EffectiveRecord, ...]:
+    """Return post-invalidation records for `(work_id, action_name)`.
+
+    Evaluates `invalidated_by` rules for a Work with no active descendants or
+    dependency list (such as a retired Work verified from git history).
+
+    Args:
+        work_id: The Work id to filter for.
+        action_name: The action name to filter for.
+        records: Effective `Wio-*` records in oldest-to-newest order.
+        config: Project configuration defining `invalidated_by`.
+
+    Returns:
+        Fresh effective records for `(work_id, action_name)` in oldest-first
+        order.
+    """
+    summary = WorkSummary(work_id, None, None, (), freeze({}))
+    return _fresh_records(summary, action_name, records, config, frozenset())
 
 
 def _fresh_records(

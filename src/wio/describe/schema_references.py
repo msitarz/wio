@@ -324,6 +324,7 @@ def _trailers() -> tuple[ReferenceEntry, ...]:
     values = (
         "Work id(s) or none",
         "action",
+        "stage names",
         "stage",
         "item ids",
         "gate result",
@@ -332,6 +333,7 @@ def _trailers() -> tuple[ReferenceEntry, ...]:
     descriptions = (
         "none allows no other key.",
         "Action name.",
+        "Resolved stage pipeline separated by comma and space.",
         "Stage name.",
         "Item ids separated by comma and space, matching section pattern= ids.",
         "A result from gates.results.",

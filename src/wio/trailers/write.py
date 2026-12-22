@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from wio.models.config import Config
     from wio.ports import EventSink
     from wio.trailers import Services
+    from wio.trailers.ports import Contracts
 
 
 _POSITIONALS = {
@@ -162,11 +163,14 @@ def _check_fields(
 ) -> tuple[str, tuple[str, ...]] | Refusal:
     """Validate the arguments, record syntax and effective fields in order."""
     refused = _refused_arguments(fields)
-    record = "" if refused else render(dict(fields))
-    findings = refused or check_shape(record, config.trailers.reader)
+    if refused:
+        return Refusal(_finding_lines(refused))
+    with_pipeline = _attach_pipeline(fields, services.contracts)
+    record = render(dict(with_pipeline))
+    findings = check_shape(record, config.trailers.reader)
     if findings:
         return Refusal(_finding_lines(findings))
-    checked = [Field(key, value, None) for key, value in fields]
+    checked = [Field(key, value, None) for key, value in with_pipeline]
     diagnostics = validate_record(checked, services.contracts, config)
     lines = tuple(f"{d.severity}: {d.where}: {d.message}" for d in diagnostics)
     return (
@@ -174,6 +178,38 @@ def _check_fields(
         if any(d.severity == "error" for d in diagnostics)
         else (record, lines)
     )
+
+
+def _attach_pipeline(
+    fields: list[tuple[str, str]], contracts: Contracts
+) -> list[tuple[str, str]]:
+    """Insert resolved `Wio-Pipeline` after `Wio-Action` when available."""
+    by_key = dict(fields)
+    work, action = by_key.get("Wio-Work"), by_key.get("Wio-Action")
+    if work is None or action is None:
+        return fields
+    pipeline = _resolved_pipeline(work, action, contracts)
+    if pipeline is None:
+        return fields
+    return _insert_after_action(fields, pipeline)
+
+
+def _insert_after_action(
+    fields: list[tuple[str, str]], pipeline: str
+) -> list[tuple[str, str]]:
+    """Place `Wio-Pipeline` immediately after `Wio-Action` in `fields`."""
+    out: list[tuple[str, str]] = []
+    for key, value in fields:
+        out.append((key, value))
+        if key == "Wio-Action":
+            out.append(("Wio-Pipeline", pipeline))
+    return out
+
+
+def _resolved_pipeline(work: str, action: str, contracts: Contracts) -> str | None:
+    """Resolve `Wio-Pipeline` for `(work, action)` (stubbed pending implementation)."""
+    del work, action, contracts
+    return None
 
 
 def _check_review(
