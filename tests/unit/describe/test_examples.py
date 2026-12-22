@@ -113,6 +113,21 @@ def test_command_examples_cover_every_registered_command(command: str) -> None:
     _assert_rendered_examples(first, text, payload)
 
 
+def test_init_command_examples_include_skill_and_symlink_flags() -> None:
+    """AC-6: `wio describe init --example` includes default, opt-out, and symlink."""
+    # Given the registered `init` command examples
+    # When querying command_examples("init")
+    examples = command_examples("init")
+    commands = {cmd for ex in examples for cmd in ex.commands}
+
+    # Then default, --no-skills, and --skills-symlink-claude invocations are shown
+    assert {
+        "wio init",
+        "wio init --no-skills",
+        "wio init --skills-symlink-claude",
+    } <= commands
+
+
 @pytest.mark.parametrize(
     "command",
     [name for name in registered_commands() if name not in {"describe", "init"}],

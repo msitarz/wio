@@ -78,6 +78,10 @@ def test_describe_engine_workflow_covers_bootstrap_loop_boundaries_and_gates() -
     for term in (
         "wio init",
         "[works.defaults.actions]",
+        ".agents/skills/",
+        "--no-skills",
+        "--skills-symlink-claude",
+        ".claude/skills/",
         "wio contracts new",
         "templates",
         "rulesets",
@@ -136,7 +140,15 @@ def test_describe_command_invariants_cover_workflow_commands() -> None:
             "`--json`",
         ),
         "contracts": ("git rm", "Wio-Work: none"),
-        "init": ("[works.defaults.actions]", "overwrites", "outside a git"),
+        "init": (
+            "[works.defaults.actions]",
+            ".agents/skills/<name>/SKILL.md",
+            "--no-skills",
+            "--skills-symlink-claude",
+            "claude-code",
+            "overwrites",
+            "outside a git",
+        ),
         "next": (
             "git commit `Wio-*`",
             "working tree or event log",

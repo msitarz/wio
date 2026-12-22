@@ -83,7 +83,10 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
     WorkflowStep(
         "Bootstrap",
         "`wio init` writes minimal valid `.agents/wio/config.toml` "
-        "with `[works.defaults.actions]`, allowing template-less Works via "
+        "with `[works.defaults.actions]` and the four starter skills under "
+        "`.agents/skills/` (`--no-skills` skips skills; "
+        "`--skills-symlink-claude` or an active `claude-code` harness adds "
+        "`.claude/skills/` relative symlinks), allowing template-less Works via "
         "`wio contracts new`. Add templates, rulesets (and rules with "
         "`wio rules new`), roots, and "
         "`.agents/wio/wio.lock` with `wio lock` incrementally, and validate "
@@ -416,8 +419,9 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "By default writes `.agents/wio/config.toml` with "
                 "`[works.defaults.actions]` and the four starter skills "
                 "(`wio-analyse`, `wio-define-meta`, `wio-guide`, "
-                "`wio-workflow-tune`) in sorted order; `--no-skills` writes "
-                "only `.agents/wio/config.toml` and suppresses Claude symlinks."
+                "`wio-workflow-tune`) at `.agents/skills/<name>/SKILL.md` in "
+                "sorted order; `--no-skills` writes only "
+                "`.agents/wio/config.toml` and suppresses Claude symlinks."
             ),
             (
                 "When skills are enabled and either `--skills-symlink-claude` "
