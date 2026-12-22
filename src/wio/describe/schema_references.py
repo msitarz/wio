@@ -342,7 +342,8 @@ def _trailers() -> tuple[ReferenceEntry, ...]:
             "--cite",
             "KEY=RESULT",
             "KEY is an item id or <ruleset>.<CODE>; RESULT is in gates.results. "
-            "Citations require --result and are recorded in the review event.",
+            "Entries may be comma-separated or repeated; citations require "
+            "--result and are recorded in the review event.",
         ),
         _entry(
             "exempt commit subjects",

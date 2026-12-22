@@ -37,6 +37,11 @@ class Cite:
     result: str
 
 
+def _expand_cites(raw: Sequence[str]) -> list[str]:
+    """Split comma-separated `--cite` entries and trim surrounding whitespace."""
+    return [item.strip() for entry in raw for item in entry.split(",")]
+
+
 def check_cites(
     raw: Sequence[str],
     config: Config,
@@ -45,18 +50,22 @@ def check_cites(
     has_result: bool,
 ) -> tuple[list[Cite], list[Finding]]:
     """Check the `--cite` arguments of a review."""
+    expanded = _expand_cites(raw)
     seen: set[str] = set()
     refusals = [
-        _refusal(text, (known, seen), config, has_result=has_result) for text in raw
+        _refusal(text, (known, seen), config, has_result=has_result)
+        for text in expanded
     ]
     findings = [
         Finding("malformed", refusal[0], text, number, refusal[1])
-        for number, (text, refusal) in enumerate(zip(raw, refusals, strict=True), 1)
+        for number, (text, refusal) in enumerate(
+            zip(expanded, refusals, strict=True), 1
+        )
         if refusal is not None
     ]
     if findings:
         return [], findings
-    return [Cite(*text.split("=", 1)) for text in raw], []
+    return [Cite(*text.split("=", 1)) for text in expanded], []
 
 
 def _refusal(
@@ -89,6 +98,15 @@ def _unknown_key(
         return None
     if "." in key:
         return (key, f"The stage does not select the rule `{key}`.")
+    matches = [code for code in rules if code.rsplit(".", 1)[-1] == key]
+    if len(matches) == 1:
+        return (
+            key,
+            (
+                f"`{key}` is neither an item of the Work nor a qualified rule code; "
+                f"did you mean `{matches[0]}`?"
+            ),
+        )
     return (key, f"`{key}` is neither an item of the Work nor a qualified rule code.")
 
 
