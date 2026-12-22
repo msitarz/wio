@@ -42,6 +42,8 @@ class ContextCommand:
         worktree is not counted; gate-read warnings emit after delivery
         succeeds and are omitted if delivery fails. Body-size warnings emit
         only on inline delivery above an explicit configured threshold.
+        Automatic harness spill emits a `note:` line on standard error after
+        file delivery succeeds and before gate-read warnings.
         Standard output holds the bundle or the file path and a newline. After
         delivery succeeds, one `context` event is written through
         `services.events`.
@@ -123,14 +125,17 @@ class ContextCommand:
                 if warning is not None:
                     stdio.stderr.write(f"warning: {warning}\n")
                 stdio.stdout.write(compiled.bundle.text)
-            case TempFileTarget():
-                self._write_file(compiled, None, stdio)
+            case TempFileTarget(auto=auto):
+                self._write_file(compiled, None, stdio, auto=auto)
             case ExplicitFileTarget(path=dest):
                 self._write_file(compiled, dest, stdio)
 
-    def _write_file(self, compiled: Compiled, path: str | None, stdio: Stdio) -> None:
+    def _write_file(
+        self, compiled: Compiled, path: str | None, stdio: Stdio, *, auto: bool = False
+    ) -> None:
         """Write `compiled.bundle` to a temp or explicit path and print it."""
         from wio.context.delivery import write_bundle
+        from wio.formats.delivery import spill_note
 
         displayed, warnings = write_bundle(
             compiled.bundle,
@@ -140,6 +145,9 @@ class ContextCommand:
             self._services.directories,
         )
         stdio.stderr.writelines(f"warning: {text}\n" for text in warnings)
+        if auto:
+            output_bytes = len(compiled.bundle.text.encode("utf-8"))
+            stdio.stderr.write(spill_note(output_bytes, displayed))
         stdio.stdout.write(f"{displayed}\n")
 
     def _check_lock(self, stdio: Stdio) -> str | None:

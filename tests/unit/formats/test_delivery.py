@@ -10,6 +10,7 @@ from wio.formats.delivery import (
     resolve_active_harness,
     resolve_delivery_target,
     resolve_delivery_thresholds,
+    spill_note,
 )
 from wio.models.config import Bundle, BundleHarness, Log
 from wio.models.frozen import freeze
@@ -178,6 +179,9 @@ def test_resolve_delivery_target_handles_flags_and_auto_threshold() -> None:
             output=None, inline=False, output_bytes=10, thresholds=human
         ),
         resolve_delivery_target(
+            output=None, inline=False, output_bytes=9999, thresholds=harness
+        ),
+        resolve_delivery_target(
             output="out.md", inline=False, output_bytes=10, thresholds=human
         ),
     )
@@ -186,10 +190,26 @@ def test_resolve_delivery_target_handles_flags_and_auto_threshold() -> None:
     assert targets == (
         InlineTarget(),
         InlineTarget(),
-        TempFileTarget(),
+        TempFileTarget(auto=True),
         InlineTarget(),
-        TempFileTarget(),
+        TempFileTarget(auto=False),
+        TempFileTarget(auto=False),
         ExplicitFileTarget("out.md"),
+    )
+    assert TempFileTarget() == TempFileTarget(auto=False)
+    assert TempFileTarget().auto is False
+
+
+def test_spill_note_formats_exact_single_line_notice() -> None:
+    """`spill_note` formats the shared `note:` line ending in a newline."""
+    # Given a UTF-8 byte count and destination path
+    # When spill_note formats the notice
+    line = spill_note(4097, "/tmp/wio/describe/config-abc.txt")
+
+    # Then it returns the exact one-line note ending in a newline
+    assert line == (
+        "note: wrote 4097 bytes to /tmp/wio/describe/config-abc.txt "
+        "(pass --inline for stdout).\n"
     )
 
 

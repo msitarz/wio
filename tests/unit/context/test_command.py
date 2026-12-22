@@ -393,3 +393,103 @@ def test_inline_flag_forces_stdout_and_rejects_output_combination() -> None:
     # Then `--inline` prints to stdout and `--output --inline` exits 2
     assert (inline_code, inline_out) == (0, "the bundle\n\n")
     assert (conflict_code, conflict_out) == (2, "")
+
+
+def _failing_gate_services(
+    files: MemoryFileSystem,
+    events: EventSinkFake,
+) -> Services:
+    """Build harness `Services` with a gate stage, lock warning, and failing review."""
+    from dataclasses import dataclass
+
+    from wio.models.config import Stage
+    from wio.models.frozen import freeze
+
+    @dataclass(frozen=True)
+    class _LockWarn:
+        """Fake `LockChecker` returning one warning."""
+
+        def check(self) -> tuple[str | None, tuple[str, ...]]:
+            """Return a single drift warning."""
+            return ("0123456789ab", ("lock drifted",))
+
+    @dataclass(frozen=True)
+    class _BadReviewed:
+        """Fake `ReviewedCommit` raising `ValueError`."""
+
+        def find(self, action: str, stage: str) -> str | None:
+            """Raise `ValueError` to trigger a gate-read warning."""
+            del action, stage
+            message = "bad history"
+            raise ValueError(message)
+
+    config = Config(
+        bundle=Bundle(size_threshold=1),
+        stages=freeze({"review": Stage(goal="Review.", gate=True)}),
+    )
+    return Services(
+        FakeRepository(),
+        files,
+        FakeEnvironment(ROOT, {"ANTIGRAVITY_CONVERSATION_ID": "conv-1"}),
+        FakeDirectories(ROOT),
+        SettingsStub(config),
+        events,
+        _BadReviewed(),
+        lock=_LockWarn(),
+    )
+
+
+def test_auto_spill_emits_note_after_delivery_and_before_gate_warnings() -> None:
+    """AC-3: spill note uses UTF-8 bytes and orders between lock and gate warnings."""
+    # Given a harness gate stage with multi-byte text, compiler/lock/gate warnings
+    text = "héllo bundle\n\n"
+    compiled = Compiled(
+        CompiledBundle(text, "4f3a9c01b2d7", len(text.encode("utf-8")), {}),
+        ("compiler note",),
+    )
+    events = EventSinkFake()
+    services = _failing_gate_services(MemoryFileSystem(), events)
+    entry = _entry(lambda: ContextCommand(services, lambda *_args: compiled))
+    gate_argv = ["context", "k3m9xq", "deliver", "review"]
+
+    # When auto-spill, bare --output, and explicit --output run in the harness
+    auto_code, auto_out, auto_err = run_main(gate_argv, [entry])
+    bare_code, _, bare_err = run_main([*gate_argv, "--output"], [entry])
+    named_code, _, named_err = run_main([*gate_argv, "--output", "out.md"], [entry])
+
+    # Then auto-spill orders warnings -> note -> gate warnings, others omit note
+    displayed = auto_out.strip()
+    assert (auto_code, auto_out) == (0, f"{displayed}\n")
+    assert auto_err.splitlines() == [
+        "warning: compiler note",
+        "warning: lock drifted",
+        (
+            f"note: wrote {len(text.encode('utf-8'))} bytes to {displayed} "
+            "(pass --inline for stdout)."
+        ),
+        "warning: could not read gate start commit: bad history",
+    ]
+    assert (bare_code, named_code) == (0, 0)
+    assert "note: wrote" not in bare_err
+    assert "note: wrote" not in named_err
+    assert len(events.recorded) == 3
+
+
+def test_auto_spill_failure_emits_no_note_or_gate_warnings() -> None:
+    """AC-3: failed auto-spill exits 2 with no spill note, gate warning, or event."""
+    # Given a harness gate stage whose temp-file write fails after a prefix
+    events = EventSinkFake()
+    services = _failing_gate_services(_PartialWriteFiles(), events)
+    entry = _entry(lambda: ContextCommand(services, lambda *_args: _compiled()))
+
+    # When auto-spill runs
+    code, out, err = run_main(["context", "k3m9xq", "deliver", "review"], [entry])
+
+    # Then it exits 2 with pre-delivery warnings and error, no note/gate/event
+    assert (code, out) == (2, "")
+    assert "warning: zulu thing" in err
+    assert "warning: lock drifted" in err
+    assert "error:" in err
+    assert "note: wrote" not in err
+    assert "could not read gate start commit" not in err
+    assert events.recorded == []

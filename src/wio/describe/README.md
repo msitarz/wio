@@ -45,8 +45,9 @@ It distinguishes review events from committed results and explains that
 `WIO_AUTO` bypasses only unconfirmed human gates without forging a human record.
 These distinctions let an agent follow the workflow without project access.
 The overview also points to `wio describe <command> [--json]`, `--example` (with
-oversized harness output written to `$TMPDIR/wio/describe/`), and the `WIO_*`
-controls listed under `wio describe config`.
+oversized harness output written to `$TMPDIR/wio/describe/` and a `stderr`
+`note:` on automatic spill), and the `WIO_*` controls listed under
+`wio describe config`.
 
 The authoring and operational references define bindings an agent cannot infer
 from key names alone: stage overrides and resolution, action `after` versus
@@ -102,9 +103,14 @@ descriptions makes each command useful in isolation as well as in the overview.
   `[bundle.harnesses.<name>]`, `WIO_PREFER_HARNESS` / `log.prefer_harness`, and
   ambiguous multi-harness minimums across text and JSON) write a deterministic,
   timestamp-free `.txt` or `.json` file under `$TMPDIR/wio/describe/` and print
-  only its path, while human callers and outputs at or below the threshold stay
-  inline. Failed file or `$TMPDIR` writes fail closed with exit 2 naming the
-  path and leaving `stdout` empty (covered by
+  only its path, emitting a one-line `note:` on `stderr` via
+  [`spill_note`](../formats/delivery.pyi) only after the automatic write
+  succeeds (reporting byte count, path, and `--inline`, and using `note:`
+  rather than `warning:` or `error:` so the best-effort no-warning guarantee
+  below stays intact). Bare `--output`, explicit `--output <path>`, inline
+  outputs, outputs at or below the threshold, human callers, and failed writes
+  emit no spill note. Failed file or `$TMPDIR` writes fail closed with exit 2
+  naming the path and leaving `stdout` empty (covered by
   [delivery unit tests](../../../tests/unit/describe/test_delivery.py),
   [harness threshold acceptance tests](../../../tests/acceptance/describe/test_harness_thresholds.py),
   and

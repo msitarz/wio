@@ -60,13 +60,18 @@ per-harness thresholds.
 - **Automatic harness file delivery.** In an active harness session without
   `--output` or `--inline`, when full rendered UTF-8 output (`bundle.text`)
   exceeds the [effective threshold](../GLOSSARY.md),
-  [`delivery.py`](delivery.py) writes `$TMPDIR/wio/<repo_key>/<bundle.id>.md`
-  and prints only its path so harnesses do not truncate long bundles. Human
-  callers, harness runs at or below the effective threshold, and `--inline`
-  write `bundle.text` directly to `stdout` without creating a temporary file.
-  Environments whose `$TMPDIR` or system temp directory is unwritable require
-  `--output <path>` or `--inline`; file and temp-directory errors fail closed
-  with exit 2, empty `stdout`, and no recorded `context` event.
+  [`delivery.py`](delivery.py) writes `$TMPDIR/wio/<repo_key>/<bundle.id>.md`,
+  prints only its path so harnesses do not truncate long bundles, and emits a
+  one-line `note:` on `stderr` via [`spill_note`](../formats/delivery.pyi) only
+  after the automatic write succeeds (reporting byte count, path, and
+  `--inline`). Bare `--output`, explicit `--output <path>`, human callers,
+  harness runs at or below the effective threshold, `--inline`, and failed
+  writes emit no spill note. Human callers, harness runs at or below the
+  effective threshold, and `--inline` write `bundle.text` directly to `stdout`
+  without creating a temporary file. Environments whose `$TMPDIR` or system temp
+  directory is unwritable require `--output <path>` or `--inline`; file and
+  temp-directory errors fail closed with exit 2, empty `stdout`, and no recorded
+  `context` event.
 - **Inline-only body-size warnings.** File delivery already protects against
   inline `stdout` truncation, so [`size_warning.py`](size_warning.py) runs only
   on inline delivery and compares `bundle.size` (body bytes) against the
@@ -76,8 +81,9 @@ per-harness thresholds.
   delivery so a write failure cannot hide them. For gate stages,
   [`gate_start.py`](gate_start.py) reads the starting commit and dirty flag
   before delivery so an in-worktree bundle does not affect the dirty check;
-  inside-worktree and gate-read warnings emit in order only after delivery
-  succeeds (and are omitted if delivery fails), followed by recording one
+  inside-worktree warnings, any automatic-spill `note:`, and gate-read warnings
+  emit in order only after delivery succeeds (and are omitted if delivery
+  fails), followed by recording one
   `context` event (with gate start/dirty and the 12-char `lock_id` when a valid
   `.agents/wio/wio.lock` is present) through [`entry.py`](entry.py). Covered by
   [auto-delivery acceptance tests](../../../tests/acceptance/context/test_auto_delivery.py),

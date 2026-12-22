@@ -65,8 +65,9 @@ class DescribeSpec:
         add_delivery_options(parser, noun="description")
         parser.epilog = (
             "In a harness session, output exceeding the effective byte "
-            "threshold writes to $TMPDIR/wio/describe/ and prints only the "
-            "path unless --inline or --output is passed."
+            "threshold writes to $TMPDIR/wio/describe/, prints only the path "
+            "on stdout, and emits a one-line note: on stderr with byte count, "
+            "path, and --inline unless --inline or --output is passed."
         )
 
 

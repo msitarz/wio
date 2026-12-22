@@ -94,8 +94,10 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "describe <command> [--json]` for a command's forms, invariants, and "
         "authoring references; pass `--example` to `wio describe [<command>]` "
         "for complete, valid examples (harness output above 4096 bytes by "
-        "default writes to `$TMPDIR/wio/describe/` and prints the path; pass "
-        "`--inline` to print it directly). `wio describe config` "
+        "default writes to `$TMPDIR/wio/describe/`, prints only the path on "
+        "stdout, and emits a one-line `note:` on stderr with byte count, path, "
+        "and `--inline`; bare or explicit `--output` omit the note; pass "
+        "`--inline` to print directly). `wio describe config` "
         "lists every `WIO_*` environment control (`WIO_AUTO`, `WIO_HOME`, "
         "`WIO_LOG`, `WIO_PREFER_HARNESS`).",
     ),
@@ -103,8 +105,10 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "Runtime loop",
         "Run `wio next`, then `wio context <work> <action> "
         "<stage>` (oversized harness bundles above 4096 bytes by default "
-        "write to a temporary file and print its path; pass `--inline` to "
-        "print directly), perform the work, run `wio trailers <work> <action> "
+        "write to a temporary file, print only the path on stdout, and emit a "
+        "one-line `note:` on stderr with byte count, path, and `--inline`; "
+        "bare or explicit `--output` omit the note; pass `--inline` to print "
+        "directly), perform the work, run `wio trailers <work> <action> "
         "<stage> ...`, commit with those trailers in one paragraph (for "
         "example, `git commit -F commit-msg.txt` or a single `-m`, not one "
         "`-m` per trailer line), and run `wio next` again. "
@@ -247,9 +251,12 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "then `bundle.size_threshold`, defaulting to `4096` bytes; "
                 "resolved via `WIO_PREFER_HARNESS` / `log.prefer_harness` or "
                 "the minimum across ambiguous matches) writes to "
-                "`$TMPDIR/wio/<repo_key>/<bundle.id>.md` and prints only its "
-                "path unless `--inline` or `--output` is passed; human callers "
-                "and outputs `<= threshold` stay inline."
+                "`$TMPDIR/wio/<repo_key>/<bundle.id>.md`, prints only its "
+                "path on stdout, and emits a one-line `note:` on stderr "
+                "reporting the byte count, path, and `--inline` unless "
+                "`--inline` or `--output` is passed (bare or explicit "
+                "`--output` omit the note); human callers and outputs "
+                "`<= threshold` stay inline."
             ),
             (
                 "`--output` and `--inline` are mutually exclusive; "
@@ -371,9 +378,11 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "then `bundle.size_threshold`, defaulting to `4096` bytes when "
                 "unset, outside a repo, or on broken config; resolved via "
                 "`WIO_PREFER_HARNESS` / `log.prefer_harness` or the minimum "
-                "across ambiguous matches) writes under `$TMPDIR/wio/describe/` "
-                "and prints only its path; human callers and outputs `<= "
-                "threshold` stay inline."
+                "across ambiguous matches) writes under `$TMPDIR/wio/describe/`, "
+                "prints only its path on stdout, and emits a one-line `note:` "
+                "on stderr reporting the byte count, path, and `--inline` "
+                "(bare or explicit `--output` omit the note); human callers "
+                "and outputs `<= threshold` stay inline."
             ),
             (
                 "`--output` and `--inline` are mutually exclusive; bare "

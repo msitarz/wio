@@ -43,10 +43,14 @@ class TempFileTarget:
     """Delivery variant writing rendered output to a default temporary file.
 
     Guarantees:
-        - Selected for bare `--output` or when a detected harness exceeds
-          `DeliveryThresholds.auto_threshold`.
+        - Selected for bare `--output` (`auto=False`) or when a detected harness
+          exceeds `DeliveryThresholds.auto_threshold` (`auto=True`).
+        - Defaults `auto` to `False` so `TempFileTarget()` remains compatible
+          with bare `--output` callers.
         - Suppresses inline `wio context` body-size warnings.
     """
+
+    auto: bool = False
 
 @dataclass(frozen=True)
 class ExplicitFileTarget:
@@ -201,8 +205,8 @@ def resolve_delivery_target(
         - `inline=True` always selects `InlineTarget()`.
         - `output is None` (bare `--output`) always selects `TempFileTarget()`.
         - `isinstance(output, str)` always selects `ExplicitFileTarget(output)`.
-        - Otherwise (`output is False`) selects `TempFileTarget()` strictly
-          when `thresholds.harness_detected and output_bytes >
+        - Otherwise (`output is False`) selects `TempFileTarget(auto=True)`
+          strictly when `thresholds.harness_detected and output_bytes >
           thresholds.auto_threshold`, and `InlineTarget()` when
           `not thresholds.harness_detected` or
           `output_bytes <= thresholds.auto_threshold`.
@@ -217,6 +221,24 @@ def resolve_delivery_target(
 
     Returns:
         The resolved `DeliveryTarget` variant.
+    """
+    ...
+
+def spill_note(output_bytes: int, path: str) -> str:
+    r"""Format the stderr notice emitted on automatic harness temp-file spill.
+
+    Guarantees:
+        - Returns exactly
+          `f"note: wrote {output_bytes} bytes to {path} (pass --inline for stdout).\n"`.
+        - Pure, deterministic, and uses the `note:` prefix (never `warning:`
+          or `error:`).
+
+    Args:
+        output_bytes: UTF-8 byte length of the rendered text written to disk.
+        path: Displayed destination path matching standard output.
+
+    Returns:
+        One-line `note:` message ending in a newline.
     """
     ...
 

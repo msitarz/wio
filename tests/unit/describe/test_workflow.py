@@ -90,12 +90,20 @@ def test_describe_engine_workflow_covers_bootstrap_loop_boundaries_and_gates() -
         "wio check",
         "--example",
         "$TMPDIR/wio/describe/",
+        "note:",
+        "stderr",
+        "--inline",
+        "--output",
     ):
         assert term in steps["Bootstrap"]
     for term in (
         "wio next",
         "wio context",
         "temporary file",
+        "note:",
+        "stderr",
+        "--inline",
+        "--output",
         "wio trailers",
         "commit",
         "wio trailers none",
@@ -173,6 +181,16 @@ def test_describe_command_invariants_cover_workflow_commands() -> None:
             "mutually exclusive",
             "recording a context event",
             "<= threshold",
+            "note:",
+            "--inline",
+            "omit the note",
+        ),
+        "describe": (
+            "$TMPDIR/wio/describe/",
+            "note:",
+            "stderr",
+            "--inline",
+            "omit the note",
         ),
         "log": (
             "$WIO_HOME/log/",
