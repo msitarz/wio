@@ -34,7 +34,9 @@ descriptions aligned with the supported workflow semantics.
 
 The overview describes actions as project-configured and gates as
 result-bearing, with freshness optional and human gates excluding goals, skills,
-and fresh sessions. It explains the minimal init config and incremental setup,
+and fresh sessions. It explains the minimal init config with default
+starter-skill scaffolding (`--no-skills` and Claude skill symlinks) and
+incremental setup,
 the loop from next through context, work, trailers and commit back to next, and
 the special trailers for unrelated commits and squash merges. It separates
 static contracts, progress in git trailers and per-clone event logs, including
@@ -61,7 +63,8 @@ pin those definitions in the model, text, and JSON against live source types
 and renderers.
 
 Command descriptions preserve the operational boundaries: init refuses to
-overwrite or run outside git; next uses git history, retries failed gates via
+overwrite any planned target or non-directory parent or run outside git; next
+uses git history, retries failed gates via
 the appropriate back-edge, enforces human results and skips unstarted on-demand
 actions; context warns about lock drift without blocking and supplies stage
 guidance, including automatic human-gate guidance, automatic harness file
