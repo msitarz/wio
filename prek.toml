@@ -52,6 +52,7 @@ hooks = [
     { id = "typos", name = "typos (spell check)", entry = "uv run --no-sync typos --force-exclude", language = "system", types = ["text"] },
     { id = "rumdl", name = "rumdl (markdown)", entry = "uv run --no-sync rumdl check --fix", language = "system", types = ["markdown"] },
     { id = "jscpd", name = "jscpd (duplicate code)", entry = "uv run --no-sync jscpd src tests", language = "system", types_or = ["python"], pass_filenames = false },
+    { id = "check-literals", name = "check-literals (inline Literal aliases)", entry = "uv run --no-sync python -S scripts/check_literals.py", language = "system", files = '^(src/wio/.*\.pyi?|scripts/check_literals\.py)$', pass_filenames = false },
     { id = "pyrefly", name = "pyrefly check", entry = "uv run --no-sync pyrefly check", language = "system", types_or = ["python", "pyi"], pass_filenames = false },
     { id = "pytest", name = "pytest (coverage)", entry = "uv run --no-sync pytest --cov -n auto --maxprocesses=8", language = "system", types_or = ["python", "pyi"], pass_filenames = false },
 ]

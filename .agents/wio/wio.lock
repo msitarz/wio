@@ -321,7 +321,7 @@ ruleset = "python"
 code = "PYT006"
 name = "narrow-domain-types"
 path = ".agents/wio/rules/python/PYT006-narrow-domain-types.md"
-sha256 = "77e0a179e64753df30d7162151e774fba3fcc13bd793f097318e8b9fd65a7367"
+sha256 = "4e11cec58f060541dd3f2600c09684b402dd5326f853ea3a1aefb51c787ffe5e"
 
 [[rules]]
 ruleset = "verification"
