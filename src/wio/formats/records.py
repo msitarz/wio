@@ -15,7 +15,7 @@ from wio.formats.rendering import KEYS
 from wio.models.records import Finding, Reading, Record, Trailer
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator
+    from collections.abc import Callable, Iterable, Iterator, Sequence
 
     from wio.models.config import Reader
     from wio.models.records import FindingKind
@@ -33,13 +33,16 @@ _NEEDS_WORK = ("Wio-Action", "Wio-Stage")
 def read(message: str, reader: Reader) -> Reading:
     """Read the records of a message the way the configured reader does.
 
-    The `scan` reader takes every paragraph made only of `Wio-` lines, outside
-    fenced code blocks and leaving out lines that start with `#`; the `git`
-    reader takes only the trailers of the last paragraph, as
-    `git interpret-trailers` does. A `Wio-` line that the reader would take for
-    a record but does not, such as one in a paragraph with prose, is kept as
-    rejected. Under `scan`, a line in a fenced code block or starting with `#`
-    is none of the reader's business and is not rejected.
+    The `scan` reader takes every paragraph made only of `Wio-` lines (and
+    optional non-`Wio-` trailers), outside fenced code blocks and leaving out
+    lines that start with `#`, unfolding RFC 822 indented continuations and
+    unindented continuations after comma-terminated `Wio-` lines. The `git`
+    reader takes only the trailers of the last paragraph, unfolding only
+    indented continuations, as `git interpret-trailers` does. A `Wio-` line
+    that the reader would take for a record but does not, such as one in a
+    paragraph with prose, is kept as rejected. Under `scan`, a line in a fenced
+    code block or starting with `#` is none of the reader's business and is not
+    rejected.
 
     Args:
         message: The whole commit message, or a pull request body.
@@ -90,7 +93,9 @@ def _paragraphs(message: str, *, last_only: bool) -> Reading:
     rejected: list[Trailer] = []
     for index, block in enumerate(blocks):
         taken = not last_only or index == len(blocks) - 1
-        record = _as_record(block) if taken else None
+        record = (
+            read_paragraph(block, unindented_comma=not last_only) if taken else None
+        )
         if record is None:
             rejected.extend(_wio_lines(block))
         else:
@@ -148,16 +153,86 @@ def _wio_lines(block: _Block) -> tuple[Trailer, ...]:
     return tuple(t for t in parsed if t is not None)
 
 
-def _as_record(block: _Block) -> Record | None:
-    """Take a paragraph as a record when every line is a trailer."""
+def read_paragraph(
+    block: Sequence[tuple[int, str]],
+    *,
+    unindented_comma: bool = False,
+) -> Record | None:
+    """Parse one paragraph of `(line_number, text)` lines into a `Record`.
+
+    Unfolds RFC 822 space- or tab-indented continuations for any preceding
+    trailer, and when `unindented_comma` is true also unfolds unindented
+    non-trailer lines after a `Wio-` trailer whose accumulated value ends with
+    `,`. Continuation lines are stripped of leading and trailing spaces/tabs and
+    joined with a single space (or directly when the opening value is empty);
+    `Trailer.number` and `Trailer.text` remain the opening line's.
+
+    Args:
+        block: Non-blank lines of a paragraph as `(1-based number, raw text)`.
+        unindented_comma: Whether unindented continuations after
+            comma-terminated `Wio-` trailers are accepted.
+
+    Returns:
+        A `Record` of the paragraph's `Wio-` trailers when every line parses as
+        a trailer or valid continuation and at least one `Wio-` trailer is
+        present, or `None` otherwise.
+    """
     parsed: list[Trailer] = []
     for number, text in block:
-        trailer = _parse(number, text)
-        if trailer is None:
+        if not _consume_line(parsed, number, text, unindented_comma=unindented_comma):
             return None
-        parsed.append(trailer)
     wio = tuple(t for t in parsed if t.key.startswith("Wio-"))
     return Record(wio) if wio else None
+
+
+def _consume_line(
+    parsed: list[Trailer],
+    number: int,
+    text: str,
+    *,
+    unindented_comma: bool,
+) -> bool:
+    """Append a trailer or fold a continuation line into `parsed`."""
+    if _is_indented(text):
+        return _fold_if_open(parsed, text)
+    trailer = _parse(number, text)
+    if trailer is not None:
+        parsed.append(trailer)
+        return True
+    return _fold_unindented(parsed, text, enabled=unindented_comma)
+
+
+def _is_indented(text: str) -> bool:
+    """Tell whether a line starts with an RFC 822 folding space or tab."""
+    return text.startswith((" ", "\t"))
+
+
+def _can_continue_unindented(trailer: Trailer) -> bool:
+    """Tell whether an unindented non-trailer line may continue a trailer."""
+    return trailer.key.startswith("Wio-") and trailer.value.endswith(",")
+
+
+def _append_continuation(trailer: Trailer, text: str) -> Trailer:
+    """Join a continuation line onto a trailer value with a single space."""
+    part = text.strip(" \t")
+    value = f"{trailer.value} {part}" if trailer.value else part
+    return Trailer(trailer.key, value, trailer.text, trailer.number)
+
+
+def _fold_if_open(parsed: list[Trailer], text: str) -> bool:
+    """Fold a line onto the preceding trailer when one is open."""
+    if not parsed:
+        return False
+    parsed[-1] = _append_continuation(parsed[-1], text)
+    return True
+
+
+def _fold_unindented(parsed: list[Trailer], text: str, *, enabled: bool) -> bool:
+    """Fold an unindented line onto an open comma-terminated `Wio-` trailer."""
+    if not enabled or not parsed or not _can_continue_unindented(parsed[-1]):
+        return False
+    parsed[-1] = _append_continuation(parsed[-1], text)
+    return True
 
 
 def _judge_record(record: Record) -> list[Finding]:

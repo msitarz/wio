@@ -4,6 +4,8 @@
 Each test is one criterion of the Work that builds them.
 """
 
+from typing import Literal
+
 import pytest
 
 from wio.formats import check_shape, read
@@ -268,3 +270,237 @@ def test_a_rejected_line_is_ordered_with_the_records() -> None:
 
     # Then the numbers rise
     assert numbers == [1, 7]
+
+
+@pytest.mark.parametrize("reader", ["scan", "git"])
+def test_indented_continuations_unfold_under_scan_and_git(
+    reader: Literal["scan", "git"],
+) -> None:
+    """AC-1: space- and tab-indented continuations unfold under both readers."""
+    # Given a record with space-, tab-, and empty-opening indented continuations
+    opening_work = "Wio-Work: a1b2c3,"
+    opening_items = "Wio-Items:"
+    message = (
+        f"feat: wrap\n\n"
+        f"{opening_work}\n\td4e5f6  \n"
+        f"Wio-Action: deliver\n"
+        f"Wio-Stage: implementation\n"
+        f"{opening_items}\n  AC-1, AC-2,  \n  AC-3, AC-4"
+    )
+
+    # When `read` and `check_shape` parse the message
+    reading = read(message, reader)
+    findings = check_shape(message, reader)
+
+    # Then continuations join cleanly, opening line metadata stays intact, and
+    # no lines are rejected or reported
+    assert reading.rejected == ()
+    assert findings == []
+    assert len(reading.records) == 1
+    work, _, _, items = reading.records[0].trailers
+    assert (work.value, work.number, work.text) == (
+        "a1b2c3, d4e5f6",
+        3,
+        opening_work,
+    )
+    assert (items.value, items.number, items.text) == (
+        "AC-1, AC-2, AC-3, AC-4",
+        7,
+        opening_items,
+    )
+
+
+@pytest.mark.parametrize("reader", ["scan", "git"])
+def test_indented_continuation_on_non_wio_trailer_keeps_record(
+    reader: Literal["scan", "git"],
+) -> None:
+    """AC-1: indented continuation on a non-`Wio-` trailer does not break parsing."""
+    # Given a record paragraph containing a wrapped `Signed-off-by` trailer
+    message = f"{R}\nSigned-off-by: Alice\n  <alice@example.com>"
+
+    # When `read` and `check_shape` parse the message
+    reading = read(message, reader)
+    findings = check_shape(message, reader)
+
+    # Then only the `Wio-` trailers appear in the record and nothing is flagged
+    assert reading.rejected == ()
+    assert findings == []
+    assert len(reading.records) == 1
+    assert [t.key for t in reading.records[0].trailers] == [
+        "Wio-Work",
+        "Wio-Action",
+        "Wio-Stage",
+    ]
+
+
+@pytest.mark.parametrize("reader", ["scan", "git"])
+def test_leading_indented_line_rejects_paragraph(
+    reader: Literal["scan", "git"],
+) -> None:
+    """AC-1: a leading indented line with no preceding trailer rejects the block."""
+    # Given a paragraph starting with an indented line followed by `Wio-` lines
+    message = f"  leading text\n{R}"
+
+    # When `read` and `check_shape` parse the message
+    reading = read(message, reader)
+    findings = check_shape(message, reader)
+
+    # Then the paragraph is rejected and every `Wio-` line is invisible
+    assert reading.records == ()
+    assert [t.number for t in reading.rejected] == [2, 3, 4]
+    assert [(f.kind, f.number) for f in findings] == [
+        ("invisible", 2),
+        ("invisible", 3),
+        ("invisible", 4),
+    ]
+
+
+def test_comment_line_with_indented_continuation_scan_vs_git() -> None:
+    """AC-1: `#` comments are ignored under `scan` and reject under `git`."""
+    # Given a record with a `#` comment between a trailer and its continuation
+    message = f"{R}\nWio-Items: AC-1,\n# comment\n  AC-2"
+
+    # When `read` parses under `scan` and under `git`
+    scan_reading = read(message, "scan")
+    git_reading = read(message, "git")
+
+    # Then `scan` unfolds cleanly while `git` rejects every `Wio-` line
+    assert scan_reading.rejected == ()
+    assert scan_reading.records[0].trailers[-1].value == "AC-1, AC-2"
+    assert git_reading.records == ()
+    assert [t.number for t in git_reading.rejected] == [1, 2, 3, 4]
+
+
+def test_unindented_comma_continuations_unfold_under_scan() -> None:
+    """AC-2: multi-line unindented comma wraps unfold cleanly under `scan`."""
+    # Given a record with multi-line unindented comma-terminated `Wio-` trailers
+    work_open = "Wio-Work: a1b2c3, b2c3d4,"
+    items_open = "Wio-Items: AC-1, AC-2,"
+    message = (
+        f"{work_open}\nc3d4e5, d4e5f6,\ne5f6a7\n"
+        "Wio-Action: deliver\n"
+        "Wio-Stage: implementation\n"
+        f"{items_open}\n  AC-3, AC-4,  \nAC-5"
+    )
+
+    # When `read` and `check_shape` parse under `scan`
+    reading = read(message, "scan")
+    findings = check_shape(message, "scan")
+
+    # Then values unfold with single spaces and keep opening line metadata
+    assert reading.rejected == ()
+    assert findings == []
+    work, _, _, items = reading.records[0].trailers
+    assert (work.value, work.number, work.text) == (
+        "a1b2c3, b2c3d4, c3d4e5, d4e5f6, e5f6a7",
+        1,
+        work_open,
+    )
+    assert (items.value, items.number, items.text) == (
+        "AC-1, AC-2, AC-3, AC-4, AC-5",
+        6,
+        items_open,
+    )
+
+
+def test_unindented_comma_continuations_are_rejected_under_git() -> None:
+    """AC-2: unindented comma wraps remain invisible under `git`."""
+    # Given a record whose `Wio-Items` wraps at column 0 after a comma
+    message = f"{R}\nWio-Items: AC-1, AC-2,\nAC-3, AC-4"
+
+    # When `read` and `check_shape` parse under `git`
+    reading = read(message, "git")
+    findings = check_shape(message, "git")
+
+    # Then no record is taken and every `Wio-` line is reported as invisible
+    assert reading.records == ()
+    assert [t.number for t in reading.rejected] == [1, 2, 3, 4]
+    assert [f.kind for f in findings] == ["invisible"] * 4
+
+
+def test_key_value_line_after_trailing_comma_starts_new_trailer() -> None:
+    """AC-2: a `Key: value` line after a comma is not absorbed as a continuation."""
+    # Given `Wio-Items: AC-1,` followed by `Wio-Stage: build`
+    message = (
+        "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Items: AC-1,\nWio-Stage: build"
+    )
+
+    # When `read` and `check_shape` parse under `scan`
+    reading = read(message, "scan")
+    findings = check_shape(message, "scan")
+
+    # Then `Wio-Stage` is its own trailer and `Wio-Items` is malformed on line 3
+    assert [t.key for t in reading.records[0].trailers] == [
+        "Wio-Work",
+        "Wio-Action",
+        "Wio-Items",
+        "Wio-Stage",
+    ]
+    assert [(f.kind, f.key, f.number) for f in findings] == [
+        ("malformed", "Wio-Items", 3)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_numbers"),
+    [
+        (f"{R}\nFixes the login bug", [1, 2, 3]),
+        (f"Signed-off-by: Alice,\nBob\n{R}", [3, 4, 5]),
+    ],
+    ids=["non-comma-wio", "comma-non-wio"],
+)
+def test_unindented_lines_not_absorbed_without_comma_wio(
+    message: str,
+    expected_numbers: list[int],
+) -> None:
+    """AC-2: non-comma `Wio-` and comma non-`Wio-` lines reject unindented prose."""
+    # Given a paragraph where an unindented non-trailer line cannot continue
+    # When `read` and `check_shape` parse under `scan`
+    reading = read(message, "scan")
+    findings = check_shape(message, "scan")
+
+    # Then the paragraph is rejected and every `Wio-` line is invisible
+    assert reading.records == ()
+    assert [t.number for t in reading.rejected] == expected_numbers
+    assert [f.kind for f in findings] == ["invisible"] * len(expected_numbers)
+
+
+@pytest.mark.parametrize(
+    ("message", "key", "line", "number"),
+    [
+        (
+            "Wio-Work: a1b2c3,\na1b2c3\nWio-Action: deliver\nWio-Stage: build",
+            "Wio-Work",
+            "Wio-Work: a1b2c3,",
+            1,
+        ),
+        (
+            f"{R}\nWio-Items: AC-1,\nAC-2,AC-3",
+            "Wio-Items",
+            "Wio-Items: AC-1,",
+            4,
+        ),
+        (
+            f"{R}\nWio-Items: AC-1,\nAC 2",
+            "Wio-Items",
+            "Wio-Items: AC-1,",
+            4,
+        ),
+    ],
+    ids=["repeated-work", "missing-space", "space-in-item"],
+)
+def test_malformed_unfolded_value_reports_at_opening_line(
+    message: str,
+    key: str,
+    line: str,
+    number: int,
+) -> None:
+    """AC-2: malformed unfolded values report at the trailer's opening line."""
+    # Given a wrapped `Wio-` trailer whose unfolded value breaks grammar
+    # When `check_shape` parses under `scan`
+    findings = check_shape(message, "scan")
+
+    # Then one `malformed` finding points to the opening line and text
+    assert [(f.kind, f.key, f.line, f.number) for f in findings] == [
+        ("malformed", key, line, number)
+    ]

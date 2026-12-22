@@ -51,8 +51,31 @@ skeletons and edit metadata blocks with `tomlkit` without disturbing the body.
 
 ## The records of a message
 
-[`records.py`](records.py) implements both the `scan` and `git` trailer readers
-and the record renderer.
+[`records.py`](records.py) implements the `scan` and `git` trailer readers and
+`check_shape`; [`rendering.py`](rendering.py) implements `render`, which always
+emits single unwrapped `Key: value` lines (never wrapping output). See
+[docs/concepts.md](../../../docs/concepts.md#reading-records) for the message
+format and reader model, and
+[record unit tests](../../../tests/unit/formats/test_records.py) for edge
+cases.
+
+- **Continuation unfolding.** Inside candidate record paragraphs, both `scan`
+  and `git` unfold RFC 822 space- or tab-indented continuation lines for any
+  preceding trailer (matching `git interpret-trailers`). `scan` also unfolds
+  unindented non-trailer lines after a comma-terminated `Wio-*` trailer so
+  GitHub's 72-column squash-merge wrapping stays readable; `git` rejects
+  unindented continuations.
+- **Boundaries and diagnostics.** A subsequent `Key: value` line always starts a
+  new trailer, non-`Wio-` trailers and non-comma-terminated `Wio-*` lines never
+  absorb unindented lines, and a leading indented line with no preceding trailer
+  rejects the paragraph. Continuations strip leading and trailing spaces/tabs,
+  join with a single space (or directly when the opening value is empty), and
+  keep the opening trailer's line number and raw line text so diagnostics point
+  at the opening line.
+- **Shared paragraph parser.** `read_paragraph` exposes the single-paragraph
+  unfolding rule so [`wio.trailers.fold`](../trailers/README.md) recognizes
+  wrapped trailing record paragraphs using the same `scan` rules without
+  duplicating parsing logic.
 
 ## The hash of a rule file
 

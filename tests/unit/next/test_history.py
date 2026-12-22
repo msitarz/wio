@@ -249,3 +249,35 @@ def test_revert_referencing_absent_sha_is_ignored() -> None:
     assert records == (
         EffectiveRecord("a" * 40, "aaa111", "deliver", "architecture", None, None),
     )
+
+
+def test_effective_records_unfold_wrapped_squash_commit_under_scan() -> None:
+    """AC-3: wrapped `Wio-Work` and `Wio-Items` emit every listed Work id."""
+    # Given a squash commit whose `Wio-Work` and `Wio-Items` wrap at column 0
+    c1 = Commit(
+        "c" * 40,
+        "feat: wrap (#1)\n\n"
+        "Wio-Work: aaa111, bbb222,\nccc333\n"
+        "Wio-Action: deliver\n"
+        "Wio-Stage: implementation\n"
+        "Wio-Items: AC-1, AC-2,\nAC-3, AC-4\n"
+        "Wio-Result: pass\n"
+        "Wio-Judge: agent",
+    )
+    history = _FakeHistory(commits=(c1,))
+
+    # When effective records are read under `scan`
+    records = read_effective_records(history, "scan")
+
+    # Then one EffectiveRecord is emitted for every listed Work id
+    assert records == (
+        EffectiveRecord(
+            "c" * 40, "aaa111", "deliver", "implementation", "pass", "agent"
+        ),
+        EffectiveRecord(
+            "c" * 40, "bbb222", "deliver", "implementation", "pass", "agent"
+        ),
+        EffectiveRecord(
+            "c" * 40, "ccc333", "deliver", "implementation", "pass", "agent"
+        ),
+    )

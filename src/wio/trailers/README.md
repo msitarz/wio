@@ -14,6 +14,15 @@ and the `Wio-*` record format live in
   is checked), unknown names, or hidden `Wio-` lines. Plain `check` only
   enforces shape and warns on names absent from the current config so old
   commits stay valid.
+- **Unfolded reads, unwrapped writes.** `check`, `fold`, and downstream
+  consumers receive unfolded continuation values from
+  [`wio.formats.records`](../formats/README.md#the-records-of-a-message) without
+  separate unfolding logic. `wio trailers` and `fold block` emit single
+  unwrapped lines via [`wio.formats.rendering`](../formats/rendering.py), while
+  `fold body` ([`fold.py`](fold.py)) recognizes wrapped trailing record
+  paragraphs under `scan` continuation rules (`read_paragraph` with
+  `unindented_comma=True`) so re-folding strips and replaces them without
+  disturbing prose.
 - **Gate reviews in one step.** Passing `--result` on a gate stage validates
   the result against `gates.results`, finds the reviewed commit by walking back
   past pure gate commits, emits `Wio-Judge` (`agent` by default), and appends a

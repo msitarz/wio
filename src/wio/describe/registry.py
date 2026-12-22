@@ -707,7 +707,14 @@ _COMMANDS: dict[str, CommandDescription] = {
             (
                 "fold block <range> prints folded paragraphs; fold body "
                 "<range> reads a pull request body on stdin and appends the "
-                "folded block."
+                "folded block (stripping trailing record paragraphs, including "
+                "wrapped ones under `scan` rules)."
+            ),
+            (
+                "The `scan` reader unfolds both indented RFC 822 continuations "
+                "and unindented continuations after comma-terminated `Wio-*` "
+                "lines; the `git` reader unfolds only indented continuations. "
+                "`wio trailers` emits single unwrapped lines."
             ),
             (
                 "`--items` takes comma-separated ids with optional whitespace "
