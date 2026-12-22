@@ -50,6 +50,7 @@ class FoldedRecord:
         items: The item ids, in the order of their first appearance.
         result: The latest result of the stage, or `None` for a stage with none.
         judge: The latest judge, or `None` for a record that has none.
+        pipeline: Ordered stage names from `Wio-Pipeline`, or `None` when absent.
     """
 
     works: tuple[str, ...]
@@ -58,6 +59,7 @@ class FoldedRecord:
     items: tuple[str, ...]
     result: str | None
     judge: str | None
+    pipeline: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)

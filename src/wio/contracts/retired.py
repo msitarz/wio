@@ -15,11 +15,11 @@ from wio.models.retired import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping, Sequence
+    from collections.abc import Iterator, Sequence
     from pathlib import Path
 
     from wio.contracts.actions import ResolvedAction
-    from wio.models.config import Action, Config, Pipeline
+    from wio.models.config import Action, Config
 
 
 def _dependency_targets(action: Action) -> Iterator[str]:
@@ -51,39 +51,6 @@ def required_dependency_actions(
         for target in _dependency_targets(action)
     )
     return tuple(dict.fromkeys(actions))
-
-
-def _expand_pipeline(pipeline: Pipeline, config: Config) -> tuple[str, ...] | None:
-    """Expand a preset name or stage tuple into a non-empty stage tuple."""
-    stages = (
-        config.stage_presets.get(pipeline) if isinstance(pipeline, str) else pipeline
-    )
-    return stages or None
-
-
-def candidate_pipelines(
-    action: str,
-    config: Config,
-    templates: Sequence[Mapping[str, Pipeline] | None],
-) -> tuple[tuple[str, ...], ...]:
-    """Collect distinct resolved stage tuples for `action` across current sources.
-
-    Args:
-        action: The required dependency action name.
-        config: Loaded project configuration.
-        templates: `[actions]` mappings from the project's current valid
-            templates (`None` entries are skipped).
-
-    Returns:
-        Distinct non-empty candidate stage tuples for `action`.
-    """
-    sources = [*(t for t in templates if t is not None), config.works.defaults.actions]
-    found = (
-        _expand_pipeline(mapping[action], config)
-        for mapping in sources
-        if action in mapping
-    )
-    return tuple(dict.fromkeys(stages for stages in found if stages is not None))
 
 
 def retired_dependency_diagnostic(

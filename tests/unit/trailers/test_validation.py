@@ -448,3 +448,93 @@ def test_a_none_record_and_a_record_without_a_result_field_hold() -> None:
 
     # Then neither has a diagnostic
     assert (none, plain) == ([], [])
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_validate_record_rejects_missing_mismatched_and_reordered_pipeline() -> None:
+    """AC-3: commit-time validation requires exact `Wio-Pipeline` presence and order."""
+    # Given `k3m9xq` whose resolved `deliver` pipeline is architecture, review
+    missing = _fields()
+    mismatched = [
+        Field("Wio-Work", "k3m9xq", 3),
+        Field("Wio-Action", "deliver", 4),
+        Field("Wio-Pipeline", "architecture", 5),
+        Field("Wio-Stage", "architecture", 6),
+    ]
+    reordered = [
+        Field("Wio-Work", "k3m9xq", 3),
+        Field("Wio-Action", "deliver", 4),
+        Field("Wio-Pipeline", "architecture-review, architecture", 5),
+        Field("Wio-Stage", "architecture", 6),
+    ]
+
+    # When `validate_record` checks missing, mismatched, and reordered pipelines
+    missing_found = _run(missing)
+    mismatched_found = _run(mismatched)
+    reordered_found = _run(reordered)
+
+    # Then missing points at line 3 and mismatched/reordered point at line 5
+    assert _summary(missing_found) == [("error", "3")]
+    assert _summary(mismatched_found) == [("error", "5")]
+    assert _summary(reordered_found) == [("error", "5")]
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_validate_record_rejects_undeclared_stage_in_wio_pipeline() -> None:
+    """AC-3: undeclared stage names in `Wio-Pipeline` fail commit-time validation."""
+    # Given a record whose `Wio-Pipeline` names undeclared stage `ghost-stage`
+    fields = [
+        Field("Wio-Work", "k3m9xq", 3),
+        Field("Wio-Action", "deliver", 4),
+        Field("Wio-Pipeline", "architecture, ghost-stage", 5),
+        Field("Wio-Stage", "architecture", 6),
+    ]
+
+    # When `validate_record` checks the record
+    found = _run(fields)
+
+    # Then an error diagnostic identifies `ghost-stage` at line 5
+    assert any(
+        d.severity == "error" and d.where == "5" and "ghost-stage" in d.message
+        for d in found
+    )
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_validate_record_accepts_retirement_commit_matching_head_pipeline() -> None:
+    """AC-3: retirement commit passes when `Wio-Pipeline` matches `HEAD` fallback."""
+    # Given `d4e5f6` (resolved via `HEAD` fallback) with matching `Wio-Pipeline`
+    fields = [
+        Field("Wio-Work", "d4e5f6", 3),
+        Field("Wio-Action", "deliver", 4),
+        Field("Wio-Pipeline", "architecture", 5),
+        Field("Wio-Stage", "architecture", 6),
+    ]
+
+    # When `validate_record` validates the retirement record
+    found = _run(fields)
+
+    # Then no diagnostics are emitted
+    assert found == []
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_validate_names_tolerates_omitted_pipeline_and_flags_unknown_stage() -> None:
+    """AC-3: post-hoc name check allows omitted `Wio-Pipeline` and flags unknown."""
+    # Given one record omitting `Wio-Pipeline` and another naming `ghost-stage`
+    omitted = _fields()
+    unknown = [
+        Field("Wio-Work", "k3m9xq", 3),
+        Field("Wio-Action", "deliver", 4),
+        Field("Wio-Pipeline", "architecture, ghost-stage", 5),
+        Field("Wio-Stage", "architecture", 6),
+    ]
+
+    # When `validate_names` runs on both records
+    omitted_found = validate_names(omitted, CONFIG)
+    unknown_found = validate_names(unknown, CONFIG)
+
+    # Then omission produces no diagnostic and unknown stage reports one diagnostic
+    assert omitted_found == []
+    assert len(unknown_found) == 1
+    assert "ghost-stage" in unknown_found[0].message

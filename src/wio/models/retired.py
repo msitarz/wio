@@ -8,9 +8,10 @@ from dataclasses import dataclass
 class Satisfied:
     """The retired Work satisfied the required action with non-empty evidence.
 
-    At `HEAD`, at least one current candidate pipeline completed with non-empty
-    effective stage records (bypassing unconfirmed or agent-passed human gates).
-    When the action configures `completion_ref`, the same `(commit, position)`
+    At `HEAD`, the exact pipeline recorded in `Wio-Pipeline` on the latest
+    fresh record of `(work_id, action)` completed with non-empty effective
+    stage records (bypassing unconfirmed or agent-passed human gates). When
+    the action configures `completion_ref`, the same `(commit, position)`
     evidence also landed on that ref.
     """
 
@@ -26,12 +27,12 @@ class NoRecords:
 
 @dataclass(frozen=True)
 class Unsatisfied:
-    """`HEAD` holds non-reverted records that satisfy no current pipeline.
+    """`HEAD` holds non-reverted records that do not satisfy the recorded pipeline.
 
     Covers partial deliveries, invalidated runs, explicit non-`pass` gate
     records, unpassed agent-judged gates, zero-record human-gate-only
-    completions, and records written under an older action name or superseded
-    pipeline.
+    completions, missing `Wio-Pipeline`, stages absent from `config.stages`,
+    and records written under an older action name.
     """
 
 

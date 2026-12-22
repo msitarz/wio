@@ -4,6 +4,8 @@
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+import pytest
+
 from wio.models.commits import Commit
 from wio.next.history import EffectiveRecord, read_effective_records
 
@@ -280,4 +282,42 @@ def test_effective_records_unfold_wrapped_squash_commit_under_scan() -> None:
         EffectiveRecord(
             "c" * 40, "ccc333", "deliver", "implementation", "pass", "agent"
         ),
+    )
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_parses_wio_pipeline_and_skips_malformed_pipeline_records() -> None:
+    """AC-5: parses valid `Wio-Pipeline`, defaults absent to `None`, skips bad."""
+    # Given commits with valid, omitted, and malformed `Wio-Pipeline` records
+    valid = Commit(
+        "1" * 40,
+        "feat: v\n\nWio-Work: aaa111\nWio-Action: deliver\n"
+        "Wio-Pipeline: build, review, confirm\nWio-Stage: build",
+    )
+    omitted = Commit(
+        "2" * 40,
+        "feat: o\n\nWio-Work: bbb222\nWio-Action: deliver\nWio-Stage: build",
+    )
+    malformed = Commit(
+        "3" * 40,
+        "feat: m\n\nWio-Work: ccc333\nWio-Action: deliver\n"
+        "Wio-Pipeline: build,review\nWio-Stage: build",
+    )
+    history = _FakeHistory(commits=(malformed, omitted, valid))
+
+    # When effective records are read
+    records = read_effective_records(history, "scan")
+
+    # Then valid carries the tuple, omitted carries `None`, and malformed is skipped
+    assert records == (
+        EffectiveRecord(
+            "1" * 40,
+            "aaa111",
+            "deliver",
+            "build",
+            None,
+            None,
+            pipeline=("build", "review", "confirm"),
+        ),
+        EffectiveRecord("2" * 40, "bbb222", "deliver", "build", None, None),
     )

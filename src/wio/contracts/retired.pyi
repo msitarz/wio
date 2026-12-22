@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pure helpers for validating absent `depends_on` ids against retired history."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 
 from wio.contracts.actions import ResolvedAction
-from wio.models.config import Config, Pipeline
+from wio.models.config import Config
 from wio.models.diagnostics import Diagnostic
 from wio.models.retired import RetiredOutcome
 
@@ -33,32 +33,6 @@ def required_dependency_actions(
     """
     ...
 
-def candidate_pipelines(
-    action: str,
-    config: Config,
-    templates: Sequence[Mapping[str, Pipeline] | None],
-) -> tuple[tuple[str, ...], ...]:
-    """Collect distinct resolved stage tuples for `action` across current sources.
-
-    Guarantees:
-        - Gathers pipelines declared for `action` in each non-`None` template
-          mapping in `templates` and in `config.works.defaults.actions`.
-        - Expands stage preset names through `config.stage_presets`, skipping
-          unknown presets and empty stage tuples.
-        - Returns distinct non-empty stage tuples in first-seen order.
-        - Pure, deterministic, and never raises.
-
-    Args:
-        action: The required dependency action name.
-        config: Loaded project configuration.
-        templates: `[actions]` mappings from the project's current valid
-            templates (`None` entries are skipped).
-
-    Returns:
-        Distinct non-empty candidate stage tuples for `action`.
-    """
-    ...
-
 def retired_dependency_diagnostic(
     work_path: Path,
     dependency_id: str,
@@ -73,9 +47,9 @@ def retired_dependency_diagnostic(
           other `RetiredOutcome` variant:
           - `NoRecords()`: preserves ``The dependency `<id>` is not a Work``.
           - `Unsatisfied()`: states that `<id>`'s history records do not
-            satisfy `<action>` under current pipelines and suggests removing
-            `<id>` from `depends_on` if it was delivered under an older
-            workflow.
+            satisfy `<action>` under its recorded pipeline (never referring
+            to "current pipelines") and suggests removing `<id>` from
+            `depends_on` if it was delivered under an older workflow.
           - `AwaitingRef(ref)`: names `<id>`, `<action>`, and `<ref>`.
           - `RefUnavailable(ref)`: identifies `<id>`, `<action>`, and the
             unavailable `<ref>`.

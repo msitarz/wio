@@ -20,9 +20,10 @@ from tests.unit.fakes import FakeFirstParents, FakeRules, FakeStdio, RecordingSi
 from tests.unit.trailers.test_validation import CONFIG, FakeContracts
 from wio.errors import ConfigurationError
 from wio.models.commits import Commit
+from wio.models.reviews import Accepted
 from wio.trailers import Services
 from wio.trailers.errors import TrailersError
-from wio.trailers.write import configure_write, run_write
+from wio.trailers.write import TrailersReviewChecker, configure_write, run_write
 
 if TYPE_CHECKING:
     from wio.io.ports import FileSystem, History
@@ -357,3 +358,67 @@ def test_a_config_that_cannot_be_read_is_a_usage_error() -> None:
     # Then the error propagates, which `wio.cli` turns into exit 2
     with pytest.raises(ConfigurationError):
         _run(R, settings)
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_write_emits_resolved_wio_pipeline_for_plain_and_gate_stages() -> None:
+    """AC-2: `wio trailers` emits `Wio-Pipeline` immediately after `Wio-Action`."""
+    # Given active Work `k3m9xq` whose `deliver` pipeline is architecture + review
+    # When plain and gate records are generated without any pipeline CLI flag
+    plain_code, plain_out, plain_err = _run(R)
+    gate_code, gate_out, gate_err = _run([*GATE, "--result", "pass"])
+
+    # Then both outputs include `Wio-Pipeline` right after `Wio-Action` and exit 0
+    assert (plain_code, plain_err) == (0, "")
+    assert plain_out == (
+        "Wio-Work: k3m9xq\n"
+        "Wio-Action: deliver\n"
+        "Wio-Pipeline: architecture, architecture-review\n"
+        "Wio-Stage: architecture\n"
+    )
+    assert (gate_code, gate_err) == (0, "")
+    assert gate_out == (
+        "Wio-Work: k3m9xq\n"
+        "Wio-Action: deliver\n"
+        "Wio-Pipeline: architecture, architecture-review\n"
+        "Wio-Stage: architecture-review\n"
+        "Wio-Result: pass\n"
+        "Wio-Judge: agent\n"
+    )
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_write_omits_wio_pipeline_when_work_lacks_action() -> None:
+    """AC-2: omits `Wio-Pipeline` and warns when the Work does not declare action."""
+    # Given active Work `k3m9xq` lacking action `define` while config declares it
+    # When `wio trailers k3m9xq define architecture` runs
+    code, out, err = _run(["k3m9xq", "define", "architecture"])
+
+    # Then stderr emits the missing-action warning, stdout omits `Wio-Pipeline`
+    assert code == 0
+    assert "warning: Wio-Action:" in err
+    assert "Wio-Pipeline:" not in out
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_review_checker_attaches_wio_pipeline_internally() -> None:
+    """AC-2: `TrailersReviewChecker.check` succeeds without a pipeline parameter."""
+    # Given a review checker for active Work `k3m9xq` and gate `architecture-review`
+    services = Services(
+        FakeSettings(),
+        FakeContracts(),
+        cast("History", FakeFirstParents((_WORK_COMMIT,))),
+        FakeContracts(),
+        _NO_FILES,
+        FakeRules(),
+        RecordingSink(),
+    )
+    checker = TrailersReviewChecker(services)
+
+    # When `TrailersReviewChecker.check` validates a valid gate review
+    decision = checker.check(
+        "k3m9xq", "deliver", "architecture-review", "pass", "agent", ()
+    )
+
+    # Then it returns `Accepted` without failing on missing `Wio-Pipeline`
+    assert isinstance(decision, Accepted)

@@ -509,3 +509,89 @@ def test_mismatched_workflow_history_guides_removing_stale_dependency(wio: Wio) 
         "deliver",
         "remove `aaa111` from `depends_on`",
     )
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_per_contract_action_override_passes_via_recorded_pipeline(wio: Wio) -> None:
+    """AC-5: per-contract `[actions]` override passes without matching any template."""
+    # Given templates requiring `build, review, confirm` and retired `aaa111`
+    # recorded with `Wio-Pipeline: build, confirm`
+    _setup_repo(wio)
+    _commit_records(
+        wio,
+        "feat: deliver aaa111",
+        "Wio-Work: aaa111\nWio-Action: deliver\n"
+        "Wio-Pipeline: build, confirm\nWio-Stage: build",
+    )
+    _add_dependent_b(wio)
+
+    # When `wio contracts check` runs
+    output = wio.run(["contracts", "check"])
+
+    # Then it exits 0 with `The contracts pass.`
+    assert _passed(output)
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_premature_retirement_fails_despite_lighter_template(wio: Wio) -> None:
+    """AC-5: partial records under a fuller `Wio-Pipeline` fail despite light tpl."""
+    # Given a config with both 5-stage and 3-stage templates and `aaa111` partial
+    # records carrying the 5-stage `Wio-Pipeline`
+    config = (
+        _BASE_CONFIG
+        + b"\n[stages.docs]\ngoal = 'Docs'\n\n"
+        + b"[stages.docs-review]\ngate = true\ngoal = 'Docs review'\n"
+    )
+    _setup_repo(wio, config)
+    full = "build, review, docs, docs-review, confirm"
+    _commit_records(
+        wio,
+        "feat: partial aaa111",
+        f"Wio-Work: aaa111\nWio-Action: deliver\n"
+        f"Wio-Pipeline: {full}\nWio-Stage: build",
+        f"Wio-Work: aaa111\nWio-Action: deliver\nWio-Pipeline: {full}\n"
+        "Wio-Stage: review\nWio-Result: pass\nWio-Judge: agent",
+    )
+    _add_dependent_b(wio)
+
+    # When `wio contracts check` runs
+    output = wio.run(["contracts", "check"])
+
+    # Then it fails on `bbb222` for `aaa111` and `deliver` mentioning recorded pipeline
+    assert _failed_with(output, _WORK_B_PATH, "aaa111", "deliver", "recorded pipeline")
+    assert "current pipelines" not in output.stdout
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_redelivery_after_invalidation_uses_latest_fresh_recorded_pipeline(
+    wio: Wio,
+) -> None:
+    """AC-5: pipeline updated after `invalidated_by` resolves from fresh run."""
+    # Given `aaa111` delivered under 3 stages, amended, then re-delivered under 2
+    _setup_repo(wio)
+    _commit_records(
+        wio,
+        "feat: first deliver",
+        "Wio-Work: aaa111\nWio-Action: deliver\n"
+        "Wio-Pipeline: build, review, confirm\nWio-Stage: build",
+    )
+    _commit_records(
+        wio,
+        "docs: amend",
+        "Wio-Work: aaa111\nWio-Action: amend\nWio-Pipeline: build\nWio-Stage: build",
+        file_content=b"amended\n",
+    )
+    _commit_records(
+        wio,
+        "feat: redeliver",
+        "Wio-Work: aaa111\nWio-Action: deliver\n"
+        "Wio-Pipeline: build, confirm\nWio-Stage: build",
+        file_content=b"redelivered\n",
+    )
+    _add_dependent_b(wio)
+
+    # When `wio contracts check` runs
+    output = wio.run(["contracts", "check"])
+
+    # Then it resolves `("build", "confirm")` from the fresh run and passes
+    assert _passed(output)

@@ -33,6 +33,7 @@ class EffectiveRecord:
         result: The gate result when present, or `None`.
         judge: The gate judge (`"human"` or `"agent"`) when present, or `None`.
         position: Zero-based index of the parsed record within `commit`.
+        pipeline: Ordered stage names from `Wio-Pipeline`, or `None` when absent.
     """
 
     commit: str
@@ -42,6 +43,7 @@ class EffectiveRecord:
     result: str | None
     judge: str | None
     position: int = 0
+    pipeline: tuple[str, ...] | None = None
 
 
 def effective_records_from_commits(

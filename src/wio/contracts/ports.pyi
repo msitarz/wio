@@ -2,11 +2,10 @@
 """The ports that `wio.contracts` consumes besides the shared ones.
 
 The component that satisfies each is wired in by `wio.cli`; `wio.contracts`
-never imports it. Provisional: `find`, `is_rejected`, `valid_templates`, and
+never imports it. Provisional: `find`, `is_rejected`, and
 `RetiredDeliveryChecker.check_action` are required as written.
 """
 
-from collections.abc import Sequence
 from typing import Protocol
 
 from wio.models.config import Config
@@ -49,19 +48,6 @@ class TemplateCatalog(Protocol):
         """
         ...
 
-    def valid_templates(self) -> tuple[Template, ...]:
-        """List every valid template of the project.
-
-        Returns:
-            Every template that discovery built and `wio templates check` does
-            not reject with an error, in discovery order. Empty when the
-            templates directory has no valid templates or is refused.
-
-        Raises:
-            ConfigurationError: The config cannot be loaded.
-        """
-        ...
-
 class RetiredDeliveryChecker(Protocol):
     """Verify whether a retired Work completed a required action in git history.
 
@@ -73,40 +59,41 @@ class RetiredDeliveryChecker(Protocol):
         self,
         work_id: str,
         action: str,
-        pipelines: Sequence[tuple[str, ...]],
         config: Config,
     ) -> RetiredOutcome:
-        """Evaluate whether `work_id` completed `action` under any candidate pipeline.
+        """Evaluate whether `work_id` completed `action` under its recorded pipeline.
 
         Guarantees:
             - Read-only: never writes to the working tree, git repository, or
               event log.
             - Resolves `HEAD` and each distinct `completion_ref` at most once
-              per checker instance (single-snapshot per invocation).
-            - Returns `NoRecords()` when `HEAD` has no non-reverted `Wio-*`
-              records for `work_id` (including an unborn `HEAD`).
-            - Evaluates each candidate pipeline with human-gate bypass enabled
+              per checker instance (single-snapshot per invocation), with zero
+              `History.list_files` or `History.show` calls.
+            - Returns `NoRecords()` when `HEAD` has no non-reverted effective
+              `Wio-*` records for `work_id` (including an unborn `HEAD`).
+            - Resolves the exact pipeline solely from `Wio-Pipeline` on the
+              latest fresh (post-`invalidated_by` cutoff) effective record of
+              `(work_id, action)`, with no candidate-template fallback.
+            - Returns `Unsatisfied()` when no fresh record for `(work_id,
+              action)` exists, when its recorded `Wio-Pipeline` is missing, or
+              when any stage in its recorded pipeline is absent from
+              `config.stages`.
+            - Evaluates that exact pipeline with human-gate bypass enabled
               regardless of `WIO_AUTO`, while enforcing agent-judged gates,
               explicit non-`pass` gate records, standard git revert dropping,
-              and `invalidated_by` cutoffs.
-            - Requires non-empty consumed stage record evidence (zero-record
-              completion of a human-gate-only pipeline never satisfies).
+              `invalidated_by` cutoffs, and non-empty consumed stage evidence.
             - When `config.actions[action].completion_ref` is configured,
-              returns `Satisfied()` if at least one candidate pipeline produces
-              `landed` under `evaluate_action_completion` semantics; otherwise
-              returns `AwaitingRef(ref)` if any candidate completed at `HEAD`
-              against a readable ref without matching landed evidence,
-              `RefUnavailable(ref)` if any candidate completed at `HEAD` and
-              `ref` is absent or unreadable, or `Unsatisfied()` if no candidate
-              completed at `HEAD`.
+              returns `Satisfied()` on `landed`, `AwaitingRef(ref)` when
+              complete at `HEAD` against a readable ref without matching
+              landed `(commit, position)` evidence, `RefUnavailable(ref)` when
+              complete at `HEAD` and `ref` is absent or unreadable, or
+              `Unsatisfied()` when incomplete at `HEAD`.
             - When `completion_ref` is omitted, evaluates `HEAD` only without
               resolving any other ref.
 
         Args:
             work_id: The absent `depends_on` Work id to verify.
             action: The required dependency action name.
-            pipelines: Candidate resolved stage tuples from current valid
-                templates and `[works.defaults.actions]`.
             config: Loaded project configuration.
 
         Returns:

@@ -969,3 +969,62 @@ def test_a_work_with_a_wrong_template_is_not_checked_by_its_own_headings() -> No
 
     # Then there is the error of discovery and nothing about the body
     assert [m for _, _, m in found] == ["`template` must be a string"]
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_check_works_checks_multiple_retired_deps_with_single_head_and_ref_read() -> (
+    None
+):
+    """Constraint: `check_works` reads `HEAD` and each ref at most once."""
+    # Given two active Works depending on three retired Works under a completion ref
+    from tests.unit.next.test_retired import _FakeHistory
+    from wio.models.commits import Commit
+    from wio.next.retired import RetiredDeliveryChecker
+
+    ref = "refs/remotes/origin/main"
+    sha = "a" * 40
+    msg = "\n\n".join(
+        [
+            "feat: retire three",
+            *(
+                f"Wio-Work: {wid}\nWio-Action: deliver\n"
+                "Wio-Pipeline: build\nWio-Stage: build"
+                for wid in ("aaa111", "bbb222", "ccc333")
+            ),
+        ]
+    )
+    commit = Commit(sha, msg)
+    history = _FakeHistory(
+        by_revision={"HEAD": [commit], sha: [commit]}, refs={ref: sha}
+    )
+    config = Config(
+        works=Works(defaults=Defaults(actions=freeze({"deliver": ("build",)}))),
+        actions=freeze(
+            {
+                "deliver": Action(
+                    "deliver", after=("@dependencies:deliver",), completion_ref=ref
+                )
+            }
+        ),
+        stages=freeze({"build": Stage(goal="build")}),
+    )
+    files = MemoryFileSystem(
+        {
+            ROOT / BASE / "d/README.md": _marked(
+                "ddd444", 'depends_on = ["aaa111", "bbb222"]\n'
+            ),
+            ROOT / BASE / "e/README.md": _marked("eee555", 'depends_on = ["ccc333"]\n'),
+        }
+    )
+
+    # When `check_works` validates all Works with a recording `History` fake
+    found = check_works(
+        ROOT, config, files, _Catalog(), retired=RetiredDeliveryChecker(history)
+    )
+
+    # Then checks pass with one `HEAD` walk, one `ref` lookup, and no tree/show calls
+    assert found == ()
+    assert history.first_parent_calls.count("HEAD") == 1
+    assert history.rev_parse_calls == [ref]
+    assert history.list_files_calls == []
+    assert history.show_calls == []

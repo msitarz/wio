@@ -9,7 +9,6 @@ from wio.contracts.body import BodyChecker
 from wio.contracts.discovery import discover_works, wrong_optional_fields
 from wio.contracts.hierarchy import build_hierarchy
 from wio.contracts.retired import (
-    candidate_pipelines,
     required_dependency_actions,
     retired_dependency_diagnostic,
 )
@@ -84,7 +83,6 @@ def check_works(
         BodyChecker(root, files),
         retired,
         frozenset(work.id for work in found.works),
-        _CandidateCache(config, catalog, templates),
     )
     problems = [*discovery.diagnostics, *found.diagnostics]
     for work in found.works:
@@ -122,33 +120,6 @@ class _Templates:
         return self._read[template.name]
 
 
-class _CandidateCache:
-    """Candidate stage pipelines per required dependency action, cached once."""
-
-    def __init__(
-        self, config: Config, catalog: TemplateCatalog, templates: _Templates
-    ) -> None:
-        """Keep the sources used to build candidate pipelines lazily."""
-        self._config = config
-        self._catalog = catalog
-        self._templates = templates
-        self._template_actions: tuple[_ActionMap, ...] | None = None
-        self._by_action: dict[str, tuple[tuple[str, ...], ...]] = {}
-
-    def for_action(self, action: str) -> tuple[tuple[str, ...], ...]:
-        """Return candidate resolved stage tuples for `action`, cached per run."""
-        if action not in self._by_action:
-            if self._template_actions is None:
-                self._template_actions = tuple(
-                    self._templates.actions(template)
-                    for template in self._catalog.valid_templates()
-                )
-            self._by_action[action] = candidate_pipelines(
-                action, self._config, self._template_actions
-            )
-        return self._by_action[action]
-
-
 @dataclass(frozen=True)
 class _Run:
     """What every check of one run reads from."""
@@ -162,7 +133,6 @@ class _Run:
     bodies: BodyChecker
     retired: RetiredDeliveryChecker | None
     known_ids: frozenset[str]
-    candidates: _CandidateCache
 
 
 def _check_work(work: Work, run: _Run) -> list[Diagnostic]:
@@ -369,8 +339,7 @@ def _check_retired_dependency(
     """Check one absent dependency id against every required dependency action."""
     problems: list[Diagnostic] = []
     for action in required:
-        pipelines = run.candidates.for_action(action)
-        outcome = retired.check_action(dependency_id, action, pipelines, run.config)
+        outcome = retired.check_action(dependency_id, action, run.config)
         diagnostic = retired_dependency_diagnostic(
             work_path, dependency_id, action, outcome
         )

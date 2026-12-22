@@ -5,11 +5,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pytest
+
 from tests.unit.fakes import ROOT, MemoryFileSystem
 from wio.contracts.actions import ResolvedAction
 from wio.contracts.checking import check_works
 from wio.contracts.retired import (
-    candidate_pipelines,
     required_dependency_actions,
     retired_dependency_diagnostic,
 )
@@ -27,7 +28,7 @@ from wio.models.retired import (
 from wio.models.template import Template
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Mapping
 
 BASE = ".agents/wio/works"
 
@@ -67,19 +68,16 @@ class _FakeRetiredChecker:
     """Fake `RetiredDeliveryChecker` returning configured outcomes."""
 
     outcomes: Mapping[tuple[str, str], RetiredOutcome] = field(default_factory=dict)
-    calls: list[tuple[str, str, tuple[tuple[str, ...], ...]]] = field(
-        default_factory=list
-    )
+    calls: list[tuple[str, str]] = field(default_factory=list)
 
     def check_action(
         self,
         work_id: str,
         action: str,
-        pipelines: Sequence[tuple[str, ...]],
         config: Config,  # noqa: ARG002
     ) -> RetiredOutcome:
         """Record the call and return the configured outcome or `NoRecords()`."""
-        self.calls.append((work_id, action, tuple(pipelines)))
+        self.calls.append((work_id, action))
         return self.outcomes.get((work_id, action), NoRecords())
 
 
@@ -150,29 +148,6 @@ def test_required_dependency_actions_ignores_removed_and_same_work_refs() -> Non
     assert found == ("ship",)
 
 
-def test_candidate_pipelines_gathers_valid_templates_and_defaults() -> None:
-    """AC-1: collects distinct resolved stage tuples from templates and defaults."""
-    # Given valid template action maps and `[works.defaults.actions]` with presets
-    config = _config_with_actions(
-        {"ship": Action("ship")},
-        defaults={"ship": ("s1", "s3")},
-        presets={"leaf": ("s1", "s2")},
-    )
-    templates = (
-        None,
-        {"ship": "leaf"},
-        {"ship": ("s1", "s2")},
-        {"ship": ()},
-        {"ship": "unknown_preset"},
-    )
-
-    # When candidate pipelines are collected for a required action
-    found = candidate_pipelines("ship", config, templates)
-
-    # Then distinct non-empty stage tuples are returned in first-seen order
-    assert found == (("s1", "s2"), ("s1", "s3"))
-
-
 def test_retired_dependency_diagnostic_maps_every_outcome_variant() -> None:
     """AC-3/AC-4: maps `RetiredOutcome` variants to `None` or actionable errors."""
     # Given each `RetiredOutcome` variant
@@ -232,9 +207,9 @@ def test_check_works_passes_for_satisfied_retired_dependency() -> None:
     # When `check_works` validates the Works
     found = check_works(ROOT, config, files, _Catalog(names=("leaf",)), retired=checker)
 
-    # Then no diagnostic is reported and candidate pipelines include template + defaults
+    # Then no diagnostic is reported and retired checker receives `(work_id, action)`
     assert found == ()
-    assert checker.calls == [("aaa111", "ship", (("s1", "s2"), ("s1",)))]
+    assert checker.calls == [("aaa111", "ship")]
 
 
 def test_check_works_reports_not_a_work_without_dependencies_after() -> None:
@@ -337,3 +312,19 @@ def test_check_works_preserves_active_dependencies_and_cycles() -> None:
     assert len(found) == 1
     assert found[0].message.startswith("Dependency cycle: ")
     assert checker.calls == []
+
+
+@pytest.mark.skip(reason="Pending implementation of pagzxt.")
+def test_unsatisfied_diagnostic_refers_to_recorded_pipeline() -> None:
+    """AC-6: `Unsatisfied` mentions the recorded pipeline, not current pipelines."""
+    # Given an `Unsatisfied` outcome for retired dependency `aaa111` on `deliver`
+    path = Path(f"{BASE}/b/README.md")
+
+    # When `retired_dependency_diagnostic` formats the outcome
+    diagnostic = retired_dependency_diagnostic(path, "aaa111", "deliver", Unsatisfied())
+
+    # Then the message refers to the recorded pipeline and never "current pipelines"
+    assert diagnostic is not None
+    assert "recorded pipeline" in diagnostic.message
+    assert "current pipelines" not in diagnostic.message
+    assert "remove `aaa111` from `depends_on`" in diagnostic.message

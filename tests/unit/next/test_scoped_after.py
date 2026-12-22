@@ -158,3 +158,18 @@ def test_action_with_descendants_ref_blocks_without_hardcoding_deliver() -> None
         ("chi001",),
     )
     assert (s_ready["par001"].status, s_ready["par001"].action) == ("ready", "ship")
+
+
+def test_absent_or_retired_depends_on_id_is_ignored_by_evaluate_next() -> None:
+    """AC-6: `wio next` stays active-only and ignores retired/absent `depends_on`."""
+    # Given active `bbb222` depending on retired/unsatisfied `aaa111`
+    cfg = _config()
+    work_b = _work("bbb222", depends_on=("aaa111",))
+    records = (_rec("bbb222", "define", "define"),)
+
+    # When `evaluate_next` runs with no active contract for `aaa111`
+    steps = {s.work_id: s for s in evaluate_next((work_b,), records, cfg)}
+
+    # Then `bbb222` is ready for `deliver` rather than blocked on absent `aaa111`
+    assert steps["bbb222"].status == "ready"
+    assert (steps["bbb222"].action, steps["bbb222"].stage) == ("deliver", "work")
