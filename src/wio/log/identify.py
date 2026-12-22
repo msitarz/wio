@@ -42,7 +42,13 @@ class SessionIdentity:
     ids: Mapping[str, str]
 
 
-def identify(log: Log, environment: Environment, stdio: Stdio) -> SessionIdentity:
+def identify(
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
+    log: Log,
+    environment: Environment,
+    stdio: Stdio,
+) -> SessionIdentity:
     """Identify the current harness session from the configured variables.
 
     Matching and field selection use presence, including empty strings.
@@ -50,7 +56,9 @@ def identify(log: Log, environment: Environment, stdio: Stdio) -> SessionIdentit
     value wherever it is configured as an id.
 
     Args:
-        log: Effective harness mappings, preference and extra recorded variables.
+        harnesses: Effective harness definitions keyed by name.
+        prefer_harness: Configured harness preference order for nested runs.
+        log: Effective event-log settings supplying extra recorded variables.
         environment: Source for configured variables and WIO_PREFER_HARNESS.
         stdio: Streams whose standard error receives warnings about unknown
             names in the preference override.
@@ -60,26 +68,29 @@ def identify(log: Log, environment: Environment, stdio: Stdio) -> SessionIdentit
         with all matches and set ids retained even when no harness resolves.
     """
     override = environment.get(_PREFERENCE_VARIABLE)
-    ids = freeze(_read_ids(log, environment, override))
-    preference = _preference(log, override, stdio)
+    ids = freeze(_read_ids(harnesses, log, environment, override))
+    preference = _preference(harnesses, prefer_harness, override, stdio)
     matches = tuple(
         name
-        for name, harness in log.harnesses.items()
+        for name, harness in harnesses.items()
         if any(variable in ids for variable in harness.session)
     )
     selected = _choose_harness(matches, preference)
     if selected is None:
         return SessionIdentity(None, None, None, matches, ids)
-    session, parent = _session_fields(log.harnesses[selected], ids)
+    session, parent = _session_fields(harnesses[selected], ids)
     return SessionIdentity(selected, session, parent, matches, ids)
 
 
 def _read_ids(
-    log: Log, environment: Environment, override: str | None
+    harnesses: Mapping[str, Harness],
+    log: Log,
+    environment: Environment,
+    override: str | None,
 ) -> dict[str, str]:
     """Read configured id variables and all set `WIO_*` variables in order."""
     mapped = chain.from_iterable(
-        harness.session + harness.parent for harness in log.harnesses.values()
+        harness.session + harness.parent for harness in harnesses.values()
     )
     names = dict.fromkeys(chain(mapped, log.record_env_vars))
     ids: dict[str, str] = {}
@@ -92,17 +103,22 @@ def _read_ids(
     return ids
 
 
-def _preference(log: Log, override: str | None, stdio: Stdio) -> tuple[str, ...]:
+def _preference(
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
+    override: str | None,
+    stdio: Stdio,
+) -> tuple[str, ...]:
     """Choose the preference used to resolve several matches."""
     value = (override or "").strip()
     if value == "none":
         return ()
     names = tuple(filter(None, map(str.strip, value.split(","))))
     if not names:
-        return log.prefer_harness
+        return prefer_harness
     known: list[str] = []
     for name in names:
-        if name in log.harnesses:
+        if name in harnesses:
             known.append(name)
         else:
             stdio.stderr.write(

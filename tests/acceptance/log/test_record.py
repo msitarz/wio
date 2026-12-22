@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 
 _CONFIG = ".agents/wio/config.toml"
 _NESTED = {"CLAUDE_CODE_SESSION_ID": "c1", "CODEX_THREAD_ID": "t2"}
-_PREFER_CODEX = '[log]\nprefer_harness = ["codex"]'
-_CURSOR = '[log.harnesses.cursor]\nsession = ["CURSOR_TRACE_ID"]'
+_PREFER_CODEX = 'prefer_harness = ["codex"]'
+_CURSOR = '[harnesses.cursor]\nsession = ["CURSOR_TRACE_ID"]'
 
 
 def _record_review(
@@ -42,7 +42,7 @@ def _record_review(
     """
     wio.fixture("trailers/command")
     if settings:
-        wio.put(_CONFIG, wio.read(_CONFIG) + f"\n{settings}\n".encode())
+        wio.put(_CONFIG, f"{settings}\n\n".encode() + wio.read(_CONFIG))
     wio.commit("feat: add the reviewable Work")
     sandbox.env.update(variables)
     home = Path(sandbox.env["WIO_HOME"])

@@ -2,34 +2,47 @@
 """Unit tests for the built-in `antigravity` harness (`gekc3y`)."""
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from tests.fakes import FakeEnvironment
 from tests.unit.fakes import FakeStdio
 from wio.log.identify import SessionIdentity, identify
-from wio.models.config import Harness, Log
-from wio.models.frozen import freeze
+from wio.models import frozen
+from wio.models.config import DEFAULT_HARNESSES, Harness, Log
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
-def _identify(variables: dict[str, str], log: Log | None = None) -> SessionIdentity:
+def _identify(
+    variables: dict[str, str],
+    harnesses: Mapping[str, Harness] = DEFAULT_HARNESSES,
+    prefer_harness: tuple[str, ...] = (),
+) -> SessionIdentity:
     """Resolve session identity against an in-memory environment.
 
     Args:
         variables: Environment variables exposed to session identification.
-        log: Optional effective log configuration, defaulting to `Log()`.
+        harnesses: Effective harness definitions keyed by name.
+        prefer_harness: Configured harness preference order.
 
     Returns:
         The resolved `SessionIdentity`.
     """
-    return identify(log or Log(), FakeEnvironment(Path(), variables), FakeStdio())
+    return identify(
+        harnesses,
+        prefer_harness,
+        Log(),
+        FakeEnvironment(Path(), variables),
+        FakeStdio(),
+    )
 
 
 def test_builtin_harnesses_keep_order_and_existing_definitions() -> None:
     """Constraints: `antigravity` precedes existing harnesses cleanly."""
-    # Given the default Log configuration.
-    log = Log()
-
+    # Given the default built-in harnesses.
     # When the built-in harness mapping is inspected.
-    harnesses = log.harnesses
+    harnesses = DEFAULT_HARNESSES
 
     # Then `antigravity` comes first alphabetically and existing harnesses stay intact.
     assert tuple(harnesses) == ("antigravity", "claude-code", "codex")
@@ -59,17 +72,15 @@ def test_antigravity_top_level_conversation_identifies_session() -> None:
 
 
 def test_antigravity_config_override_replaces_builtin() -> None:
-    """AC-1: `[log.harnesses.antigravity]` replaces the built-in definition."""
+    """AC-1: `[harnesses.antigravity]` replaces the built-in definition."""
     # Given an overridden antigravity harness using CUSTOM_AGY_ID and empty parent.
-    log = Log(
-        harnesses=freeze(
-            Log().harnesses | {"antigravity": Harness(("CUSTOM_AGY_ID",))}
-        ),
+    harnesses = frozen.freeze(
+        DEFAULT_HARNESSES | {"antigravity": Harness(("CUSTOM_AGY_ID",))}
     )
 
     # When identifying with CUSTOM_AGY_ID="c9" or ANTIGRAVITY_CONVERSATION_ID="c1".
-    custom = _identify({"CUSTOM_AGY_ID": "c9"}, log)
-    ambient = _identify({"ANTIGRAVITY_CONVERSATION_ID": "c1"}, log)
+    custom = _identify({"CUSTOM_AGY_ID": "c9"}, harnesses)
+    ambient = _identify({"ANTIGRAVITY_CONVERSATION_ID": "c1"}, harnesses)
 
     # Then CUSTOM_AGY_ID matches and ANTIGRAVITY_CONVERSATION_ID alone does not.
     assert custom == SessionIdentity(
@@ -82,14 +93,14 @@ def test_antigravity_multi_harness_preference_and_ordering() -> None:
     """AC-1: multi-harness matches follow alphabetical order and preference rules."""
     # Given ANTIGRAVITY_CONVERSATION_ID="c1" and CLAUDE_CODE_SESSION_ID="s1".
     variables = {"ANTIGRAVITY_CONVERSATION_ID": "c1", "CLAUDE_CODE_SESSION_ID": "s1"}
-    preferred = Log(prefer_harness=("antigravity",))
+    preferred = ("antigravity",)
 
     # When identifying without preference, with prefer_harness, and with env override.
     unpreferred = _identify(variables)
-    from_config = _identify(variables, preferred)
+    from_config = _identify(variables, prefer_harness=preferred)
     from_env = _identify(
         variables | {"WIO_PREFER_HARNESS": "claude-code"},
-        preferred,
+        prefer_harness=preferred,
     )
 
     # Then matches is ("antigravity", "claude-code") and preference selects the winner.

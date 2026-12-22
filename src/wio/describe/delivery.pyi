@@ -8,7 +8,7 @@ from wio.env.ports import Directories, Environment
 from wio.formats.delivery import DEFAULT_SIZE_THRESHOLD as DEFAULT_SIZE_THRESHOLD
 from wio.formats.delivery import DeliveryTarget
 from wio.io.ports import FileSystem, Repository, Stdio
-from wio.models.config import Bundle, Log
+from wio.models.config import Bundle, Harness
 
 type OutputFormat = Literal["text", "json"]
 """Rendered output format selecting `.txt` or `.json` temp-file extensions."""
@@ -29,32 +29,38 @@ class DescribeServices:
 
 @dataclass(frozen=True)
 class DescribeSettings:
-    """Best-effort bundle and log settings resolved without failing offline.
+    """Best-effort bundle and harness settings resolved without failing offline.
 
     Guarantees:
         - `bundle` carries best-effort `size_threshold` and per-harness
           `harnesses` overrides from `.agents/wio/config.toml`, falling back to
           `Bundle()` when offline, missing, or invalid.
-        - `log` starts from built-in `Log().harnesses`, merges valid configured
-          `[log.harnesses.<name>]` entries, and carries valid `prefer_harness`
-          values, falling back to `Log()` on failure.
+        - `harnesses` starts from `DEFAULT_HARNESSES` and merges valid
+          configured top-level `[harnesses.<name>]` entries, ignoring removed
+          `[log.harnesses]` keys and falling back to `DEFAULT_HARNESSES` on
+          failure.
+        - `prefer_harness` carries valid top-level `prefer_harness` values,
+          ignoring removed `[log] prefer_harness` and falling back to `()` on
+          failure.
     """
 
     bundle: Bundle
-    log: Log
+    harnesses: frozendict[str, Harness]
+    prefer_harness: tuple[str, ...]
 
 def read_describe_settings(
     repository: Repository,
     files: FileSystem,
 ) -> DescribeSettings:
-    """Resolve `Bundle` and `Log` delivery settings best-effort.
+    """Resolve `Bundle` and top-level harness delivery settings best-effort.
 
     Guarantees:
         - Never raises for missing git repositories (`RuntimeError`), missing or
           unreadable config files (`OSError`, `UnicodeDecodeError`), malformed
           TOML (`TomlSyntaxError`), or invalid config values.
-        - Falls back per field to `Bundle()` and built-in `Log()` defaults
-          whenever project config cannot supply valid values.
+        - Falls back per field to `Bundle()`, `DEFAULT_HARNESSES`, and `()`
+          defaults whenever project config cannot supply valid values.
+        - Ignores removed `[log.harnesses]` and `[log] prefer_harness` keys.
 
     Args:
         repository: Repository port used to probe for a repository root.

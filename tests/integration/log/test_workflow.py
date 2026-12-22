@@ -21,7 +21,7 @@ from wio.env.adapters import ProcessDirectories, ProcessEnvironment, SystemClock
 from wio.formats.event_lines import decode_lines, format_event_time
 from wio.io.adapters import GitRepository, LocalFileSystem, SystemStdio
 from wio.log.sink import LogSink
-from wio.models.config import Log
+from wio.models.config import DEFAULT_HARNESSES, Log
 from wio.models.events import ContextEvent, ReviewEvent
 from wio.models.frozen import freeze
 
@@ -165,6 +165,8 @@ def test_real_sink_round_trips_a_complete_context(
         GitRepository(environment),
         LocalFileSystem(),
         SystemStdio(),
+        DEFAULT_HARNESSES,
+        (),
         Log(),
     )
     context = ContextEvent(

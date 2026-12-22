@@ -1035,6 +1035,9 @@ def _stage_metadata(
         ("human" if stage_cfg.judge == "human" else "agent") if stage_cfg.gate else None
     )
     resolved = resolve_stage_settings(
-        stage_cfg, config.log, getenv if getenv is not None else _absent_env
+        stage_cfg,
+        config.harnesses,
+        config.prefer_harness,
+        getenv if getenv is not None else _absent_env,
     )
     return (stage_cfg.gate, resolved.session, judge, resolved.next_metadata)

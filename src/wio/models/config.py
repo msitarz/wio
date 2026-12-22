@@ -386,40 +386,31 @@ class Harness:
     )
 
 
+DEFAULT_HARNESSES: frozendict[str, Harness] = freeze(
+    {
+        "antigravity": Harness(
+            session=("ANTIGRAVITY_CONVERSATION_ID",),
+            parent=("ANTIGRAVITY_ROOT_CONVERSATION_ID",),
+        ),
+        "claude-code": Harness(session=("CLAUDE_CODE_SESSION_ID",)),
+        "codex": Harness(
+            session=("CODEX_THREAD_ID", "CODEX_SESSION_ID"),
+            parent=("CODEX_SESSION_ID",),
+        ),
+    }
+)
+"""Built-in harness definitions inherited when not replaced in config."""
+
+
 @dataclass(frozen=True)
 class Log:
-    """Hold the effective harness and environment settings for the event log.
+    """Hold the effective environment settings for the event log.
 
     Attributes:
-        harnesses: Harness definitions by name, including each built-in that
-            the config file does not replace.
-        prefer_harness: Harness names in preference order for a nested run.
         record_env_vars: Names of the additional variables to record. An empty
             tuple selects none.
     """
 
-    harnesses: frozendict[str, Harness] = field(
-        default=freeze(
-            {
-                "antigravity": Harness(
-                    session=("ANTIGRAVITY_CONVERSATION_ID",),
-                    parent=("ANTIGRAVITY_ROOT_CONVERSATION_ID",),
-                ),
-                "claude-code": Harness(session=("CLAUDE_CODE_SESSION_ID",)),
-                "codex": Harness(
-                    session=("CODEX_THREAD_ID", "CODEX_SESSION_ID"),
-                    parent=("CODEX_SESSION_ID",),
-                ),
-            }
-        ),
-        metadata={
-            "description": "Definitions of the built-in and configured harnesses."
-        },
-    )
-    prefer_harness: tuple[str, ...] = field(
-        default=(),
-        metadata={"description": "The order to prefer harnesses in a nested run."},
-    )
     record_env_vars: tuple[str, ...] = field(
         default=("AI_AGENT",),
         metadata={
@@ -434,12 +425,15 @@ class Config:
 
     It is immutable once built, so every component that holds it sees the same
     gates, Works, templates, trailers, skills, bundle, actions, roots,
-    stages, stage presets, rule presets, rulesets, always fields and log
-    settings. Two equal configs compare and hash equal, and a mapping it holds
-    cannot be changed.
+    stages, stage presets, rule presets, rulesets, always fields, harness
+    definitions, harness preference order, and log settings. Two equal configs
+    compare and hash equal, and a mapping it holds cannot be changed.
 
     Attributes:
-        log: Harness definitions and environment settings for the event log.
+        harnesses: Harness definitions by name, including each built-in that
+            the config file does not replace.
+        prefer_harness: Harness names in preference order for a nested run.
+        log: Environment settings for the event log.
     """
 
     gates: Gates = field(
@@ -492,7 +486,17 @@ class Config:
     rules_always_exclude: tuple[str, ...] = field(
         default=(), metadata={"description": "The rules no bundle includes."}
     )
+    harnesses: frozendict[str, Harness] = field(
+        default=DEFAULT_HARNESSES,
+        metadata={
+            "description": "Definitions of the built-in and configured harnesses."
+        },
+    )
+    prefer_harness: tuple[str, ...] = field(
+        default=(),
+        metadata={"description": "The order to prefer harnesses in a nested run."},
+    )
     log: Log = field(
         default=Log(),
-        metadata={"description": "How the event log identifies harness sessions."},
+        metadata={"description": "Additional environment settings for the event log."},
     )

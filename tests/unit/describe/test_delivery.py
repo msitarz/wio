@@ -26,7 +26,7 @@ from wio.describe.delivery import (
 )
 from wio.errors import WioError
 from wio.formats.delivery import ExplicitFileTarget, InlineTarget, TempFileTarget
-from wio.models.config import Bundle, BundleHarness, Harness, Log
+from wio.models.config import DEFAULT_HARNESSES, Bundle, BundleHarness, Harness
 
 
 @dataclass
@@ -67,7 +67,7 @@ def _stdio() -> tuple[FakeStdio, io.StringIO, io.StringIO]:
 def test_read_describe_settings_falls_back_outside_repo_and_on_broken_config() -> None:
     """Offline, missing, malformed, or invalid config falls back to defaults."""
     # Given a repository raising RuntimeError, missing config, malformed TOML,
-    # and invalid bundle.size_threshold / log.harnesses values
+    # and invalid bundle.size_threshold / harnesses values
     config_path = ROOT / ".agents/wio/config.toml"
     cases = [
         (FakeRepository(top=None), MemoryFileSystem()),
@@ -79,9 +79,9 @@ def test_read_describe_settings_falls_back_outside_repo_and_on_broken_config() -
                 {
                     config_path: (
                         "[bundle]\nsize_threshold = true\n\n"
-                        "[log.harnesses]\nbad_type = 1\n"
-                        "[log.harnesses.empty_session]\nsession = []\n"
-                        "[log.harnesses.bad_parent]\nsession = ['S']\nparent = 2\n"
+                        "[harnesses]\nbad_type = 1\n"
+                        "[harnesses.empty_session]\nsession = []\n"
+                        "[harnesses.bad_parent]\nsession = ['S']\nparent = 2\n"
                     )
                 }
             ),
@@ -91,8 +91,8 @@ def test_read_describe_settings_falls_back_outside_repo_and_on_broken_config() -
             MemoryFileSystem(
                 {
                     config_path: (
+                        "harnesses = 1\nprefer_harness = 42\n"
                         "[bundle]\nsize_threshold = 'big'\nharnesses = 1\n"
-                        "[log]\nharnesses = 1\nprefer_harness = 42\n"
                     )
                 }
             ),
@@ -102,25 +102,26 @@ def test_read_describe_settings_falls_back_outside_repo_and_on_broken_config() -
             MemoryFileSystem(
                 {
                     config_path: (
+                        "prefer_harness = [1, 'codex']\n"
                         "[bundle.harnesses]\nbad = 1\n"
                         "[bundle.harnesses.antigravity]\nsize_threshold = true\n"
                         "[bundle.harnesses.codex]\nsize_threshold = 'bad'\n"
-                        "[log]\nprefer_harness = [1, 'codex']\n"
                     )
                 }
             ),
         ),
-        (FakeRepository(), MemoryFileSystem({config_path: "log = 1\n"})),
+        (FakeRepository(), MemoryFileSystem({config_path: "harnesses = 1\n"})),
     ]
 
     # When read_describe_settings runs in each state
     results = [read_describe_settings(repo, files) for repo, files in cases]
 
-    # Then bundle and log fall back to default Bundle() and Log() values
+    # Then bundle and harnesses fall back to default Bundle() and DEFAULT_HARNESSES
     assert DEFAULT_SIZE_THRESHOLD == 4096
     for result in results:
         assert result.bundle == Bundle()
-        assert result.log == Log()
+        assert result.harnesses == DEFAULT_HARNESSES
+        assert result.prefer_harness == ()
 
 
 def test_read_describe_settings_reads_configured_threshold_and_harnesses() -> None:
@@ -130,12 +131,12 @@ def test_read_describe_settings_reads_configured_threshold_and_harnesses() -> No
     files = MemoryFileSystem(
         {
             config_path: (
+                'prefer_harness = ["custom", "antigravity"]\n\n'
                 "[bundle]\nsize_threshold = 256\n\n"
                 "[bundle.harnesses.antigravity]\nsize_threshold = 8192\n"
                 "[bundle.harnesses.codex]\nsize_threshold = 'bad'\n"
                 "[bundle.harnesses.custom]\n\n"
-                '[log]\nprefer_harness = ["custom", "antigravity"]\n'
-                '[log.harnesses.custom]\nsession = ["CUSTOM_SESSION"]\n'
+                '[harnesses.custom]\nsession = ["CUSTOM_SESSION"]\n'
             )
         }
     )
@@ -149,9 +150,17 @@ def test_read_describe_settings_reads_configured_threshold_and_harnesses() -> No
         "antigravity": BundleHarness(size_threshold=8192),
         "custom": BundleHarness(size_threshold=None),
     }
-    assert settings.log.prefer_harness == ("custom", "antigravity")
-    assert settings.log.harnesses["custom"] == Harness(session=("CUSTOM_SESSION",))
-    assert "claude-code" in settings.log.harnesses
+    assert settings.prefer_harness == ("custom", "antigravity")
+    assert settings.harnesses["custom"] == Harness(session=("CUSTOM_SESSION",))
+    assert "claude-code" in settings.harnesses
+
+
+@pytest.mark.skip(reason="at27qe AC-5: pending implementation stage")
+def test_read_describe_settings_ignores_legacy_log_harness_keys() -> None:
+    """AC-5: removed `[log.harnesses]` and `[log] prefer_harness` are ignored."""
+    # Given config containing only legacy [log.harnesses] and [log] prefer_harness
+    # When read_describe_settings runs
+    # Then built-in harnesses and empty prefer_harness are returned without raising
 
 
 def test_deliver_output_writes_files_and_raises_wio_error_when_unwritable() -> None:

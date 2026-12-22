@@ -39,8 +39,8 @@ class InitCommand:
               creation and Claude symlinks, writing only
               `.agents/wio/config.toml` and printing a single line.
             - When skills are enabled and either `args.skills_symlink_claude` is
-              `True` or `resolve_active_harness(Log(), self.environment.get) ==
-              "claude-code"`, creates relative symlinks
+              `True` or `resolve_active_harness(DEFAULT_HARNESSES, (),
+              self.environment.get) == "claude-code"`, creates relative symlinks
               `.claude/skills/<name> -> ../../.agents/skills/<name>` in sorted
               skill order, preserves unrelated entries under `.claude/skills/`,
               and prints each `Symlinked ...` line on `stdio.stdout`.

@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
-    from wio.models.config import Bundle, Log, SessionMode, Stage
+    from wio.models.config import Bundle, Harness, SessionMode, Stage
 
 type OutputOption = str | Literal[False] | None
 """Parsed `--output` option: `False` if omitted, `None` if bare, or explicit path."""
@@ -79,27 +79,37 @@ class ResolvedStage:
     next_metadata: str | None
 
 
-def resolve_active_harness(log: Log, getenv: Callable[[str], str | None]) -> str | None:
+def resolve_active_harness(
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
+    getenv: Callable[[str], str | None],
+) -> str | None:
     """Resolve the single active harness name from config and environment.
 
     Matches `wio.log.identify` presence semantics without emitting warnings or
     writing log events.
 
     Args:
-        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        harnesses: Effective harness definitions keyed by name.
+        prefer_harness: Configured harness preference order for nested runs.
         getenv: Environment lookup function returning a string value when a
             variable is present or `None` when absent.
 
     Returns:
         The resolved harness name, or `None` when unmatched or ambiguous.
     """
-    matches = _matched_harnesses(log, getenv)
-    return _select_harness(matches, _preference(log, getenv)) if matches else None
+    matches = _matched_harnesses(harnesses, getenv)
+    return (
+        _select_harness(matches, _preference(harnesses, prefer_harness, getenv))
+        if matches
+        else None
+    )
 
 
 def resolve_stage_settings(
     stage: Stage,
-    log: Log,
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
     getenv: Callable[[str], str | None],
 ) -> ResolvedStage:
     """Resolve effective stage `session` and `next_metadata` for the active harness.
@@ -107,9 +117,9 @@ def resolve_stage_settings(
     Args:
         stage: Effective stage configuration, including optional per-harness
             overrides.
-        log: Effective log settings supplying `harnesses` and `prefer_harness`.
-        getenv: Environment lookup function returning a string value when a
-            variable is present or `None` when absent.
+        harnesses: Effective harness map passed to `resolve_active_harness`.
+        prefer_harness: Preference order passed to `resolve_active_harness`.
+        getenv: Environment lookup passed to `resolve_active_harness`.
 
     Returns:
         The resolved `ResolvedStage`.
@@ -119,7 +129,7 @@ def resolve_stage_settings(
             session=stage.session,
             next_metadata=stage.next_metadata or None,
         )
-    selected = resolve_active_harness(log, getenv)
+    selected = resolve_active_harness(harnesses, prefer_harness, getenv)
     override = stage.harnesses.get(selected) if selected is not None else None
     if override is None:
         return ResolvedStage(
@@ -136,12 +146,12 @@ def resolve_stage_settings(
 
 
 def _matched_harnesses(
-    log: Log, getenv: Callable[[str], str | None]
+    harnesses: Mapping[str, Harness], getenv: Callable[[str], str | None]
 ) -> tuple[str, ...]:
     """Return harness names in config order with a present session variable."""
     return tuple(
         name
-        for name, harness in log.harnesses.items()
+        for name, harness in harnesses.items()
         if any(getenv(variable) is not None for variable in harness.session)
     )
 
@@ -154,15 +164,19 @@ def _configured_threshold(harness: str, bundle: Bundle) -> int | None:
     return bundle.size_threshold
 
 
-def _preference(log: Log, getenv: Callable[[str], str | None]) -> tuple[str, ...]:
+def _preference(
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
+    getenv: Callable[[str], str | None],
+) -> tuple[str, ...]:
     """Resolve the effective harness preference without emitting warnings."""
     value = (getenv(_PREFERENCE_VARIABLE) or "").strip()
     if value == "none":
         return ()
     names = tuple(filter(None, map(str.strip, value.split(","))))
     if not names:
-        return log.prefer_harness
-    return tuple(name for name in names if name in log.harnesses)
+        return prefer_harness
+    return tuple(name for name in names if name in harnesses)
 
 
 def _select_harness(
@@ -179,11 +193,12 @@ def _select_harness(
 def _resolve_matched_thresholds(
     matches: tuple[str, ...],
     bundle: Bundle,
-    log: Log,
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
     getenv: Callable[[str], str | None],
 ) -> DeliveryThresholds:
     """Resolve thresholds for one or more matched harnesses."""
-    selected = _select_harness(matches, _preference(log, getenv))
+    selected = _select_harness(matches, _preference(harnesses, prefer_harness, getenv))
     if selected is not None:
         explicit = _configured_threshold(selected, bundle)
         auto = explicit if explicit is not None else DEFAULT_SIZE_THRESHOLD
@@ -206,7 +221,8 @@ def _resolve_matched_thresholds(
 
 def resolve_delivery_thresholds(
     bundle: Bundle,
-    log: Log,
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
     getenv: Callable[[str], str | None],
 ) -> DeliveryThresholds:
     """Resolve harness presence and effective delivery thresholds from config and env.
@@ -217,14 +233,15 @@ def resolve_delivery_thresholds(
     Args:
         bundle: Effective bundle settings, including optional global and
             per-harness `size_threshold` overrides.
-        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        harnesses: Effective harness definitions keyed by name.
+        prefer_harness: Configured harness preference order for nested runs.
         getenv: Environment lookup function returning a string value when a
             variable is present or `None` when absent.
 
     Returns:
         The resolved `DeliveryThresholds`.
     """
-    matches = _matched_harnesses(log, getenv)
+    matches = _matched_harnesses(harnesses, getenv)
     if not matches:
         explicit = bundle.size_threshold
         auto = explicit if explicit is not None else DEFAULT_SIZE_THRESHOLD
@@ -233,7 +250,9 @@ def resolve_delivery_thresholds(
             auto_threshold=auto,
             explicit_threshold=explicit,
         )
-    return _resolve_matched_thresholds(matches, bundle, log, getenv)
+    return _resolve_matched_thresholds(
+        matches, bundle, harnesses, prefer_harness, getenv
+    )
 
 
 def resolve_delivery_target(

@@ -2,11 +2,11 @@
 """Typed boundaries for shared harness detection, thresholds, and delivery targets."""
 
 from argparse import ArgumentParser
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from wio.models.config import Bundle, Log, SessionMode, Stage
+from wio.models.config import Bundle, Harness, SessionMode, Stage
 
 type OutputOption = str | Literal[False] | None
 """Parsed `--output` option: `False` if omitted, `None` if bare, or explicit path."""
@@ -20,7 +20,7 @@ class DeliveryThresholds:
 
     Guarantees:
         - `harness_detected` is `True` if and only if at least one harness in
-          `Log.harnesses` has a `session` variable present via `getenv`
+          `harnesses` has a `session` variable present via `getenv`
           (including empty string values, matching `wio.log.identify`).
         - `auto_threshold` is always an integer byte limit used to trigger
           automatic temporary-file delivery in harness sessions (falling back
@@ -82,7 +82,11 @@ class ResolvedStage:
     session: SessionMode
     next_metadata: str | None
 
-def resolve_active_harness(log: Log, getenv: Callable[[str], str | None]) -> str | None:
+def resolve_active_harness(
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
+    getenv: Callable[[str], str | None],
+) -> str | None:
     """Resolve the single active harness name from config and environment.
 
     Guarantees:
@@ -93,16 +97,17 @@ def resolve_active_harness(log: Log, getenv: Callable[[str], str | None]) -> str
         - Returns the sole matched harness name when exactly one harness
           matches.
         - When multiple harnesses match, returns the first preferred match from
-          `WIO_PREFER_HARNESS` (taking precedence over `log.prefer_harness`,
+          `WIO_PREFER_HARNESS` (taking precedence over `prefer_harness`,
           with `"none"` clearing preference and unknown override names ignored
-          silently without falling back to `log.prefer_harness`).
+          silently without falling back to `prefer_harness`).
         - Returns `None` when no harness matches or when multiple harnesses
           match with no resolving preference.
         - Pure, deterministic, and never raises for unknown harness names or
           unusual environment values.
 
     Args:
-        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        harnesses: Effective harness definitions keyed by name.
+        prefer_harness: Configured harness preference order for nested runs.
         getenv: Environment lookup function returning a string value when a
             variable is present or `None` when absent.
 
@@ -113,7 +118,8 @@ def resolve_active_harness(log: Log, getenv: Callable[[str], str | None]) -> str
 
 def resolve_stage_settings(
     stage: Stage,
-    log: Log,
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
     getenv: Callable[[str], str | None],
 ) -> ResolvedStage:
     """Resolve effective stage `session` and `next_metadata` for the active harness.
@@ -125,9 +131,9 @@ def resolve_stage_settings(
           writing log events.
         - Selects a single active harness `h` when either one harness matches,
           or multiple harnesses match and `WIO_PREFER_HARNESS` (taking
-          precedence over `log.prefer_harness`, with `"none"` clearing
+          precedence over `prefer_harness`, with `"none"` clearing
           preference and unknown override names ignored silently without
-          falling back to `log.prefer_harness`) selects `h`.
+          falling back to `prefer_harness`) selects `h`.
         - When a single harness `h` resolves and `h` is configured in
           `stage.harnesses`, uses `override.session` when not `None` else
           `stage.session`, and uses `override.next_metadata` when not `None`
@@ -142,7 +148,8 @@ def resolve_stage_settings(
     Args:
         stage: Effective stage configuration, including optional per-harness
             overrides.
-        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        harnesses: Effective harness definitions keyed by name.
+        prefer_harness: Configured harness preference order for nested runs.
         getenv: Environment lookup function returning a string value when a
             variable is present or `None` when absent.
 
@@ -153,7 +160,8 @@ def resolve_stage_settings(
 
 def resolve_delivery_thresholds(
     bundle: Bundle,
-    log: Log,
+    harnesses: Mapping[str, Harness],
+    prefer_harness: tuple[str, ...],
     getenv: Callable[[str], str | None],
 ) -> DeliveryThresholds:
     """Resolve harness presence and effective delivery thresholds from config and env.
@@ -167,9 +175,9 @@ def resolve_delivery_thresholds(
           equal to `bundle.size_threshold` if not `None` else
           `DEFAULT_SIZE_THRESHOLD`.
         - When one harness `h` matches, or multiple harnesses match and
-          `WIO_PREFER_HARNESS` (taking precedence over `log.prefer_harness`,
+          `WIO_PREFER_HARNESS` (taking precedence over `prefer_harness`,
           with `"none"` clearing preference and unknown override names ignored
-          silently without falling back to `log.prefer_harness`) selects `h`,
+          silently without falling back to `prefer_harness`) selects `h`,
           returns `harness_detected=True`, `explicit_threshold` equal to
           `bundle.harnesses[h].size_threshold` when set else
           `bundle.size_threshold`, and `auto_threshold` equal to
@@ -186,7 +194,8 @@ def resolve_delivery_thresholds(
     Args:
         bundle: Effective bundle settings, including optional global and
             per-harness `size_threshold` overrides.
-        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        harnesses: Effective harness definitions keyed by name.
+        prefer_harness: Configured harness preference order for nested runs.
         getenv: Environment lookup function returning a string value when a
             variable is present or `None` when absent.
 

@@ -4,7 +4,7 @@
 from wio.describe.models import ReferenceEntry, ReferenceTable
 from wio.formats import schema as s
 from wio.formats.rendering import KEYS
-from wio.models.config import Log
+from wio.models.config import DEFAULT_HARNESSES
 
 
 def _entry(key: str, value: str, description: str) -> ReferenceEntry:
@@ -137,7 +137,7 @@ def _config() -> tuple[ReferenceEntry, ...]:
         ),
         _entry(
             "built-in log harnesses",
-            ", ".join(Log().harnesses),
+            ", ".join(DEFAULT_HARNESSES),
             "Built-in harness definitions; config can override them.",
         ),
         _entry(

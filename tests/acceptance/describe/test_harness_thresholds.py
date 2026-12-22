@@ -65,8 +65,8 @@ def test_describe_falls_back_best_effort_without_stderr_warnings(
     wio.put(
         _CONFIG,
         (
+            b"prefer_harness = 42\n"
             b"[bundle.harnesses.antigravity]\nsize_threshold = 'bad'\n"
-            b"[log]\nprefer_harness = 42\n"
         ),
     )
     sandbox.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-1"

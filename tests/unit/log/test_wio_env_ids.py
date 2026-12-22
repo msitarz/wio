@@ -14,7 +14,7 @@ from tests.unit.fakes import (
 )
 from wio.log.identify import identify
 from wio.log.sink import LogSink
-from wio.models.config import Log
+from wio.models.config import DEFAULT_HARNESSES, Log
 from wio.models.events import ContextEvent
 
 
@@ -31,7 +31,7 @@ def test_identify_always_records_wio_prefixed_variables() -> None:
     environment = FakeEnvironment(Path(), variables)
 
     # When identify resolves the session identity
-    identity = identify(log, environment, FakeStdio())
+    identity = identify(DEFAULT_HARNESSES, (), log, environment, FakeStdio())
 
     # Then configured ids appear first, then WIO_* in sorted order, without SECRET_TOKEN
     assert tuple(identity.ids.items()) == (
@@ -54,7 +54,7 @@ def test_identify_does_not_duplicate_configured_wio_variable() -> None:
     environment = FakeEnvironment(Path(), variables)
 
     # When identify resolves the session identity
-    identity = identify(log, environment, FakeStdio())
+    identity = identify(DEFAULT_HARNESSES, (), log, environment, FakeStdio())
 
     # Then WIO_PREFER_HARNESS appears once in its configured position before AI_AGENT
     assert tuple(identity.ids.items()) == (
@@ -76,7 +76,7 @@ def test_identify_preserves_order_when_no_wio_variables_set() -> None:
     environment = FakeEnvironment(Path(), variables)
 
     # When identify resolves the session identity
-    identity = identify(log, environment, FakeStdio())
+    identity = identify(DEFAULT_HARNESSES, (), log, environment, FakeStdio())
 
     # Then no WIO_* key is added and configured ordering is preserved
     assert tuple(identity.ids.items()) == (
@@ -98,6 +98,8 @@ def test_log_sink_off_still_short_circuits_with_wio_auto_set() -> None:
         FakeRepository(Path("/w/app")),
         filesystem,
         FakeStdio(),
+        DEFAULT_HARNESSES,
+        (),
         Log(),
     )
     event = ContextEvent("k3m9xq", "deliver", "architecture", "b", 1, {}, None, None)

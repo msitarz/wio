@@ -17,10 +17,12 @@ from wio.formats.delivery import (
     TempFileTarget,
     spill_note,
 )
-from wio.models.config import Bundle, BundleHarness, Harness, Log
+from wio.models.config import DEFAULT_HARNESSES, Bundle, BundleHarness, Harness
 from wio.models.frozen import freeze
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from wio.env.ports import Directories, Environment
     from wio.io.ports import FileSystem, Repository, Stdio
 
@@ -58,15 +60,17 @@ class DescribeServices:
 
 @dataclass(frozen=True)
 class DescribeSettings:
-    """Best-effort bundle and log settings resolved without failing offline.
+    """Best-effort bundle and harness settings resolved without failing offline.
 
     Attributes:
         bundle: Best-effort bundle threshold settings.
-        log: Best-effort log harness and preference settings.
+        harnesses: Best-effort harness definitions merged over built-ins.
+        prefer_harness: Best-effort harness preference order.
     """
 
     bundle: Bundle
-    log: Log
+    harnesses: frozendict[str, Harness]
+    prefer_harness: tuple[str, ...]
 
 
 def _load_raw_config(
@@ -91,18 +95,24 @@ def _parse_bundle_harness(raw: object) -> BundleHarness | None:
     return BundleHarness(size_threshold=value) if type(value) is int else None
 
 
+def _parse_named[T](
+    raw_entries: object, parse: Callable[[object], T | None]
+) -> dict[str, T]:
+    """Parse string-keyed entries from `raw_entries`, skipping invalid ones."""
+    if not isinstance(raw_entries, Mapping):
+        return {}
+    parsed: dict[str, T] = {}
+    for name, raw in raw_entries.items():
+        if isinstance(name, str) and (item := parse(raw)) is not None:
+            parsed[name] = item
+    return parsed
+
+
 def _parse_bundle_harnesses(
     bundle: Mapping[str, object],
 ) -> frozendict[str, BundleHarness]:
     """Parse valid `[bundle.harnesses.<name>]` entries best-effort."""
-    raw_harnesses = bundle.get("harnesses")
-    if not isinstance(raw_harnesses, Mapping):
-        return frozendict()
-    harnesses: dict[str, BundleHarness] = {}
-    for name, raw in raw_harnesses.items():
-        if isinstance(name, str) and (parsed := _parse_bundle_harness(raw)) is not None:
-            harnesses[name] = parsed
-    return freeze(harnesses)
+    return freeze(_parse_named(bundle.get("harnesses"), _parse_bundle_harness))
 
 
 def _parse_bundle(data: Mapping[str, object]) -> Bundle:
@@ -126,7 +136,7 @@ def _str_tuple(raw: object) -> tuple[str, ...] | None:
 
 
 def _parse_harness(raw: object) -> Harness | None:
-    """Parse one `[log.harnesses.<name>]` table, or return `None` when invalid."""
+    """Parse one `[harnesses.<name>]` table, or return `None` when invalid."""
     if not isinstance(raw, Mapping):
         return None
     session = _str_tuple(raw.get("session"))
@@ -139,44 +149,28 @@ def _parse_harness(raw: object) -> Harness | None:
     return Harness(session=session, parent=parent)
 
 
-def _parse_harnesses(log: Mapping[str, object]) -> dict[str, Harness]:
-    """Merge valid configured `[log.harnesses.<name>]` entries over built-ins."""
-    harnesses = dict(Log().harnesses)
-    raw_harnesses = log.get("harnesses")
-    if not isinstance(raw_harnesses, Mapping):
-        return harnesses
-    for name, raw in raw_harnesses.items():
-        if isinstance(name, str) and (parsed := _parse_harness(raw)) is not None:
-            harnesses[name] = parsed
-    return harnesses
+def _parse_harnesses(data: Mapping[str, object]) -> frozendict[str, Harness]:
+    """Merge valid configured `[harnesses.<name>]` entries over built-ins."""
+    parsed = _parse_named(data.get("harnesses"), _parse_harness)
+    return freeze(dict(DEFAULT_HARNESSES) | parsed)
 
 
-def _parse_prefer_harness(log: Mapping[str, object]) -> tuple[str, ...]:
-    """Parse a valid `log.prefer_harness` list best-effort."""
-    parsed = _str_tuple(log.get("prefer_harness"))
+def _parse_prefer_harness(data: Mapping[str, object]) -> tuple[str, ...]:
+    """Parse a valid top-level `prefer_harness` list best-effort."""
+    parsed = _str_tuple(data.get("prefer_harness"))
     return parsed if parsed is not None else ()
-
-
-def _parse_log(data: Mapping[str, object]) -> Log:
-    """Extract best-effort `Log` harness and preference settings from TOML."""
-    raw = data.get("log")
-    if not isinstance(raw, Mapping):
-        return Log()
-    return Log(
-        harnesses=freeze(_parse_harnesses(raw)),
-        prefer_harness=_parse_prefer_harness(raw),
-    )
 
 
 def read_describe_settings(
     repository: Repository,
     files: FileSystem,
 ) -> DescribeSettings:
-    """Resolve `Bundle` and `Log` delivery settings best-effort.
+    """Resolve `Bundle` and top-level harness delivery settings best-effort.
 
-    Falls back per field to `Bundle()` and built-in `Log()` defaults whenever
+    Falls back per field to `Bundle()`, `DEFAULT_HARNESSES`, and `()` whenever
     the working directory is outside a repository, the config file is missing
-    or unreadable, TOML parsing fails, or values are invalid.
+    or unreadable, TOML parsing fails, or values are invalid. Ignores removed
+    `[log.harnesses]` and `[log] prefer_harness` keys.
 
     Args:
         repository: Repository port used to probe for a repository root.
@@ -187,10 +181,15 @@ def read_describe_settings(
     """
     data = _load_raw_config(repository, files)
     if data is None:
-        return DescribeSettings(bundle=Bundle(), log=Log())
+        return DescribeSettings(
+            bundle=Bundle(),
+            harnesses=DEFAULT_HARNESSES,
+            prefer_harness=(),
+        )
     return DescribeSettings(
         bundle=_parse_bundle(data),
-        log=_parse_log(data),
+        harnesses=_parse_harnesses(data),
+        prefer_harness=_parse_prefer_harness(data),
     )
 
 
