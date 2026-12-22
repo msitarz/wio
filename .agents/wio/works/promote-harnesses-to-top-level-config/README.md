@@ -10,9 +10,9 @@ depends_on = []
 ## Purpose
 
 Harness definitions and preference order are consumed across config validation,
-`wio context`, `wio next`, `wio describe`, and `wio log`, so keeping them under
-`[log]` misrepresents their scope and blocks future harness-scoped configuration
-before v0.1.
+`wio context`, `wio next`, `wio describe`, `wio init`, and `wio log`, so keeping
+them under `[log]` misrepresents their scope and blocks future harness-scoped
+configuration before v0.1.
 
 ## Goals
 
@@ -71,12 +71,17 @@ before v0.1.
   provisional).
 - [`wio.formats.delivery`](../../../../src/wio/formats/delivery.pyi) provides
   shared, side-effect-free harness detection, delivery-threshold resolution, and
-  stage-override resolution for `wio.context`, `wio.next`, and `wio.describe`
-  (its exact harness-settings parameter or container shape is provisional).
+  stage-override resolution for `wio.context`, `wio.next`, `wio.describe`, and
+  `wio.init` (its exact harness-settings parameter or container shape is
+  provisional).
 - [`wio.describe.delivery`](../../../../src/wio/describe/delivery.pyi) reads
   delivery-relevant config fields best-effort from raw TOML without failing
   offline or on invalid config (its exact field grouping on `DescribeSettings`
   is provisional).
+- [`InitCommand`](../../../../src/wio/init/command.pyi) resolves the active
+  harness from built-in top-level harness defaults via
+  `wio.formats.delivery.resolve_active_harness` when deciding whether to
+  create `.claude/skills/` symlinks during `wio init`.
 - [`identify`](../../../../src/wio/log/identify.py),
   [`LogSink`](../../../../src/wio/log/sink.py), and
   [`wio.cli.table`](../../../../src/wio/cli/table.py) wire top-level harness
@@ -84,15 +89,15 @@ before v0.1.
   session identification.
 - [`schema_references.py`](../../../../src/wio/describe/schema_references.py),
   [`registry.py`](../../../../src/wio/describe/registry.py), package `README.md`
-  files, and [`docs/concepts.md`](../../../../docs/concepts.md) carry the
-  offline CLI reference and lasting engine documentation for harness
-  configuration.
+  files, [`src/wio/GLOSSARY.md`](../../../../src/wio/GLOSSARY.md), and
+  [`docs/concepts.md`](../../../../docs/concepts.md) carry the offline CLI
+  reference and lasting engine documentation for harness configuration.
 
 ## Constraints
 
 - **Component isolation (`tach`):** Promoting harness configuration and
-  decoupling `wio.formats.delivery` and `wio.describe.delivery` from `Log` must
-  preserve every dependency boundary declared in
+  decoupling `wio.formats.delivery`, `wio.describe.delivery`, and `wio.init`
+  from `Log` must preserve every dependency boundary declared in
   [`tach.toml`](../../../../tach.toml), verified at Work level by
   `uv run --no-sync tach check` across `src/` and `tests/`.
 - **Offline, deterministic `wio describe`:** Best-effort config reading in
@@ -101,13 +106,13 @@ before v0.1.
   when `.agents/wio/config.toml` is missing, unreadable, malformed, or invalid,
   verified at Work level by `wio describe` unit and acceptance tests.
 - **No runtime regression on harness behavior:** Session identification,
-  `$WIO_PREFER_HARNESS` precedence, delivery-threshold resolution, and
-  per-harness stage overrides must preserve existing observable behavior for
-  equivalent top-level configuration, verified at Work level by `make check` and
-  `make slow`.
+  `$WIO_PREFER_HARNESS` precedence, delivery-threshold resolution, per-harness
+  stage overrides, and `wio init` Claude-harness symlink detection must
+  preserve existing observable behavior for equivalent top-level configuration,
+  verified at Work level by `make check` and `make slow`.
 - **Required vs. provisional design boundaries:** Top-level `Config.harnesses`,
   `Config.prefer_harness`, `Log.record_env_vars`, and removing `Log` from
-  `wio.formats.delivery` and `wio.describe.delivery` signatures are required;
+  `wio.formats.delivery`, `wio.describe.delivery`, and `wio.init` are required;
   the exact Python wrapper or argument list used to pass `harnesses` and
   `prefer_harness` across internal boundaries and whether config checks stay in
   `log_settings.py` or move to a renamed module are provisional for
@@ -126,15 +131,18 @@ flowchart LR
     FmtDelivery["wio.formats.delivery<br/>(takes Log)"]
     DescDelivery["wio.describe.delivery<br/>(DescribeSettings.log)"]
     CtxNext["wio.context / wio.next"]
+    Init["wio.init<br/>(InitCommand, default Log)"]
     LogId["wio.log<br/>(identify, LogSink)"]
 
     Log --> CfgChecks
     Log --> FmtDelivery
     Log --> CtxNext
     Log --> DescDelivery
+    Log --> Init
     Log --> LogId
     CtxNext --> FmtDelivery
     DescDelivery --> FmtDelivery
+    Init --> FmtDelivery
 ```
 
 ### After (proposed)
@@ -147,16 +155,19 @@ flowchart LR
     FmtDelivery["wio.formats.delivery (changed)<br/>decoupled from Log"]
     DescDelivery["wio.describe.delivery (changed)<br/>reads top-level keys; no Log field"]
     CtxNext["wio.context / wio.next (changed)"]
+    Init["wio.init (changed)<br/>InitCommand, decoupled from Log"]
     LogId["wio.log (changed)<br/>identify, LogSink"]
 
     Harnesses --> CfgChecks
     Harnesses --> FmtDelivery
     Harnesses --> CtxNext
     Harnesses --> DescDelivery
+    Harnesses --> Init
     Harnesses --> LogId
     Log --> LogId
     CtxNext --> FmtDelivery
     DescDelivery --> FmtDelivery
+    Init --> FmtDelivery
 ```
 
 ## Acceptance criteria
@@ -285,8 +296,9 @@ with `where` paths under `harnesses.<name>`, `prefer_harness`,
 
 `wio.formats.delivery` resolves the active harness, delivery thresholds, and
 per-harness stage overrides from top-level harness configuration without
-accepting or importing `Log`, and `wio.context` and `wio.next` wire top-level
-`Config` harness settings into it.
+accepting or importing `Log`, and `wio.context`, `wio.next`, and `wio.init`
+wire top-level `Config` harness settings or built-in defaults into it without
+depending on `Log`.
 
 Affected interfaces:
 
@@ -296,7 +308,11 @@ Affected interfaces:
   accept top-level harness definitions and preference order (directly or via a
   provisional harness-settings container) with no `Log` parameter or import,
   returning `str | None`, `ResolvedStage`, and `DeliveryThresholds`.
-- CLI consumers: `wio context` and `wio next [--json]`.
+- `InitCommand` in
+  [`src/wio/init/command.pyi`](../../../../src/wio/init/command.pyi) calls
+  `resolve_active_harness` with built-in top-level harness defaults and does
+  not import `Log`.
+- CLI consumers: `wio context`, `wio next [--json]`, and `wio init`.
 
 #### Active harness, stage overrides, and delivery thresholds honor top-level config
 
@@ -309,8 +325,9 @@ Affected interfaces:
   set in the environment.
 - **When** `wio context` and `wio next --json` run.
 - **Then** `custom` is selected as the active harness, `wio context` applies the
-  `100`-byte delivery threshold, and `wio next --json` and `wio context` emit
-  `session = "fresh"` and `next_metadata = "custom-meta"`.
+  `100`-byte delivery threshold, `wio next --json` emits `session = "fresh"`
+  and `next_metadata = "custom-meta"`, and `wio context` emits `session: fresh`
+  in its bundle header while continuing to omit `next_metadata`.
 
 #### `WIO_PREFER_HARNESS` precedence and ambiguity fallback are preserved
 
@@ -323,6 +340,16 @@ Affected interfaces:
   delivery thresholds take the conservative minimum across matched harnesses;
   and unknown names are ignored silently without falling back to
   `prefer_harness`.
+
+#### `wio init` detects built-in harnesses without `Log`
+
+- **Given** a git repository with no `.agents/wio/config.toml` and
+  `CLAUDE_CODE_SESSION_ID` set alongside `CODEX_THREAD_ID` with
+  `WIO_PREFER_HARNESS="claude-code"`.
+- **When** `wio init` runs without `--no-skills` or `--skills-symlink-claude`.
+- **Then** `InitCommand` resolves `"claude-code"` via `resolve_active_harness`
+  using built-in top-level harness defaults (without importing `Log`) and
+  creates the relative `.claude/skills/<name>` symlinks.
 
 ### **AC-5** Best-effort `wio describe` reads promoted top-level keys without `Log`
 
@@ -373,8 +400,12 @@ order with no `log: Log` field or `Log` import.
 `prefer_harness` while continuing to record extra variables from
 `log.record_env_vars` and all `WIO_*` environment variables.
 
-Affected interfaces: `identify(...) -> SessionIdentity` in
-[`src/wio/log/identify.py`](../../../../src/wio/log/identify.py), `LogSink` in
+Affected interfaces: `identify` in
+[`src/wio/log/identify.py`](../../../../src/wio/log/identify.py) (accepting
+top-level `harnesses: Mapping[str, Harness]` and
+`prefer_harness: tuple[str, ...]` directly or via the provisional
+harness-settings container alongside `log: Log`, `environment: Environment`, and
+`stdio: Stdio`, and returning `SessionIdentity`), `LogSink` in
 [`src/wio/log/sink.py`](../../../../src/wio/log/sink.py), and logged CLI
 commands (`wio context`, `wio trailers --result`, `wio log review`).
 
@@ -411,7 +442,9 @@ Affected interfaces: `wio describe [config|context|next|describe|log] [--json]`,
 [`src/wio/config/README.md`](../../../../src/wio/config/README.md),
 [`src/wio/formats/README.md`](../../../../src/wio/formats/README.md),
 [`src/wio/describe/README.md`](../../../../src/wio/describe/README.md),
-[`src/wio/log/README.md`](../../../../src/wio/log/README.md), and
+[`src/wio/init/README.md`](../../../../src/wio/init/README.md),
+[`src/wio/log/README.md`](../../../../src/wio/log/README.md),
+[`src/wio/GLOSSARY.md`](../../../../src/wio/GLOSSARY.md), and
 [`docs/concepts.md`](../../../../docs/concepts.md).
 
 #### `wio describe` reports top-level `harnesses` and `prefer_harness`
@@ -426,10 +459,12 @@ Affected interfaces: `wio describe [config|context|next|describe|log] [--json]`,
 #### Repository documentation matches the promoted config layout
 
 - **Given** the delivered repository documentation.
-- **When** inspecting [`docs/concepts.md`](../../../../docs/concepts.md) and the
-  affected package `README.md` files.
-- **Then** every config index entry, table description, and narrative reference
-  points to top-level `[harnesses.<name>]` and `prefer_harness`, and `[log]`
+- **When** inspecting [`docs/concepts.md`](../../../../docs/concepts.md),
+  [`src/wio/GLOSSARY.md`](../../../../src/wio/GLOSSARY.md), and the affected
+  package `README.md` files (including `src/wio/init/README.md`).
+- **Then** every config index entry, glossary pointer, table description, and
+  narrative reference points to top-level `[harnesses.<name>]` and
+  `prefer_harness` (or built-in top-level harness defaults), and `[log]`
   documents only event-log settings.
 
 ## Additional context
