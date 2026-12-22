@@ -33,7 +33,8 @@ def test_stage_guidance_notes_wio_auto_on_human_gate() -> None:
     assert "--judge human" not in auto_text
     assert manual_text == (
         "Human approval gate. Ask the driver to confirm and record the "
-        "result with `wio trailers --result --judge human`."
+        "result with `wio trailers <work> <action> <stage> --result <r> "
+        "--judge human`."
     )
 
 

@@ -149,7 +149,8 @@ class Bundle:
         metadata={
             "description": (
                 "The bundle size threshold in UTF-8 bytes for inline warnings and "
-                "harness auto-delivery; none by default."
+                "harness auto-delivery; unset disables inline warnings while "
+                "harness auto-delivery defaults to 4096 bytes."
             )
         },
     )

@@ -70,7 +70,8 @@ def stage_guidance(
             )
         return (
             "Human approval gate. Ask the driver to confirm and record the "
-            "result with `wio trailers --result --judge human`."
+            "result with `wio trailers <work> <action> <stage> --result <r> "
+            "--judge human`."
         )
     if stage.skill is None or skill is None:
         message = f"Stage `{stage_name}` requires a configured and resolved skill."

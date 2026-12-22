@@ -102,8 +102,9 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
     WorkflowStep(
         "Runtime loop",
         "Run `wio next`, then `wio context <work> <action> "
-        "<stage>` (oversized harness bundles write to a temporary file and "
-        "print its path), perform the work, run `wio trailers <work> <action> "
+        "<stage>` (oversized harness bundles above 4096 bytes by default "
+        "write to a temporary file and print its path; pass `--inline` to "
+        "print directly), perform the work, run `wio trailers <work> <action> "
         "<stage> ...`, commit with those trailers in one paragraph (for "
         "example, `git commit -F commit-msg.txt` or a single `-m`, not one "
         "`-m` per trailer line), and run `wio next` again. "
@@ -678,7 +679,10 @@ _COMMANDS: dict[str, CommandDescription] = {
             ),
             (
                 "`--result` (with optional `--cite`) writes a review event to "
-                "the clone log (`--cite` accepts comma-separated or repeated "
+                "the clone log on each call (capture its output once before "
+                "committing), snapshots the first commit from `HEAD` down "
+                "holding something other than this gate's own records as the "
+                "reviewed commit (`--cite` accepts comma-separated or repeated "
                 "`KEY=RESULT` entries, requires `--result`, and does not "
                 "print a `Wio-Cite:` trailer). When a gate review makes no file "
                 "edits, commit its trailers with `git commit --allow-empty`."
@@ -702,7 +706,8 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "check --require fails on missing records outside exempt "
                 "subjects, unknown config names, or rejected `Wio-` lines; plain "
                 "check warns on unknown config names and validates record shape "
-                "so historical records stay valid."
+                "so historical records stay valid. All `check` modes write "
+                "diagnostics to stderr and nothing to stdout (exit 0 is silent)."
             ),
             (
                 "`--items` accepts comma-separated item ids with optional "

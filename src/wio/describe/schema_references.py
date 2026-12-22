@@ -360,50 +360,39 @@ def _next() -> tuple[ReferenceEntry, ...]:
             "scheduling and staleness",
             f"after | invalidated_by | {s.DEPENDENCIES_ACTION_PREFIX}<action>",
             "after orders non-on_demand actions (ties alphabetically) and blocks "
-            "proposing an action until targets complete, including "
-            "@dependencies:<action> across depends_on Works. invalidated_by "
-            "discards records up to the latest matching direct, "
-            "@dependencies:<action>, or @descendants:<action> record so older "
-            "runs become stale.",
+            "on incomplete targets (including @dependencies:<action>). "
+            "invalidated_by discards records up to the latest matching record.",
         ),
         _entry(
             "pipeline resolution",
             "stage_presets | works.defaults.actions",
-            "Resolves contract [actions], then template [actions], then "
-            "works.defaults.actions, expanding stage_presets names.",
+            "Checks contract [actions], template [actions], then "
+            "works.defaults.actions; expands stage_presets.",
         ),
         _entry(
             "stage resolution",
             "stages.<name>.harnesses.<name> | WIO_PREFER_HARNESS | log.prefer_harness",
-            "Resolves ready-stage session and next_metadata for the active "
-            "harness using log.harnesses session variables (disambiguated by "
-            "WIO_PREFER_HARNESS, then log.prefer_harness). Unset override "
-            'fields inherit stage defaults, next_metadata = "" clears to '
-            "unset (omitted from text and JSON), and unmatched or ambiguous "
-            "environments fall back to stage defaults.",
+            "Resolves session and next_metadata for the active harness "
+            "(disambiguated by WIO_PREFER_HARNESS, then log.prefer_harness). "
+            'Unset fields inherit defaults; next_metadata = "" omits it; '
+            "unmatched or ambiguous falls back to defaults.",
         ),
         _entry(
             "text fields",
             "stage | reason | command | follow-up | status | blocked by",
-            "Aggregate empty prints 'No Works are ready.'. Ready blocks show "
-            "'stage: <action> / <stage>' with optional comma-separated flags "
-            "in brackets (for example, '[gate, session: fresh, judge: human]'; "
-            "'judge: human' appears only for human gates, while default "
-            "'agent' is omitted in text brackets though emitted in JSON), "
-            "'reason:', optional 'prolog:', optional 'next metadata:', "
-            "'command:', and 'follow-up:'. Blocked "
-            "shows 'status: blocked', optional 'blocked by:', 'reason:', and "
-            "optional 'awaiting ref:'; done shows 'status: done' and 'reason:'. "
-            "Any status may include 'epilog (<action>, ...):'.",
+            "Empty: 'No Works are ready.'. Ready: 'stage: <action> / <stage>' "
+            "(optional flags, e.g. '[gate, session: fresh, judge: human]'; "
+            "'agent' omitted), 'reason:', optional 'prolog:'/'next metadata:', "
+            "'command:', 'follow-up:'. Blocked: 'status: blocked', optional "
+            "'blocked by:', 'reason:', optional 'awaiting ref:'. Done: "
+            "'status: done', 'reason:'. Optional 'epilog (<action>, ...):'.",
         ),
         _entry(
             "--json NextStep keys",
             "work_id, title, status, action, stage, gate, session, judge, "
             "reason, blocked_by, command, follow_up",
-            "wio next --json emits a single-line JSON array ([] when empty); "
-            "wio next <work> --json emits one NextStep object. Optional keys "
-            "prolog, epilogs, completion_blockers, and next_metadata appear "
-            "when present.",
+            "Single-line JSON array ([] when empty) or one object for <work>; "
+            "optional prolog, epilogs, completion_blockers, next_metadata.",
         ),
     )
 
