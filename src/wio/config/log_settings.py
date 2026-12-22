@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Checks for the harness and environment settings of the event log."""
+"""Checks for harness definitions, preference order, and event-log env vars."""
 
 import re
 from collections import Counter

@@ -41,6 +41,7 @@ def _identify(
 def test_builtin_harnesses_keep_order_and_existing_definitions() -> None:
     """Constraints: `antigravity` precedes existing harnesses cleanly."""
     # Given the default built-in harnesses.
+
     # When the built-in harness mapping is inspected.
     harnesses = DEFAULT_HARNESSES
 

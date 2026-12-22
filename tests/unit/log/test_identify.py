@@ -396,9 +396,38 @@ def test_record_only_preference_warns_without_a_harness_match() -> None:
     assert warnings == "warning: WIO_PREFER_HARNESS names unknown harness 'missing'\n"
 
 
-@pytest.mark.skip(reason="at27qe AC-6: pending implementation stage")
 def test_custom_top_level_harness_and_prefer_harness_populate_envelope() -> None:
     """AC-6: custom harness, prefer_harness, EXTRA_ID, and WIO_AUTO populate ids."""
     # Given custom harness, prefer_harness, record_env_vars, EXTRA_ID, and WIO_AUTO
+    harnesses = freeze(
+        {
+            **DEFAULT_HARNESSES,
+            "custom": Harness(("CUSTOM_SID",), ("CUSTOM_PID",)),
+        }
+    )
+    log = Log(record_env_vars=("EXTRA_ID",))
+    variables = {
+        "CUSTOM_SID": "cs1",
+        "CUSTOM_PID": "cp1",
+        "CODEX_THREAD_ID": "t1",
+        "EXTRA_ID": "ex1",
+        "WIO_AUTO": "1",
+    }
+
     # When identify resolves the session
+    identity, warnings = _identify(
+        variables,
+        harnesses=harnesses,
+        prefer_harness=("custom", "codex"),
+        log=log,
+    )
+
     # Then harness, session, parent, matches, and ids match AC-6
+    assert identity == SessionIdentity(
+        harness="custom",
+        session="cs1",
+        parent="cp1",
+        matches=("codex", "custom"),
+        ids=variables,
+    )
+    assert warnings == ""

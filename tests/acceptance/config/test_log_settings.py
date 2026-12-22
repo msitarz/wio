@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Acceptance scenarios for the event-log settings of a config."""
 
+import json
 from typing import TYPE_CHECKING
 
 import pytest
@@ -191,10 +192,78 @@ def test_other_commands_refuse_invalid_log_settings(wio: Wio) -> None:
     assert refused.stderr.splitlines() == checked.lines[:-1]
 
 
-@pytest.mark.skip(reason="at27qe AC-2: pending implementation stage")
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
-def test_removed_log_harness_keys_are_rejected_as_unknown(wio: Wio) -> None:
+@pytest.mark.parametrize(
+    ("text", "where", "key"),
+    [
+        (
+            '[log.harnesses.custom]\nsession = ["CUSTOM_SID"]\n',
+            "log.harnesses",
+            "harnesses",
+        ),
+        ('[log]\nprefer_harness = ["codex"]\n', "log.prefer_harness", "prefer_harness"),
+    ],
+    ids=["log-harnesses", "log-prefer-harness"],
+)
+def test_removed_log_harness_keys_are_rejected_as_unknown(
+    wio: Wio, text: str, where: str, key: str
+) -> None:
     """AC-2: `[log.harnesses]` and `[log] prefer_harness` fail `wio config check`."""
-    # Given configs with removed [log.harnesses.custom] and [log] prefer_harness
-    # When wio config check runs
-    # Then each exits 1 naming the top level of the config
+    # Given a config with a removed harness key under [log].
+    wio.fixture("config/rich")
+    wio.put(CONFIG, text.encode())
+
+    # When `wio config check` runs in text and JSON modes.
+    checked = wio.run(["config", "check"])
+    checked_json = wio.run(["config", "check", "--json"])
+
+    # Then both exit 1 with one unknown-key error naming the top level of the config.
+    assert checked.exit_code == 1
+    assert checked_json.exit_code == 1
+    assert len(checked.lines) == 2
+    assert checked.lines[0].startswith(
+        f"error: {where}: unknown key `{key}` in `[log]`."
+    )
+    assert "the top level of the config" in checked.lines[0]
+    assert checked.lines[1] == (
+        "Run `wio describe config` for valid settings and keys."
+    )
+    (diag,) = json.loads(checked_json.stdout)
+    assert diag["severity"] == "error"
+    assert diag["where"] == where
+    assert f"unknown key `{key}` in `[log]`" in diag["message"]
+    assert "the top level of the config" in diag["message"]
+
+
+@pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
+def test_custom_harness_and_ghost_overrides_validate_against_top_level(
+    wio: Wio,
+) -> None:
+    """AC-3: bundle and stage overrides accept `custom` and reject `ghost`."""
+    # Given top-level [harnesses.custom] and both custom and ghost overrides.
+    wio.fixture("config/rich")
+    wio.put(
+        CONFIG,
+        wio.read(CONFIG)
+        + (
+            b'\n[harnesses.custom]\nsession = ["CUSTOM_SID"]\n'
+            b"[bundle.harnesses.custom]\nsize_threshold = 200\n"
+            b"[bundle.harnesses.ghost]\nsize_threshold = 200\n"
+            b"[stages.define.harnesses.custom]\n"
+            b'next_metadata = "ok"\n'
+            b"[stages.define.harnesses.ghost]\n"
+            b'next_metadata = "bad"\n'
+        ),
+    )
+
+    # When `wio config check --json` runs.
+    checked = wio.run(["config", "check", "--json"])
+
+    # Then `custom` is accepted while `ghost` errors at both override tables.
+    assert checked.exit_code == 1
+    found = json.loads(checked.stdout)
+    assert [(d["where"], "ghost" in d["message"]) for d in found] == [
+        ("bundle.harnesses", True),
+        ("stages.define.harnesses", True),
+    ]
+    assert all("custom" not in d["message"] for d in found)

@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for the shared `wio.formats.delivery` policy (Work 8wg0g9)."""
 
-import pytest
-
 from wio.formats.delivery import (
     DEFAULT_SIZE_THRESHOLD,
     DeliveryThresholds,
@@ -380,9 +378,39 @@ def test_resolve_active_harness_handles_sole_preferred_and_ambiguous() -> None:
     assert log_prefer == "claude-code"
 
 
-@pytest.mark.skip(reason="at27qe AC-4: pending implementation stage")
 def test_custom_top_level_harness_drives_stage_and_threshold_resolution() -> None:
     """AC-4: custom top-level harnesses drive thresholds and stage overrides."""
     # Given a custom harness, prefer_harness, bundle threshold, and stage override
+    from wio.formats import delivery
+    from wio.formats.delivery import ResolvedStage, resolve_stage_settings
+    from wio.models.config import Harness, Stage, StageHarness
+
+    harnesses = freeze(
+        {**DEFAULT_HARNESSES, "custom": Harness(session=("CUSTOM_SID",))}
+    )
+    prefer = ("custom", "codex")
+    bundle = Bundle(harnesses=freeze({"custom": BundleHarness(size_threshold=100)}))
+    stage = Stage(
+        goal="Review.",
+        session="any",
+        next_metadata="default-meta",
+        harnesses=freeze(
+            {"custom": StageHarness(session="fresh", next_metadata="custom-meta")}
+        ),
+    )
+    env = {"CUSTOM_SID": "u1", "CODEX_THREAD_ID": "t1"}
+
     # When active harness, thresholds, and stage settings resolve
-    # Then custom overrides win without importing Log
+    active = resolve_active_harness(harnesses, prefer, env.get)
+    thresholds = resolve_delivery_thresholds(bundle, harnesses, prefer, env.get)
+    resolved = resolve_stage_settings(stage, harnesses, prefer, env.get)
+
+    # Then custom overrides win and `wio.formats.delivery` has no `Log` dependency
+    assert active == "custom"
+    assert thresholds == DeliveryThresholds(
+        harness_detected=True,
+        auto_threshold=100,
+        explicit_threshold=100,
+    )
+    assert resolved == ResolvedStage(session="fresh", next_metadata="custom-meta")
+    assert "Log" not in vars(delivery)

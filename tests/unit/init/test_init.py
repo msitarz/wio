@@ -288,6 +288,16 @@ def test_init_command_no_skills_writes_only_config_even_in_claude() -> None:
             True,
             id="nested-prefer-claude",
         ),
+        pytest.param(
+            {
+                "CLAUDE_CODE_SESSION_ID": "s1",
+                "CODEX_THREAD_ID": "t1",
+                "WIO_PREFER_HARNESS": "claude-code",
+            },
+            False,
+            True,
+            id="codex-nested-prefer-claude",
+        ),
     ],
 )
 def test_init_command_symlinks_claude_via_flag_or_harness_preference(
@@ -306,6 +316,9 @@ def test_init_command_symlinks_claude_via_flag_or_harness_preference(
     )
 
     # Then `.claude/skills/<name> -> ../../.agents/skills/<name>` follows AC-3
+    from wio.init import command as init_command
+
+    assert "Log" not in vars(init_command)
     assert code == 0
     assert err.getvalue() == ""
     expected_lines = [

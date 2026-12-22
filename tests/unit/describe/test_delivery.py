@@ -155,12 +155,35 @@ def test_read_describe_settings_reads_configured_threshold_and_harnesses() -> No
     assert "claude-code" in settings.harnesses
 
 
-@pytest.mark.skip(reason="at27qe AC-5: pending implementation stage")
 def test_read_describe_settings_ignores_legacy_log_harness_keys() -> None:
     """AC-5: removed `[log.harnesses]` and `[log] prefer_harness` are ignored."""
     # Given config containing only legacy [log.harnesses] and [log] prefer_harness
-    # When read_describe_settings runs
-    # Then built-in harnesses and empty prefer_harness are returned without raising
+    from wio.formats.delivery import resolve_delivery_thresholds
+
+    config_path = ROOT / ".agents/wio/config.toml"
+    files = MemoryFileSystem(
+        {
+            config_path: (
+                '[log.harnesses.custom]\nsession = ["CUSTOM_SID"]\n'
+                '[log]\nprefer_harness = ["custom"]\n'
+            )
+        }
+    )
+
+    # When read_describe_settings and threshold resolution run with CUSTOM_SID set
+    settings = read_describe_settings(FakeRepository(), files)
+    thresholds = resolve_delivery_thresholds(
+        settings.bundle,
+        settings.harnesses,
+        settings.prefer_harness,
+        {"CUSTOM_SID": "c1"}.get,
+    )
+
+    # Then built-in harnesses and empty prefer_harness apply without detection
+    assert settings.bundle == Bundle()
+    assert settings.harnesses == DEFAULT_HARNESSES
+    assert settings.prefer_harness == ()
+    assert thresholds.harness_detected is False
 
 
 def test_deliver_output_writes_files_and_raises_wio_error_when_unwritable() -> None:
