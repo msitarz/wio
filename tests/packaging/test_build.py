@@ -633,3 +633,15 @@ def test_the_installed_wheel_refuses_a_kind_and_an_id_that_do_not_exist(
     assert "`nosuch`" in kind.stderr
     assert "`zzzzzz`" in work.stderr
     assert [(r.stdout, r.returncode) for r in (kind, work)] == [("", 2), ("", 2)]
+
+
+@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
+def test_the_installed_wheel_bundles_starter_skills_for_init() -> None:
+    """AC-5: wheel ships `wio/init/skills/` and initializes external repos offline."""
+    # Given the built wheel and fresh git repositories outside this repository
+
+    # When `wio init`, `wio init --no-skills`, and `wio init --skills-symlink-claude`
+    # run in separate repositories
+
+    # Then the wheel contains all four skills and each init mode satisfies AC-5
+    pytest.skip("stubbed in architecture")

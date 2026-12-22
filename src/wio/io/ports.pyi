@@ -153,6 +153,27 @@ class FileSystem(Protocol):
         """
         ...
 
+    def symlink(self, path: Path, target: Path) -> None:
+        """Create a symbolic link at `path` pointing to `target` verbatim.
+
+        Guarantees:
+            - Creates parent directories of `path` as needed.
+            - Stores `target` verbatim as the symbolic link target without
+              resolving or rewriting relative targets.
+            - Read-only `FileSystem` views refuse with `PermissionError`,
+              matching `write_text`.
+
+        Args:
+            path: The symbolic link path to create.
+            target: The link target path to store verbatim.
+
+        Raises:
+            FileExistsError: If `path` already exists.
+            PermissionError: On read-only views or unwritable directories.
+            OSError: If parent creation or link creation fails.
+        """
+        ...
+
 class Stdio(Protocol):
     """The three standard streams of one run of wio.
 

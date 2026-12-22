@@ -100,3 +100,14 @@ def test_a_symbolic_link_is_told_apart_from_the_file_it_points_to(
         "dir": False,
         "absent": False,
     }
+
+
+@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
+def test_symlink_creates_parents_and_stores_relative_target_verbatim() -> None:
+    """AC-3: `LocalFileSystem.symlink` creates parents and keeps target verbatim."""
+    # Given a target directory and a missing nested symlink parent
+
+    # When `disk.symlink` creates a relative symbolic link
+
+    # Then `readlink()` matches the relative target verbatim and resolves to it
+    pytest.skip("stubbed in architecture")

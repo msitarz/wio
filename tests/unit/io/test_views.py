@@ -183,6 +183,17 @@ def test_a_view_refuses_to_write() -> None:
     assert view.read_text(ROOT / "a.md") == "x"
 
 
+@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
+def test_a_view_refuses_to_symlink() -> None:
+    """AC-3: `ReadOnlyFiles.symlink` raises `PermissionError` like `write_text`."""
+    # Given a read-only view
+
+    # When `symlink` is called on the view
+
+    # Then it raises `PermissionError` and leaves the view unchanged
+    pytest.skip("stubbed in architecture")
+
+
 def test_a_repository_with_no_commit_holds_no_file_and_is_listed_once() -> None:
     """An unborn `HEAD` is an empty view, and the listing is read once."""
     # Given a view of a repository with no commit

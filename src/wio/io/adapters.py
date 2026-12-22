@@ -151,6 +151,15 @@ class LocalFileSystem(PathResolution):
         """
         return sorted(path.iterdir(), key=lambda entry: entry.name)
 
+    def symlink(self, path: Path, target: Path) -> None:
+        """Create a symbolic link at `path` pointing to `target` verbatim.
+
+        Args:
+            path: The symbolic link path to create.
+            target: The link target path to store verbatim.
+        """
+        raise NotImplementedError
+
 
 _NEXT = "run wio from a directory inside the repository"
 

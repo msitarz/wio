@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for the shared `wio.formats.delivery` policy (Work 8wg0g9)."""
 
+import pytest
+
 from wio.formats.delivery import (
     DEFAULT_SIZE_THRESHOLD,
     DeliveryThresholds,
@@ -297,3 +299,14 @@ def test_resolve_stage_settings_unmatched_ambiguous_and_preferred_harness() -> N
     assert unknown_pref == ResolvedStage(session="any", next_metadata="default hint")
     assert cleared == ResolvedStage(session="any", next_metadata="default hint")
     assert preferred == ResolvedStage(session="any", next_metadata="flash")
+
+
+@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
+def test_resolve_active_harness_handles_sole_preferred_and_ambiguous() -> None:
+    """AC-3: `resolve_active_harness` returns sole/preferred match or `None`."""
+    # Given `Log()` with various single, nested, empty, and preferred harness envs
+
+    # When `resolve_active_harness` runs
+
+    # Then sole or preferred matches are returned and unmatched/ambiguous return None
+    pytest.skip("stubbed in architecture")

@@ -180,6 +180,17 @@ class MemoryFileSystem:
         }
         return sorted(found)
 
+    def symlink(self, path: Path, target: Path) -> None:
+        """Record a symbolic link pointing to `target` verbatim.
+
+        Args:
+            path: The symbolic link path to create.
+            target: The link target path to store verbatim.
+        """
+        del target
+        self.calls.append(("symlink", path))
+        raise NotImplementedError
+
 
 @dataclass
 class FakeRepository:

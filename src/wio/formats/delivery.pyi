@@ -75,6 +75,35 @@ class ResolvedStage:
     session: Literal["any", "fresh"]
     next_metadata: str | None
 
+def resolve_active_harness(log: Log, getenv: Callable[[str], str | None]) -> str | None:
+    """Resolve the single active harness name from config and environment.
+
+    Guarantees:
+        - Matches harnesses whose `session` variables are present (`getenv(var)
+          is not None`, including `""`), matching `wio.log.identify` and
+          `resolve_delivery_thresholds` semantics without emitting warnings or
+          writing log events.
+        - Returns the sole matched harness name when exactly one harness
+          matches.
+        - When multiple harnesses match, returns the first preferred match from
+          `WIO_PREFER_HARNESS` (taking precedence over `log.prefer_harness`,
+          with `"none"` clearing preference and unknown override names ignored
+          silently without falling back to `log.prefer_harness`).
+        - Returns `None` when no harness matches or when multiple harnesses
+          match with no resolving preference.
+        - Pure, deterministic, and never raises for unknown harness names or
+          unusual environment values.
+
+    Args:
+        log: Effective log settings supplying `harnesses` and `prefer_harness`.
+        getenv: Environment lookup function returning a string value when a
+            variable is present or `None` when absent.
+
+    Returns:
+        The resolved harness name, or `None` when unmatched or ambiguous.
+    """
+    ...
+
 def resolve_stage_settings(
     stage: Stage,
     log: Log,

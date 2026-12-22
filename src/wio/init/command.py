@@ -10,6 +10,7 @@ from wio.init.template import CONFIG_PATH, minimal_config
 if TYPE_CHECKING:
     from argparse import Namespace
 
+    from wio.env.ports import Environment
     from wio.io.ports import FileSystem, Repository, Stdio
 
 
@@ -19,11 +20,13 @@ class InitCommand:
 
     Attributes:
         repository: Finds the repository root.
-        files: Checks existing paths and writes `.agents/wio/config.toml`.
+        files: Checks existing paths, writes files, and creates symlinks.
+        environment: Reads environment variables for active harness detection.
     """
 
     repository: Repository
     files: FileSystem
+    environment: Environment
 
     def run(self, args: Namespace, stdio: Stdio) -> int:
         """Create `.agents/wio/config.toml` if absent and print a confirmation line.

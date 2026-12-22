@@ -148,3 +148,58 @@ def test_init_is_discoverable_via_help_and_describe(wio: Wio) -> None:
     assert detail.exit_code == 0
     assert "wio init" in detail.stdout
     assert "Never overwrites" in detail.stdout
+
+
+@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
+def test_init_scaffolds_starter_skills_by_default() -> None:
+    """AC-1: `wio init` writes config and four starter skills in sorted order."""
+    # Given an empty git repository without `.agents/` or Claude env vars
+
+    # When `wio init` runs
+
+    # Then config and four skills are created, stdout matches AC-1, and no `.claude/`
+    pytest.skip("stubbed in architecture")
+
+
+@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
+def test_init_no_skills_opts_out_and_suppresses_claude_symlinks() -> None:
+    """AC-2: `wio init --no-skills` writes only config even in Claude Code."""
+    # Given an empty git repository with or without `CLAUDE_CODE_SESSION_ID`
+
+    # When `wio init --no-skills` runs
+
+    # Then only `.agents/wio/config.toml` is created and printed
+    pytest.skip("stubbed in architecture")
+
+
+@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
+def test_init_claude_symlinks_flag_auto_detect_preference_and_preserve() -> None:
+    """AC-3: flag or resolved `claude-code` creates relative symlinks safely."""
+    # Given explicit flag, `CLAUDE_CODE_SESSION_ID`, nested envs, or custom skill
+
+    # When `wio init` runs
+
+    # Then symlinks match `../../.agents/skills/<name>` and custom skills stay intact
+    pytest.skip("stubbed in architecture")
+
+
+@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
+def test_init_refuses_invalid_flags_and_conflicting_paths_before_writes() -> None:
+    """AC-4: bad flags, skill/parent conflicts, and enabled Claude conflicts fail."""
+    # Given mutually exclusive flags or pre-existing conflicting files/dirs/symlinks
+
+    # When `wio init` runs
+
+    # Then it exits 2 with empty stdout and leaves every path untouched
+    pytest.skip("stubbed in architecture")
+
+
+@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
+def test_init_help_and_describe_document_skills_and_flags() -> None:
+    """AC-6: `--help` and `wio describe init` document new flags and behavior."""
+    # Given no repository or config is required
+
+    # When `wio init --help` and `wio describe init` run (text and `--json`)
+
+    # Then `--no-skills`, `--skills-symlink-claude`, and symlink rules are documented
+    pytest.skip("stubbed in architecture")

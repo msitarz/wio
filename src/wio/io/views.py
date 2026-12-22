@@ -192,6 +192,18 @@ class ReadOnlyFiles(PathResolution, ABC):
         }
         return [path / name for name in sorted(names)]
 
+    def symlink(self, path: Path, target: Path) -> None:
+        """Refuse to create a symbolic link, because a view only reads.
+
+        Args:
+            path: The symbolic link path.
+            target: The link target path.
+
+        Raises:
+            PermissionError: Always.
+        """
+        self.write_text(path, str(target))
+
     def _relative(self, path: Path) -> Path:
         """Make a path relative to the root of the view."""
         try:
