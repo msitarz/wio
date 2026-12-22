@@ -48,7 +48,8 @@ flowchart LR
 - **Optional Claude Code skill symlinks.** When skills are enabled and either
   `--skills-symlink-claude` is passed or
   [`resolve_active_harness`](../formats/delivery.pyi) selects `"claude-code"`
-  using default `Log()` (since no config file exists yet), `InitCommand`
+  using [`DEFAULT_HARNESSES`](../models/config.py) and empty `prefer_harness`
+  (since no config file exists yet), `InitCommand`
   creates relative symlinks via [`FileSystem.symlink`](../io/ports.pyi)
   pointing to `../../.agents/skills/<name>` while preserving unrelated
   `.claude/skills/` entries. Reusing shared built-in harness resolution

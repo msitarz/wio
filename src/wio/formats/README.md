@@ -77,11 +77,12 @@ never import each other).
 - **Single `4096`-byte fallback.** `DEFAULT_SIZE_THRESHOLD` stays below inline
   `stdout` truncation caps across supported harnesses (Antigravity, Claude Code,
   Codex) without introducing distinct built-in default thresholds in
-  [`Log.harnesses`](../models/config.py); projects override per harness under
+  [`Config.harnesses`](../models/config.py); projects override per harness under
   `[bundle.harnesses.<name>]`.
 - **Silent, side-effect-free resolution.** `resolve_delivery_thresholds` matches
   [`wio.log.identify`](../log/README.md#harness-session) session-variable
-  presence and `WIO_PREFER_HARNESS` / `log.prefer_harness` preference semantics
+  presence and `WIO_PREFER_HARNESS` / top-level `prefer_harness` preference
+  semantics
   without emitting warnings or writing clone log events, so offline commands
   such as `wio describe` can share it safely.
 - **Conservative multi-harness fallback.** When multiple harnesses match with no
@@ -102,8 +103,8 @@ never import each other).
 
 ```mermaid
 flowchart LR
-    ctx_in["Validated Bundle and Log (wio.context)"]
-    desc_in["Best-effort Bundle and Log (wio.describe)"]
+    ctx_in["Validated Bundle, harnesses, and prefer_harness (wio.context)"]
+    desc_in["Best-effort Bundle, harnesses, and prefer_harness (wio.describe)"]
     env["Environment.get"]
     pol["wio.formats.delivery: thresholds, target, spill_note, CLI options"]
     ctx_out["wio.context: temp/explicit file (auto note) or inline + size_warning"]
@@ -120,7 +121,8 @@ flowchart LR
 [`delivery.py`](delivery.py) (specified by [`delivery.pyi`](delivery.pyi)) also
 provides `resolve_active_harness`, matching
 [`wio.log.identify`](../log/README.md#harness-session) session-variable
-presence and `WIO_PREFER_HARNESS` / `log.prefer_harness` precedence silently and
+presence and `WIO_PREFER_HARNESS` / top-level `prefer_harness` precedence
+silently and
 without side effects. Sharing it here lets `resolve_stage_settings` and
 [`wio.init`](../init/README.md) select a single active harness identically
 without duplicating detection or importing across components.
@@ -131,7 +133,7 @@ without duplicating detection or importing across components.
 provides `ResolvedStage` and `resolve_stage_settings` so `wio next` and
 `wio context` resolve per-harness `session` and `next_metadata` overrides from
 [`Stage.harnesses`](../models/config.py) with the same silent, side-effect-free
-`log.harnesses`, `WIO_PREFER_HARNESS`, and `log.prefer_harness` selection
+top-level `harnesses`, `WIO_PREFER_HARNESS`, and `prefer_harness` selection
 semantics and without cross-component imports. Empty-string `next_metadata`
 (`""`) clears stage defaults to `None`, and unmatched or ambiguous environments
 fall back to stage top-level defaults (see [`delivery.pyi`](delivery.pyi) for

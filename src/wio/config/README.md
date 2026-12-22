@@ -29,20 +29,20 @@ The component behind `wio config` (`list`, `show`, `check`) and the
 - **Config-only checks.** Checks that need rule files or template files belong
   to `wio rules check` and `wio templates check`, not here.
 
-## Log settings
+## Harnesses
 
-[`log_settings.py`](log_settings.py) validates `[log]` settings, including the
-environment variables by which
-[session identification](../log/README.md#harness-session) recognizes a harness.
-[`shape.py`](shape.py) merges the built-in defaults from
-[`Log.harnesses`](../models/config.py) in alphabetical order while letting an
-explicit `[log.harnesses.<name>]` table replace its built-in entry as a whole
-(covered by
+[`log_settings.py`](log_settings.py) validates top-level `[harnesses.<name>]`
+definitions (the environment variables by which
+[session identification](../log/README.md#harness-session) recognizes a harness)
+and top-level `prefer_harness` order. [`shape.py`](shape.py) merges the built-in
+defaults from [`DEFAULT_HARNESSES`](../models/config.py) in alphabetical order
+while letting an explicit `[harnesses.<name>]` table replace its built-in entry
+as a whole (covered by
 [log settings tests](../../../tests/acceptance/config/test_log_settings.py) and
 [Antigravity acceptance tests](../../../tests/acceptance/log/test_antigravity.py)).
 `check_bundle_harnesses` in [`log_settings.py`](log_settings.py) validates every
-key in `[bundle.harnesses.<name>]` against that merged `log.harnesses` table so
-per-harness threshold overrides in [`Bundle.harnesses`](../models/config.py)
+key in `[bundle.harnesses.<name>]` against that merged `Config.harnesses` table
+so per-harness threshold overrides in [`Bundle.harnesses`](../models/config.py)
 cannot silently target an unknown harness (covered by
 [bundle harness acceptance tests](../../../tests/acceptance/config/test_bundle_harnesses.py)).
 `check_stage_harnesses` in [`log_settings.py`](log_settings.py) validates every
@@ -50,6 +50,11 @@ key in `[stages.<name>.harnesses.<harness>]` against that same table so
 per-harness overrides in [`Stage.harnesses`](../models/config.py) cannot
 silently target an unknown harness (covered by
 [stage harness acceptance tests](../../../tests/acceptance/config/test_stage_harnesses.py)).
+
+## Log settings
+
+[`log_settings.py`](log_settings.py) validates `[log]` event-log settings
+(`record_env_vars` in [`Log`](../models/config.py)).
 
 ## Finding a skill
 
