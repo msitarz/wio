@@ -2327,11 +2327,14 @@ Wio-Result: pass
 
   Records that are not consecutive, such as a stage done again after another,
   stay as they are. The fold is a function of the commits, so running it again
-  gives the same body. After a squash merge the folded body is the only record
-  of the pull request, so a reader may rely on nothing more than the latest
-  record of each Work, action and stage, its ids and the order of those
-  records. How many times a stage was recorded is lost; a back-edge is not,
-  because it needs a record of another stage between the two.
+  gives the same body. `wio trailers fold block` emits each trailer on a single
+  unwrapped line, and `wio trailers fold body` recognizes wrapped trailing
+  record paragraphs under `scan` continuation rules so re-folding strips and
+  replaces them without disturbing prose. After a squash merge the folded body
+  is the only record of the pull request, so a reader may rely on nothing more
+  than the latest record of each Work, action and stage, its ids and the order
+  of those records. How many times a stage was recorded is lost; a back-edge is
+  not, because it needs a record of another stage between the two.
 
 ```text
 wio trailers <work>[,<work>...] <action> <stage> [--items ...]
@@ -2407,9 +2410,10 @@ modes, because a message is checked either when it is written or long after.
 
 In both modes, a `Wio-` line that the configured reader cannot see is reported,
 as an error at commit time and as a warning afterwards: for `scan`, a `Wio-`
-line in a paragraph that is not a record, for example one with a prose line or
-a wrapped value inside; for `git`, a record that is not in the message's last
-paragraph.
+line in a paragraph that is not a record, for example one with a prose line
+inside or an unindented continuation after a line that is not a
+comma-terminated `Wio-` trailer; for `git`, a record that is not in the
+message's last paragraph or one with an unindented continuation line.
 
 ### Reading records
 
@@ -2428,15 +2432,27 @@ The reader is therefore a setting:
 reader = "scan"
 ```
 
-- `scan` (the default) reads every paragraph in which every line is a
-  `Key: value` trailer and some key starts with `Wio-`, anywhere in the message,
-  outside fenced code blocks and leaving out lines that start with `#`. The code
-  blocks are skipped because a message often quotes example records, like this
-  document does, and the `#` lines are git's comments, which a commit-msg hook
-  still sees before git removes them.
+- `scan` (the default) reads every paragraph made of `Key: value` trailers (and
+  their valid continuations) in which some key starts with `Wio-`, anywhere in
+  the message, outside fenced code blocks and leaving out lines that start with
+  `#`. The code blocks are skipped because a message often quotes example
+  records, like this document does, and the `#` lines are git's comments, which
+  a commit-msg hook still sees before git removes them. `scan` unfolds both
+  RFC 822 space- or tab-indented continuations (for any preceding trailer) and
+  unindented continuations after comma-terminated `Wio-` lines (matching
+  GitHub's 72-column squash-merge wrapping). Continuations strip leading and
+  trailing spaces/tabs and join with a single space (or directly when the
+  opening value is empty), while preserving the opening trailer's line number
+  and raw text for diagnostics. A subsequent `Key: value` line starts a new
+  trailer, non-`Wio-` trailers and non-comma-terminated `Wio-` lines never
+  absorb unindented lines, and a leading indented line with no preceding
+  trailer rejects the paragraph.
 - `git` uses git's own trailer parsing (`git log --format=%(trailers)`), for
   workflows that keep records in the last paragraph: rebase merges, merge
-  commits, or squash merges with an explicit message. Git parses only the last
+  commits, or squash merges with an explicit message. Like
+  `git interpret-trailers`, `git` unfolds only RFC 822 space- or tab-indented
+  continuations and rejects unindented continuations even after
+  comma-terminated `Wio-` lines. Git parses only the last
   paragraph, so a message can hold one record under this reader, and
   `wio trailers check` fails a message with more than one when the reader is
   `git`, because all but the last would be invisible. A list of Works is how a
@@ -2445,6 +2461,11 @@ reader = "scan"
   `scan` reader. Lists have a cost for any reader: each must expand them, and
   `git log --grep` or a trailer filter on the key finds only the first id of
   a list.
+
+`wio trailers` and `wio trailers fold block` always emit single unwrapped
+lines; continuation unfolding applies only when reading records (and when
+`wio trailers fold body` recognizes wrapped trailing record paragraphs under
+`scan` rules).
 
 The two can disagree on edge cases. Git accepts a last paragraph that is only
 partly trailers when it contains a trailer git generated itself, and `scan`
