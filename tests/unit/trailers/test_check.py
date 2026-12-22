@@ -563,6 +563,7 @@ _WRAPPED_INDENTED = (
     "feat: x\n\n"
     "Wio-Work: k3m9xq,\n  a7b2c4\n"
     "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture,\n  architecture-review\n"
     "Wio-Stage: architecture\n"
     "Wio-Items:\n\tAC-1"
 )
@@ -570,6 +571,7 @@ _WRAPPED_UNINDENTED = (
     "feat: x\n\n"
     "Wio-Work: k3m9xq,\na7b2c4\n"
     "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture,\narchitecture-review\n"
     "Wio-Stage: architecture\n"
     "Wio-Items: AC-1"
 )

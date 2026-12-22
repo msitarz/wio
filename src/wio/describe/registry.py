@@ -683,10 +683,8 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "outside a Work); no `--json` flag."
             ),
             (
-                "`wio trailers <work> <action> <stage>` automatically emits "
-                "`Wio-Pipeline` immediately after `Wio-Action` with the Work's "
-                "resolved stage pipeline (omitted when the Work lacks the "
-                "action, forbidden on `Wio-Work: none`)."
+                "Writes `Wio-Pipeline` immediately after `Wio-Action` "
+                "(omitted without the action, forbidden on `Wio-Work: none`)."
             ),
             (
                 "`--result` is required on gates and forbidden on non-gates. "
