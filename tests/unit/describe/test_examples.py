@@ -82,11 +82,62 @@ def test_engine_examples_include_end_to_end_files_commands_and_trailers() -> Non
     assert "wio check" in joined_commands
     assert "wio lock" in joined_commands
     assert joined_commands.index("wio lock") < joined_commands.index("wio check")
-    assert "git commit --allow-empty" in joined_commands
+    assert "wio contracts new" in joined_commands
+    assert (
+        "trailers=$(wio trailers aaa111 deliver review --result pass" in joined_commands
+    )
+    assert (
+        'git commit --allow-empty -m "chore: review sample" -m "$trailers"'
+        in joined_commands
+    )
     assert "git rm .agents/wio/works/sample/README.md" in joined_commands
     assert "wio next" in joined_commands
     assert "wio trailers check" in joined_commands
+    assert '-m "$(wio trailers none)"' in joined_commands
     _assert_rendered_examples(first, text, payload)
+
+
+def test_config_example_includes_human_gate_and_harness_override_snippet() -> None:
+    """`config --example` shows `judge = "human"` and per-harness stage overrides."""
+    # Given the registered `config` command examples
+    # When querying command_examples("config")
+    examples = command_examples("config")
+    content = "\n".join(file.content for ex in examples for file in ex.files)
+
+    # Then the snippet illustrates both human gates and per-harness overrides
+    assert 'judge = "human"' in content
+    assert "roots = []" in content
+    assert "[stages.review.harnesses.antigravity]" in content
+
+
+@pytest.mark.parametrize("command", ["next", "trailers"])
+def test_inline_examples_fit_within_default_harness_threshold(command: str) -> None:
+    """`next` and `trailers` `--example` outputs stay under the 4096-byte default."""
+    # Given a command descriptor and its examples
+    desc = describe_command(command)
+    examples = command_examples(command)
+
+    # When rendered to text
+    rendered = render_command_text(desc, examples)
+
+    # Then UTF-8 byte length does not exceed the 4096-byte harness threshold
+    assert len(rendered.encode("utf-8")) <= 4096
+
+
+def test_trailers_and_contracts_examples_cover_ref_range_and_contract_commit() -> None:
+    """`trailers` shows `--ref-range` and `contracts` commits with `trailers none`."""
+    # Given the registered `trailers` and `contracts` examples
+    trailer_cmds = "\n".join(
+        c for ex in command_examples("trailers") for c in ex.commands
+    )
+    contract_cmds = "\n".join(
+        c for ex in command_examples("contracts") for c in ex.commands
+    )
+
+    # When inspecting their command lists
+    # Then `--ref-range` and committing a new contract are both demonstrated
+    assert "--ref-range main..HEAD" in trailer_cmds
+    assert "wio trailers none" in contract_cmds
 
 
 @pytest.mark.parametrize("command", registered_commands())

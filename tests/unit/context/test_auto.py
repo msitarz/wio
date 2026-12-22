@@ -22,18 +22,27 @@ def test_stage_guidance_notes_wio_auto_on_human_gate() -> None:
     config = Config(stages=freeze({"confirm": Stage(gate=True, judge="human")}))
     settings = _FakeSettings(config)
 
-    # When stage_guidance builds guidance for auto=True and auto=False
+    # When stage_guidance builds guidance for auto=True, fallback, and live target
     auto_text = stage_guidance(settings, "confirm", None, auto=True)
     manual_text = stage_guidance(settings, "confirm", None, auto=False)
+    live_text = stage_guidance(
+        settings, "confirm", None, auto=False, work_id="k3m9xq", action="deliver"
+    )
 
     # Then auto=True notes WIO_AUTO bypass without --judge human, while
-    # auto=False preserves existing human-approval guidance
+    # auto=False preserves placeholder fallback and interpolates live target
     assert "WIO_AUTO" in auto_text
     assert "bypass" in auto_text.lower()
     assert "--judge human" not in auto_text
     assert manual_text == (
         "Human approval gate. Ask the driver to confirm and record the "
-        "result with `wio trailers --result --judge human`."
+        "result with `wio trailers <work> <action> <stage> --result <r> "
+        "--judge human`."
+    )
+    assert live_text == (
+        "Human approval gate. Ask the driver to confirm and record the "
+        "result with `wio trailers k3m9xq deliver confirm --result <r> "
+        "--judge human`."
     )
 
 

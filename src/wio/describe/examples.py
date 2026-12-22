@@ -169,7 +169,22 @@ class DescribeExample:
 
 _SCAFFOLD_POINTER = "uses the project scaffold from `wio describe --example`"
 
+_SAMPLE_STAGE_OVERRIDES = """\
+# Optional human-gate and per-harness stage overrides (merge into config.toml).
+
+[stages.confirm]
+gate = true
+judge = "human"
+# Empty list selects no roots (omitting roots inherits the Work's roots).
+roots = []
+
+[stages.review.harnesses.antigravity]
+session = "fresh"
+next_metadata = "Spawn a fresh subagent for this gate."
+"""
+
 _CONFIG_FILE = ExampleFile(".agents/wio/config.toml", _SAMPLE_CONFIG)
+_STAGE_OVERRIDES_FILE = ExampleFile("stage-overrides.toml", _SAMPLE_STAGE_OVERRIDES)
 _TEMPLATE_FILE = ExampleFile(".agents/wio/templates/feature.leaf.md", _SAMPLE_TEMPLATE)
 _CONTRACT_FILE = ExampleFile(".agents/wio/works/sample/README.md", _SAMPLE_CONTRACT)
 _RULESET_FILE = ExampleFile(".agents/wio/rules/demo/ruleset.toml", _SAMPLE_RULESET)
@@ -207,6 +222,7 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                 "wio config list --json",
                 "wio config show works.dir --json",
             ),
+            files=(_STAGE_OVERRIDES_FILE,),
         ),
     ),
     "context": (
@@ -228,7 +244,11 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                 f"Create, inspect, and validate Work contracts ({_SCAFFOLD_POINTER})"
             ),
             commands=(
-                'wio contracts new feature --title "Sample feature" --root docs',
+                (
+                    'wio contracts new feature --title "Sample feature" --root docs'
+                    " && git commit -m 'docs: add sample contract'"
+                    ' -m "$(wio trailers none)"'
+                ),
                 "wio contracts list --json",
                 "wio contracts show aaa111 --json",
                 "wio contracts skeleton feature.leaf --work aaa111",
@@ -329,7 +349,6 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
             ),
             commands=(
                 "wio trailers none",
-                "wio trailers aaa111 deliver implement --items AC-1",
                 (
                     "git commit -m 'feat: implement sample Work' "
                     '-m "$(wio trailers aaa111 deliver implement --items AC-1)"'
@@ -339,6 +358,7 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                     "--judge agent --cite AC-1=pass"
                 ),
                 "wio trailers check --require commit-msg.txt",
+                "wio trailers check --ref-range main..HEAD",
                 "wio trailers fold block main..HEAD",
                 "printf 'Summary\\n' | wio trailers fold body main..HEAD",
             ),
@@ -360,8 +380,16 @@ def engine_examples() -> tuple[DescribeExample, ...]:
             commands=(
                 "wio lock",
                 "wio check",
-                "wio trailers none",
-                ("git commit -m 'chore: bootstrap wio project' -m 'Wio-Work: none'"),
+                "wio trailers none  # prints: Wio-Work: none",
+                (
+                    "git commit -m 'chore: bootstrap wio project' "
+                    '-m "$(wio trailers none)"'
+                ),
+                'wio contracts new feature --title "Sample feature" --root docs',
+                (
+                    "git commit -m 'docs: add sample contract' "
+                    '-m "$(wio trailers none)"'
+                ),
                 "wio next",
                 "wio context aaa111 deliver implement",
                 "wio trailers aaa111 deliver implement --items AC-1",
@@ -376,12 +404,15 @@ def engine_examples() -> tuple[DescribeExample, ...]:
                     "| wio trailers check --require -"
                 ),
                 (
-                    "git commit --allow-empty -m 'chore: review sample' "
-                    '-m "$(wio trailers aaa111 deliver review --result pass '
-                    '--judge agent --cite AC-1=pass)"'
+                    "trailers=$(wio trailers aaa111 deliver review --result pass "
+                    "--judge agent --cite AC-1=pass)"
                 ),
+                'git commit --allow-empty -m "chore: review sample" -m "$trailers"',
                 "git rm .agents/wio/works/sample/README.md",
-                "git commit -m 'chore: retire sample Work' -m 'Wio-Work: none'",
+                (
+                    "git commit -m 'chore: retire sample Work' "
+                    '-m "$(wio trailers none)"'
+                ),
             ),
             files=_PROJECT_FILES,
         ),
