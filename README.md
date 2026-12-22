@@ -119,6 +119,7 @@ feat(config): read config.toml
 
 Wio-Work: k3m9xq
 Wio-Action: deliver
+Wio-Pipeline: architecture, architecture-review, implementation, implementation-review, confirm
 Wio-Stage: implementation
 Wio-Items: AC-1, AC-2
 ```

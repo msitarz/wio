@@ -11,12 +11,14 @@ rendering ([render.py](render.py)), and the CLI command handler
 
 ## Guarantees
 
-- **Chronological effective records.** `read_effective_records` walks
-  first-parent commits via `wio.io.ports.History`, parses `Wio-*` trailers with
+- **Chronological effective records.** `read_effective_records`
+  ([`history.pyi`](history.pyi)) walks first-parent commits via
+  `wio.io.ports.History`, parses `Wio-*` trailers (including optional
+  `Wio-Pipeline` onto `EffectiveRecord.pipeline`) with
   `wio.formats.records.read` using the configured `trailers.reader` (`scan` or
   `git`), preserves in-commit record order, skips commits without records,
-  malformed records, and `Wio-Work: none`, and returns immutable
-  `EffectiveRecord` values oldest-to-newest (verified by
+  malformed records (including malformed `Wio-Pipeline`), and `Wio-Work: none`,
+  and returns immutable `EffectiveRecord` values oldest-to-newest (verified by
   [test_history.py](../../../tests/unit/next/test_history.py)).
 - **Revert dropping and restoration.** Standard git revert lines
   (`This reverts commit <sha>.`, matching full or unique prefix SHAs) drop the
@@ -110,10 +112,19 @@ rendering ([render.py](render.py)), and the CLI command handler
   [test_next.py](../../../tests/acceptance/next/test_next.py), and
   [test_system.py](../../../tests/acceptance/next/test_system.py)).
 - **Retired-Work delivery verification.** [`RetiredDeliveryChecker`](retired.py)
-  satisfies `wio.contracts.ports.RetiredDeliveryChecker` structurally using
+  ([`retired.pyi`](retired.pyi)) satisfies
+  `wio.contracts.ports.RetiredDeliveryChecker` structurally using
   [`RevisionSnapshots`](completion.py), [`evaluate_action_evidence`](state.py),
   and [`evaluate_action_completion`](completion.py) so `wio contracts check`
-  reuses `wio.next` semantics without cross-component imports (verified by
+  reuses `wio.next` semantics without cross-component imports. It resolves the
+  exact pipeline solely from `EffectiveRecord.pipeline` on the latest fresh
+  effective record for `(work_id, action)` (with no candidate-template fallback,
+  returning `Unsatisfied` when missing or naming a stage absent from
+  `config.stages`), reads `HEAD` and each distinct `completion_ref` at most once
+  per instance with zero `History.list_files` or `History.show` calls, and
+  bypasses unconfirmed or agent-passed `judge = "human"` gates regardless of
+  `WIO_AUTO`. `wio next` itself stays active-only for `depends_on` and ignores
+  absent or retired ids without invoking `RetiredDeliveryChecker` (verified by
   [test_retired.py](../../../tests/unit/next/test_retired.py)).
 - **Read-only and deterministic.** `wio.next` never writes to the working tree,
   git repository, or event log, and produces byte-for-byte identical output for

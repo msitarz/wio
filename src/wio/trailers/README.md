@@ -9,11 +9,19 @@ and the `Wio-*` record format live in
 - **Shared shape check.** Commit-time (`check --require`), post-hoc (`check`),
   and write paths all share the record parser and shape validation in
   [`wio.formats`](../formats/README.md#the-records-of-a-message).
-- **Commit-time vs. post-hoc strictness.** `check --require` fails on missing
-  records (except merge, revert, reapply, fixup, and squash commits; `amend!`
-  is checked), unknown names, or hidden `Wio-` lines. Plain `check` only
-  enforces shape and warns on names absent from the current config so old
-  commits stay valid.
+- **Automatic `Wio-Pipeline` emission.** The write path
+  ([`write.pyi`](write.pyi)) resolves the Work's action pipeline automatically
+  and emits `Wio-Pipeline` immediately after `Wio-Action` with no manual CLI
+  flag; when the Work lacks that action, it omits `Wio-Pipeline` with the
+  missing-action warning. `TrailersReviewChecker.check` attaches `Wio-Pipeline`
+  internally so `wio log review` needs no pipeline argument.
+- **Commit-time vs. post-hoc strictness.** `check --require`
+  ([`validation.pyi`](validation.pyi)) fails on missing records (except merge,
+  revert, reapply, fixup, and squash commits; `amend!` is checked), missing or
+  mismatched `Wio-Pipeline` (validating retirement commits against `HEAD`),
+  undeclared stage names in `Wio-Pipeline`, unknown names, or hidden `Wio-`
+  lines. Plain `check` only enforces shape, tolerates omitted `Wio-Pipeline`,
+  and warns on names absent from the current config so old commits stay valid.
 - **Unfolded reads, unwrapped writes.** `check`, `fold`, and downstream
   consumers receive unfolded continuation values from
   [`wio.formats.records`](../formats/README.md#the-records-of-a-message) without
@@ -23,6 +31,10 @@ and the `Wio-*` record format live in
   paragraphs under `scan` continuation rules (`read_paragraph` with
   `unindented_comma=True`) so re-folding strips and replaces them without
   disturbing prose.
+- **Pipeline-preserving fold.** [`fold.pyi`](fold.pyi) carries `Wio-Pipeline`
+  onto folded records (keeping the later pipeline on consecutive same-stage
+  merges) and merges adjacent Works only when their `Wio-Pipeline` values match,
+  so history-based retired-dependency checks stay faithful after squash merges.
 - **Gate reviews in one step.** Passing `--result` on a gate stage validates
   the result against `gates.results`, finds the reviewed commit by walking back
   past pure gate commits, emits `Wio-Judge` (`agent` by default), and appends a

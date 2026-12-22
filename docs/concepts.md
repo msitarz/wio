@@ -194,6 +194,7 @@ every other command refuse the config. Bare `wio config` prints the help.
 | --- | --- | --- | --- |
 | `Wio-Work` | *required* | The Works a commit is work on, or `none`. | [Records](#records) |
 | `Wio-Action`, `Wio-Stage` | *required* unless `Wio-Work: none` | The action and stage the commit is work on. | [Records](#records) |
+| `Wio-Pipeline` | *required* at commit time when the Work declares the action; *optional* in post-hoc checks | The action's resolved stage pipeline, emitted automatically. | [Records](#records) |
 | `Wio-Items` | *optional* | The item ids the commit addresses, of the Work's own sections. | [Records](#records) |
 | `Wio-Result` | *required* on a gate, absent elsewhere | The gate's result. | [Records](#records) |
 | `Wio-Judge` | *optional*, on a gate | Who judged the gate; without it, a human did. | [Records](#records) |
@@ -1051,11 +1052,13 @@ depends_on = ["a7b2c4", "k3m9xq"]
   When the dependent has no `@dependencies:<action>` target, or when no
   effective record exists for that id in first-parent history, it is an
   **error** (`The dependency <id> is not a Work`). Otherwise, wio checks the
-  retired Work's history against candidate pipelines from the project's current
-  templates and `[works.defaults.actions]`, honoring reverts, `invalidated_by`
-  and `completion_ref` while bypassing unconfirmed human gates: a satisfied
-  retired dependency passes silently, while an unsatisfied, unlanded or
-  unverifiable one reports an error with guidance.
+  retired Work's history solely against the `Wio-Pipeline` recorded on its
+  latest fresh effective record for that action (with no candidate-template
+  fallback), honoring reverts, `invalidated_by` and `completion_ref` while
+  bypassing unconfirmed human gates: a missing `Wio-Pipeline`, a stage absent
+  from `config.stages`, or a malformed `Wio-Pipeline` fails verification, while
+  a satisfied retired dependency passes silently and an unsatisfied, unlanded
+  or unverifiable one reports an error with guidance.
 - Which actions wait on `depends_on` is configured by `@dependencies:<action>`
   in an action's `after` list
   ([What `wio next` proposes](#what-wio-next-proposes)): a workflow can hold
@@ -2248,6 +2251,7 @@ a paragraph of git trailers in the commit's message:
 ```text
 Wio-Work: k3m9xq
 Wio-Action: deliver
+Wio-Pipeline: architecture, architecture-review, implementation, implementation-review, confirm
 Wio-Stage: architecture-review
 Wio-Items: AC-1, AC-3
 Wio-Result: pass
@@ -2257,6 +2261,7 @@ Wio-Result: pass
 | --- | --- |
 | `Wio-Work` | The Work's id; several ids separated by a comma and one space, for Works that share the rest of the record; or `none` for a commit that belongs to no Work. Required. |
 | `Wio-Action` | The action the stage belongs to. Required unless the Work is `none`. |
+| `Wio-Pipeline` | The action's resolved stage pipeline, distinct stage names separated by a comma and one space. Emitted automatically by `wio trailers` (no manual flag) and required at commit time when the Work declares the action; forbidden on `Wio-Work: none`; optional in shape and post-hoc checks so legacy records stay valid. |
 | `Wio-Stage` | The stage the commit works on. Required unless the Work is `none`. |
 | `Wio-Items` | The item ids this commit addresses, of the Work's own sections, separated by a comma and one space. Optional. |
 | `Wio-Result` | The gate's result, one of the `gates.results` in the config. Only for stages that judge an artifact. |
@@ -2314,12 +2319,15 @@ Wio-Result: pass
   record, and a squash merge keeps only the body, so the body carries what a
   reader needs and no repetition. The fold takes two steps, in this order.
   - For each Work, consecutive records of the same action and stage become one
-    record at the later position, with the ids united in order of appearance and
-    the latest result and judge. This loses nothing a reader uses, because only
+    record at the later position, with the ids united in order of appearance,
+    the later `Wio-Pipeline` when present (otherwise the earlier one), and the
+    latest result and judge. This loses nothing a reader uses, because only
     the latest record of a stage counts, and the ids of a stage are read from
     the window of its earlier stages alone, not from `invalidated_by`.
-  - Then consecutive records that differ only in the Work become one list, in
-    the order of the history; records with any other difference stay apart. Only
+  - Then consecutive records that differ only in the Work (matching action,
+    pipeline, stage, items, result and judge) become one list, in
+    the order of the history; records with any other difference, including a
+    differing or missing `Wio-Pipeline`, stay apart. Only
     neighbors merge, because a record between two others can matter: a child
     delivered again after its parent integrated makes the parent stale
     ([What `wio next` proposes](#what-wio-next-proposes)), and merging the two
@@ -2343,8 +2351,11 @@ wio trailers <work>[,<work>...] <action> <stage> [--items ...]
 
 It prints a checked record: each Work exists in the working tree or in `HEAD`,
 the item ids are among each listed Work's own item ids, the result is in
-the vocabulary and present exactly when the stage is a gate, and the stage is in
-each Work's actions (a warning, as in `wio context`). On the command line the
+the vocabulary and present exactly when the stage is a gate, the stage is in
+each Work's actions (a warning, as in `wio context`), and `Wio-Pipeline` is
+emitted automatically immediately after `Wio-Action` with the Work's resolved
+pipeline whenever the Work declares that action (omitted with the missing-action
+warning otherwise). On the command line the
 ids are separated by commas alone, and the record separates them with a comma
 and a space, in the order given. A list names no Work twice. A Work found only
 in `HEAD` is one that the change being committed deletes, so the commit that
@@ -2387,7 +2398,10 @@ modes, because a message is checked either when it is written or long after.
 
 - **At commit time, `--require`.** It checks every record as `wio trailers` does
   when it writes one: the Work exists in the index or in `HEAD`, its item ids
-  exist, the names are in the config, and a result is present exactly on gates.
+  exist, the names are in the config, `Wio-Pipeline` matches the Work's
+  resolved pipeline in exact stage set and order (with `HEAD` fallback on
+  retirement commits) and names only declared stages, and a result is present
+  exactly on gates.
   Failures are errors, because the message is checked against the config it was
   written for. It also fails a message without a record, except a message whose
   subject starts with `Merge`, `Revert`, `Reapply`, `fixup!` or `squash!`, each
@@ -2398,8 +2412,10 @@ modes, because a message is checked either when it is written or long after.
   up with. A project calls it from a commit-msg hook.
 - **Afterwards, without `--require`,** for a pull request body or a range of
   commits in CI. It checks the shape of every record (the keys, the id's form, a
-  result's value, the ids of a list), and reports names that the current config
-  does not know as **warnings**: a record that was valid when it was written
+  result's value, the ids of a list, and `Wio-Pipeline` syntax when present),
+  tolerates omitted `Wio-Pipeline`, and reports names that the current config
+  does not know (including undeclared stages in `Wio-Pipeline`) as **warnings**:
+  a record that was valid when it was written
   never fails later because the config changed. A `Wio-` key it does not know,
   such as `Wio-Criteria`, which carried item ids before `Wio-Items` did, is a
   warning too, and the readers ignore its value, so old records still count for
