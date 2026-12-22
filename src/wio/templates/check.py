@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from functools import partial
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from wio.formats.errors import DirectiveSyntaxError, MetadataBlockError
 from wio.formats.schema import (
@@ -23,7 +23,7 @@ lazy from wio.formats import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Iterator, Mapping
+    from collections.abc import Collection, Container, Iterable, Iterator, Mapping
     from pathlib import Path
 
     from wio.io.ports import FileSystem
@@ -331,7 +331,10 @@ def _value_problems(
 
 
 def _undeclared(
-    place: str, noun: str, names: Iterable[str], declared: Mapping[str, object]
+    place: str,
+    noun: Literal["stage preset", "stage"],
+    names: Iterable[str],
+    declared: Container[str],
 ) -> list[Diagnostic]:
     """Make an error for each name that the config does not declare."""
     return [

@@ -20,12 +20,18 @@ type HierarchyMode = Literal["flat", "nesting"]
 type Reader = Literal["scan", "git"]
 """Who reads the records of a message: wio's own scan, or git's trailer parser."""
 
+type SessionMode = Literal["any", "fresh"]
+"""Whether a stage may continue an existing agent session or needs a fresh one."""
+
+type Pipeline = str | tuple[str, ...]
+"""A stage preset id, or the stages of an action, as a Work or template writes them."""
+
 
 @dataclass(frozen=True)
 class Defaults:
     """The default pipelines of the actions, for Works without a template."""
 
-    actions: frozendict[str, str | tuple[str, ...]] = field(
+    actions: frozendict[str, Pipeline] = field(
         default=frozendict(),
         metadata={
             "description": (
@@ -238,7 +244,7 @@ class StageHarness:
             `stages.<name>.next_metadata`; `""` clears any default.
     """
 
-    session: Literal["any", "fresh"] | None = field(
+    session: SessionMode | None = field(
         default=None,
         metadata={
             "description": (
@@ -301,7 +307,7 @@ class Stage:
         default=None,
         metadata={"description": "Who judges a gate, when it is the driver."},
     )
-    session: Literal["any", "fresh"] = field(
+    session: SessionMode = field(
         default="any",
         metadata={
             "description": (

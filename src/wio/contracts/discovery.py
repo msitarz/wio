@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
     from wio.io.ports import FileSystem
     from wio.models.block import MetadataBlock
+    from wio.models.config import Pipeline
     from wio.models.config import Works as WorksSettings
 
 _DEFAULT_DIR = ".agents/wio/works"
@@ -316,7 +317,7 @@ def _strings(value: object) -> tuple[str, ...] | None:
     return tuple(value)
 
 
-def read_actions(value: object) -> dict[str, str | tuple[str, ...]] | None:
+def read_actions(value: object) -> dict[str, Pipeline] | None:
     """Read the `[actions]` table of a block.
 
     It is the rule that `discover_works` applies, and that a command which reads

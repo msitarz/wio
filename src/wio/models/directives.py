@@ -2,6 +2,10 @@
 """The types of a heading's directives and of the table that documents them."""
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from wio.models.heading import HeadingLevel
 
 
 @dataclass(frozen=True)
@@ -53,7 +57,7 @@ class DirectiveHeading:
     """
 
     text: str
-    level: int
+    level: HeadingLevel
     directives: tuple[Directive, ...]
 
 

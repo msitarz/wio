@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
     from wio.io.ports import Stdio
     from wio.models.config import Config
+    from wio.models.listing import AppliedLayer
     from wio.models.rule import LoadedRuleset, Rule
     from wio.models.rules import Decision
     from wio.rules import Services
@@ -130,9 +131,14 @@ def _view(request: ListRequest) -> str:
     return "every rule"
 
 
-def _layers(roots: tuple[str, ...] | None, stage: str | None) -> tuple[str, ...]:
+def _layers(
+    roots: tuple[str, ...] | None, stage: str | None
+) -> tuple[AppliedLayer, ...]:
     """Name the layers a view applies."""
-    names = [("roots", roots is not None), ("stage", stage is not None)]
+    names: tuple[tuple[AppliedLayer, bool], ...] = (
+        ("roots", roots is not None),
+        ("stage", stage is not None),
+    )
     found = [name for name, applied in names if applied]
     return (*found, "always fields") if found else ()
 
@@ -281,7 +287,7 @@ def run_list(services: Services, args: Namespace, stdio: Stdio) -> int:
     try:
         listing = list_view(request, config, rulesets, services.work_roots)
     except KeyError as error:
-        raise WioError(_unknown(error.args[0], request)) from error
+        raise WioError(_unknown(str(error.args[0]), request)) from error
     except ValueError as error:
         raise WioError(str(error)) from error
     listing = _refined(listing, request, config, rulesets)
@@ -335,7 +341,7 @@ def _inside(root: Path, cwd: Path, text: str) -> PurePosixPath:
     return PurePosixPath(absolute.relative_to(root).as_posix())
 
 
-def _unknown(name: object, request: ListRequest) -> str:
+def _unknown(name: str, request: ListRequest) -> str:
     """Say which name of the request is not known."""
     if name == request.stage:
         return f"The config has no stage `{name}`."

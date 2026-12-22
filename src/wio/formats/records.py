@@ -9,7 +9,7 @@ message as text and touch no file, git or config.
 import re
 from itertools import groupby
 from operator import attrgetter
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from wio.formats.rendering import KEYS
 from wio.models.records import Finding, Reading, Record, Trailer
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
 
     from wio.models.config import Reader
+    from wio.models.records import FindingKind
 
 type _Block = list[tuple[int, str]]
 """A paragraph as its lines with their 1-based numbers in the message."""
@@ -263,7 +264,7 @@ _VALUE_CHECKS: dict[str, Callable[[str], str | None]] = {
 
 
 def _finding(
-    kind: Literal["malformed", "unknown-key", "invisible"],
+    kind: FindingKind,
     trailer: Trailer,
     message: str,
     key: str | None = None,

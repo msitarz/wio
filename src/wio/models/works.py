@@ -2,7 +2,11 @@
 """The type of a Work that was found in the Works directory."""
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 lazy from pathlib import Path
+
+if TYPE_CHECKING:
+    from wio.models.config import Pipeline
 
 
 @dataclass(frozen=True)
@@ -36,4 +40,4 @@ class Work:
     template: str | None
     roots: tuple[str, ...]
     depends_on: tuple[str, ...]
-    actions: frozendict[str, str | tuple[str, ...]]
+    actions: frozendict[str, Pipeline]

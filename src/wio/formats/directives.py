@@ -2,6 +2,7 @@
 """The grammar of the directives on a heading, and the table that documents it."""
 
 import re
+from typing import TYPE_CHECKING, cast
 
 from wio.formats.errors import DirectiveSyntaxError
 from wio.models.directives import (
@@ -13,6 +14,9 @@ from wio.models.directives import (
     Pattern,
     Required,
 )
+
+if TYPE_CHECKING:
+    from wio.models.heading import HeadingLevel
 
 DIRECTIVES: tuple[DirectiveSpec, ...] = (
     DirectiveSpec(
@@ -112,7 +116,7 @@ def read_directive_heading(line: str) -> DirectiveHeading | None:
     heading = _HEADING.match(line)
     if heading is None:
         return None
-    level = len(heading[1])
+    level = cast("HeadingLevel", len(heading[1]))
     opener = _OPENER.search(line, heading.end())
     if opener is None:
         return DirectiveHeading(line[heading.end() :].strip(), level, ())

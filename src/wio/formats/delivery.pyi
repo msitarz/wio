@@ -6,7 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from wio.models.config import Bundle, Log, Stage
+from wio.models.config import Bundle, Log, SessionMode, Stage
+
+type OutputOption = str | Literal[False] | None
+"""Parsed `--output` option: `False` if omitted, `None` if bare, or explicit path."""
 
 DEFAULT_SIZE_THRESHOLD: int
 """Fallback UTF-8 byte threshold (`4096`) for harness auto-delivery when unset."""
@@ -76,7 +79,7 @@ class ResolvedStage:
           to `None`).
     """
 
-    session: Literal["any", "fresh"]
+    session: SessionMode
     next_metadata: str | None
 
 def resolve_active_harness(log: Log, getenv: Callable[[str], str | None]) -> str | None:
@@ -194,7 +197,7 @@ def resolve_delivery_thresholds(
 
 def resolve_delivery_target(
     *,
-    output: str | Literal[False] | None,
+    output: OutputOption,
     inline: bool,
     output_bytes: int,
     thresholds: DeliveryThresholds,

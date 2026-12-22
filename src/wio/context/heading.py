@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from wio.context.guidance import escape_skill_field
 
 if TYPE_CHECKING:
-    from wio.models.config import Stage
+    from wio.models.config import SessionMode, Stage
 
 
 def header(
@@ -47,6 +47,6 @@ def _gate(stage: Stage) -> str:
     return "yes" if stage.judge is None else "yes, judged by a person"
 
 
-def _session(stage: Stage) -> str:
+def _session(stage: Stage) -> SessionMode:
     """Give a stage's advice on the session that runs it."""
     return stage.session

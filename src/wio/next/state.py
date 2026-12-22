@@ -12,7 +12,8 @@ from wio.next.history import EffectiveRecord
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
-    from wio.models.config import Config, Stage
+    from wio.models.config import Config, SessionMode, Stage
+    from wio.models.records import Judge
     from wio.next.completion import RevisionSnapshots
 
 type WorkStatus = Literal["ready", "blocked", "done"]
@@ -111,8 +112,8 @@ class NextStep:
     action: str | None
     stage: str | None
     gate: bool | None
-    session: Literal["any", "fresh"] | None
-    judge: Literal["agent", "human"] | None
+    session: SessionMode | None
+    judge: Judge | None
     reason: str
     blocked_by: tuple[str, ...]
     prolog: str | None = None
@@ -1020,8 +1021,8 @@ def _stage_metadata(
     getenv: Callable[[str], str | None] | None = None,
 ) -> tuple[
     bool | None,
-    Literal["any", "fresh"] | None,
-    Literal["agent", "human"] | None,
+    SessionMode | None,
+    Judge | None,
     str | None,
 ]:
     """Resolve `(gate, session, judge, next_metadata)` for `stage_name`."""
@@ -1030,7 +1031,7 @@ def _stage_metadata(
     stage_cfg = config.stages.get(stage_name)
     if stage_cfg is None:
         return (False, "any", None, None)
-    judge: Literal["agent", "human"] | None = (
+    judge: Judge | None = (
         ("human" if stage_cfg.judge == "human" else "agent") if stage_cfg.gate else None
     )
     resolved = resolve_stage_settings(

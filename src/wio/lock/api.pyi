@@ -13,6 +13,9 @@ from wio.models.diagnostics import Diagnostic
 type DiffKind = Literal["added", "removed", "changed"]
 """Classification of one drift entry between committed and current snapshots."""
 
+type LockSection = Literal["config", "templates", "rules", "skills"]
+"""Top-level section name in a lockfile snapshot diff."""
+
 LOCKFILE_PATH: str
 """Repo-relative POSIX path of the workflow lockfile (`.agents/wio/wio.lock`)."""
 
@@ -102,7 +105,7 @@ class DiffEntry:
         kind: `"added"`, `"removed"`, or `"changed"`.
     """
 
-    section: str
+    section: LockSection
     key: str
     kind: DiffKind
 

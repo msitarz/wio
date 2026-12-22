@@ -13,11 +13,11 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from wio.io.ports import FileSystem
+    from wio.models.config import Pipeline
     from wio.models.template import Template
 
-type Pipeline = str | tuple[str, ...]
-"""A stage preset id, or the stages of an action, as a Work or a template writes
-them."""
+type InheritedSource = Literal["template", "defaults"]
+"""Where inherited actions come from: the template or `[works.defaults.actions]`."""
 type ActionSource = Literal["work", "template", "defaults"]
 """Where a resolved action comes from: the Work's own `[actions]`, its template,
 or the config's `[works.defaults.actions]`."""
@@ -56,7 +56,7 @@ class ResolvedAction:
 def resolve_actions(
     own: Mapping[str, Pipeline],
     inherited: Mapping[str, Pipeline],
-    inherited_from: Literal["template", "defaults"],
+    inherited_from: InheritedSource,
 ) -> tuple[ResolvedAction, ...]:
     """Layer a Work's own `[actions]` over what it inherits.
 
