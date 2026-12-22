@@ -317,6 +317,13 @@ path = ".agents/wio/rules/python/PYT005-fix-the-cause.md"
 sha256 = "c4044923f5ac5d8f8dce469ff5404227fd394bcd418ca01982dc50aca6ed92b1"
 
 [[rules]]
+ruleset = "python"
+code = "PYT006"
+name = "narrow-domain-types"
+path = ".agents/wio/rules/python/PYT006-narrow-domain-types.md"
+sha256 = "77e0a179e64753df30d7162151e774fba3fcc13bd793f097318e8b9fd65a7367"
+
+[[rules]]
 ruleset = "verification"
 code = "VER001"
 name = "iterate-with-targeted-checks"
