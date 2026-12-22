@@ -75,7 +75,8 @@ _CONCEPTS: tuple[Concept, ...] = (
     Concept("Rule", "Scoped coding or writing guideline delivered with stage context."),
     Concept(
         "Trailer",
-        "`Wio-*` git commit trailer recording work, stage and gate results.",
+        "`Wio-*` git commit trailer recording work, action, pipeline, stage "
+        "and gate results.",
     ),
 )
 
@@ -331,8 +332,9 @@ _COMMANDS: dict[str, CommandDescription] = {
             (
                 "Retired `depends_on` ids pass `check` when effective `Wio-*` "
                 "records at `HEAD` (and any configured `completion_ref`) satisfy "
-                "each required `@dependencies:<action>` action under current "
-                "pipelines."
+                "each required `@dependencies:<action>` action under the "
+                "`Wio-Pipeline` recorded on its latest fresh effective record "
+                "(rather than current template candidates)."
             ),
             (
                 "Work ids are 6 characters from the 32-character alphabet "
@@ -681,6 +683,12 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "outside a Work); no `--json` flag."
             ),
             (
+                "`wio trailers <work> <action> <stage>` automatically emits "
+                "`Wio-Pipeline` immediately after `Wio-Action` with the Work's "
+                "resolved stage pipeline (omitted when the Work lacks the "
+                "action, forbidden on `Wio-Work: none`)."
+            ),
+            (
                 "`--result` is required on gates and forbidden on non-gates. "
                 "`--judge` (`human` | `agent`) defaults to `agent` with "
                 "`--result` and is refused without it."
@@ -695,9 +703,10 @@ _COMMANDS: dict[str, CommandDescription] = {
             (
                 "`check --require` exempts `Merge `, `Revert `, `Reapply `, "
                 "`fixup! `, and `squash! `. check --require fails on missing "
-                "records, unknown names, or bad `Wio-` lines; plain check warns "
-                "on unknown config names. Diagnostics go to stderr; stdout is "
-                "empty (exit 0)."
+                "records, missing or mismatched `Wio-Pipeline`, unknown names, "
+                "or bad `Wio-` lines; plain check warns on unknown config names "
+                "(and allows omitted `Wio-Pipeline`). Diagnostics go to stderr; "
+                "stdout is empty (exit 0)."
             ),
             (
                 "wio trailers <work> accepts one Work id and refuses "
@@ -708,7 +717,10 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "fold block <range> prints folded paragraphs; fold body "
                 "<range> reads a pull request body on stdin and appends the "
                 "folded block (stripping trailing record paragraphs, including "
-                "wrapped ones under `scan` rules)."
+                "wrapped ones under `scan` rules). Folding preserves "
+                "`Wio-Pipeline` (keeping the latest on consecutive merges) and "
+                "merges adjacent Works only when their `Wio-Pipeline` values "
+                "match."
             ),
             (
                 "The `scan` reader unfolds both indented RFC 822 continuations "

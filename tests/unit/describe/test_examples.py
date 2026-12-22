@@ -93,6 +93,7 @@ def test_engine_examples_include_end_to_end_files_commands_and_trailers() -> Non
     assert "git rm .agents/wio/works/sample/README.md" in joined_commands
     assert "wio next" in joined_commands
     assert "wio trailers check" in joined_commands
+    assert "Wio-Pipeline: implement, review" in joined_commands
     assert '-m "$(wio trailers none)"' in joined_commands
     _assert_rendered_examples(first, text, payload)
 

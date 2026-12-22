@@ -401,6 +401,7 @@ def engine_examples() -> tuple[DescribeExample, ...]:
                 (
                     "printf 'feat: implement sample\\n\\n"
                     "Wio-Work: aaa111\\nWio-Action: deliver\\n"
+                    "Wio-Pipeline: implement, review\\n"
                     "Wio-Stage: implement\\nWio-Items: AC-1\\n' "
                     "| wio trailers check --require -"
                 ),

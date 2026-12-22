@@ -333,7 +333,10 @@ def _trailers() -> tuple[ReferenceEntry, ...]:
     descriptions = (
         "none allows no other key.",
         "Action name.",
-        "Resolved stage pipeline separated by comma and space.",
+        (
+            "Auto-emitted stage pipeline (comma and space); required by "
+            "check --require, preserved by fold, optional on plain check."
+        ),
         "Stage name.",
         "Item ids separated by comma and space, matching section pattern= ids.",
         "A result from gates.results.",
