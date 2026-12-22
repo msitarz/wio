@@ -113,3 +113,19 @@ def test_describe_command_raises_wio_error_for_unknown_name() -> None:
     assert unknown in message
     for name in registered_commands():
         assert name in message
+
+
+def test_describe_command_trailers_documents_continuation_unfolding() -> None:
+    """AC-4: `trailers` describes `scan`/`git` continuation unfolding and emission."""
+    # Given the trailers command descriptor
+    # When describe_command is called for trailers
+    desc = describe_command("trailers")
+    text = " ".join(desc.invariants)
+
+    # Then invariants state scan/git continuation unfolding, unwrapped emission,
+    # and wrapped trailing-paragraph stripping in fold body
+    assert "`scan` reader unfolds both indented RFC 822 continuations" in text
+    assert "unindented continuations after comma-terminated `Wio-*` lines" in text
+    assert "`git` reader unfolds only indented continuations" in text
+    assert "`wio trailers` emits single unwrapped lines" in text
+    assert "wrapped ones under `scan` rules" in text
