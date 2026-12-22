@@ -38,7 +38,7 @@ inline output.
 - A-1: `<N>` is the UTF-8 byte length of the rendered text written to disk,
   matching the `output_bytes` value compared against `auto_threshold`.
 - A-2: On `wio context`, emitting the spill `note:` right after file delivery
-  succeeds (alongside any in-worktree warning and before gate-read warnings)
+  succeeds (after any inside-worktree warning and before gate-read warnings)
   preserves callers' expected warning order.
 
 ## Mechanisms
@@ -103,8 +103,9 @@ class TempFileTarget:
 
 #### Inline and explicit targets stay unchanged
 
-- Given `inline=True`, `isinstance(output, str)`, `not
-  thresholds.harness_detected`, or `output_bytes <= thresholds.auto_threshold`.
+- Given `inline=True`, `isinstance(output, str)`, or `output=False` with either
+  `not thresholds.harness_detected` or
+  `output_bytes <= thresholds.auto_threshold`.
 - When `resolve_delivery_target` is called.
 - Then it returns `InlineTarget()` or `ExplicitFileTarget(path=output)` as
   before, with `TempFileTarget()` equal to `TempFileTarget(auto=False)`.
@@ -195,8 +196,9 @@ inline-only `size_warning`, and single `context` event logging.
   outside a harness session, or failing to resolve `$TMPDIR` or write the file.
 - When `wio context` finishes.
 - Then no `note: wrote` line appears on `stderr`, inline `size_warning` behavior
-  stays unchanged, and write failures exit `2` with empty `stdout`, only the
-  `error:` diagnostic, and no logged `context` event.
+  stays unchanged, and write failures exit `2` with empty `stdout`, the `error:`
+  diagnostic (preserving any pre-delivery compiler or lockfile warnings), and no
+  logged `context` event.
 
 ### AC-4: `wio describe` documents the automatic-spill stderr note
 
