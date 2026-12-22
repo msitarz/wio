@@ -106,20 +106,38 @@ def test_config_example_includes_human_gate_and_harness_override_snippet() -> No
 
     # Then the snippet illustrates both human gates and per-harness overrides
     assert 'judge = "human"' in content
+    assert "roots = []" in content
     assert "[stages.review.harnesses.antigravity]" in content
 
 
-def test_next_example_fits_within_default_harness_threshold() -> None:
-    """`wio describe next --example` stays inline under the 4096-byte default."""
-    # Given the `next` descriptor and its command examples
-    desc = describe_command("next")
-    examples = command_examples("next")
+@pytest.mark.parametrize("command", ["next", "trailers"])
+def test_inline_examples_fit_within_default_harness_threshold(command: str) -> None:
+    """`next` and `trailers` `--example` outputs stay under the 4096-byte default."""
+    # Given a command descriptor and its examples
+    desc = describe_command(command)
+    examples = command_examples(command)
 
     # When rendered to text
     rendered = render_command_text(desc, examples)
 
     # Then UTF-8 byte length does not exceed the 4096-byte harness threshold
     assert len(rendered.encode("utf-8")) <= 4096
+
+
+def test_trailers_and_contracts_examples_cover_ref_range_and_contract_commit() -> None:
+    """`trailers` shows `--ref-range` and `contracts` commits with `trailers none`."""
+    # Given the registered `trailers` and `contracts` examples
+    trailer_cmds = "\n".join(
+        c for ex in command_examples("trailers") for c in ex.commands
+    )
+    contract_cmds = "\n".join(
+        c for ex in command_examples("contracts") for c in ex.commands
+    )
+
+    # When inspecting their command lists
+    # Then `--ref-range` and committing a new contract are both demonstrated
+    assert "--ref-range main..HEAD" in trailer_cmds
+    assert "wio trailers none" in contract_cmds
 
 
 @pytest.mark.parametrize("command", registered_commands())

@@ -78,7 +78,9 @@ class Composition:
         settings = _BundleSettings(config)
         name = stage_settings.skill
         skill = self._find_skill(name)
-        stage_text = guidance.stage_guidance(settings, stage, skill, auto=auto)
+        stage_text = guidance.stage_guidance(
+            settings, stage, skill, auto=auto, work_id=work_id, action=action
+        )
         rules = section.rules_section(selection, settings, self.topics)
         heading_skill = (
             (name, skill.directory, skill.files_hash)

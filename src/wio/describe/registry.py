@@ -93,9 +93,9 @@ _WORKFLOW: tuple[WorkflowStep, ...] = (
         "them together with `wio check`. Run `wio "
         "describe <command> [--json]` for a command's forms, invariants, and "
         "authoring references; pass `--example` to `wio describe [<command>]` "
-        "for complete, valid examples (oversized harness output writes to "
-        "`$TMPDIR/wio/describe/` and prints the path; pass `--inline` to print "
-        "it directly). `wio describe config` "
+        "for complete, valid examples (harness output above 4096 bytes by "
+        "default writes to `$TMPDIR/wio/describe/` and prints the path; pass "
+        "`--inline` to print it directly). `wio describe config` "
         "lists every `WIO_*` environment control (`WIO_AUTO`, `WIO_HOME`, "
         "`WIO_LOG`, `WIO_PREFER_HARNESS`).",
     ),
@@ -668,58 +668,45 @@ _COMMANDS: dict[str, CommandDescription] = {
         ),
         invariants=(
             (
-                "Every commit carries `Wio-*` trailers (`Wio-Work: none` when "
-                "outside a Work)."
+                "Every commit carries `Wio-*` trailers (`Wio-Work: none` "
+                "outside a Work); no `--json` flag."
             ),
-            "This command has no `--json` flag.",
             (
                 "`--result` is required on gates and forbidden on non-gates. "
-                "`--judge` accepts `human` or `agent`, defaults to `agent` with "
-                "`--result`, and is refused without `--result`."
+                "`--judge` (`human` | `agent`) defaults to `agent` with "
+                "`--result` and is refused without it."
             ),
             (
-                "`--result` (with optional `--cite`) writes a review event to "
-                "the clone log on each call (capture its output once before "
-                "committing), snapshots the first commit from `HEAD` down "
-                "holding something other than this gate's own records as the "
-                "reviewed commit (`--cite` accepts comma-separated or repeated "
-                "`KEY=RESULT` entries, requires `--result`, and does not "
-                "print a `Wio-Cite:` trailer). When a gate review makes no file "
-                "edits, commit its trailers with `git commit --allow-empty`."
+                "`--result` logs a review event per call (capture once before "
+                "commit) for the first commit from `HEAD` down not solely "
+                "this gate's records. `--cite` (comma-separated or repeated "
+                "`KEY=RESULT`) requires `--result` and emits no `Wio-Cite:` "
+                "trailer. No edits? Use `git commit --allow-empty`."
             ),
             (
-                "`check --require` exempts git-generated subjects beginning `Merge `, "
-                "`Revert `, `Reapply `, `fixup! `, or `squash! `; `check` without "
-                "`--require` checks pull request bodies or ranges leniently."
+                "`check --require` exempts `Merge `, `Revert `, `Reapply `, "
+                "`fixup! `, and `squash! `. check --require fails on missing "
+                "records, unknown names, or bad `Wio-` lines; plain check warns "
+                "on unknown config names. Diagnostics go to stderr; stdout is "
+                "empty (exit 0)."
             ),
             (
                 "wio trailers <work> accepts one Work id and refuses "
-                "comma-separated lists; folded or hand-authored multi-work "
-                "records read `Wio-Work: id1, id2`."
+                "comma-separated lists; folded/hand-authored records read "
+                "`Wio-Work: id1, id2`."
             ),
             (
-                "fold block <range> prints the folded `Wio-*` record paragraphs; "
-                "fold body <range> reads a pull request body on stdin and appends "
-                "the folded block at the end."
+                "fold block <range> prints folded paragraphs; fold body "
+                "<range> reads a pull request body on stdin and appends the "
+                "folded block."
             ),
             (
-                "check --require fails on missing records outside exempt "
-                "subjects, unknown config names, or rejected `Wio-` lines; plain "
-                "check warns on unknown config names and validates record shape "
-                "so historical records stay valid. All `check` modes write "
-                "diagnostics to stderr and nothing to stdout (exit 0 is silent)."
+                "`--items` takes comma-separated ids with optional whitespace "
+                "around commas (matching `pattern=`) and writes `AC-1, AC-2`."
             ),
             (
-                "`--items` accepts comma-separated item ids with optional "
-                "whitespace around commas (for example, `--items AC-1,AC-2` or "
-                '`--items "AC-1, AC-2"`) matching contract section `pattern=` '
-                "directives and writes `Wio-Items` formatted as `AC-1, AC-2`."
-            ),
-            (
-                "Pass the entire trailer block as one commit paragraph (for "
-                "example, `git commit -F commit-msg.txt` or a single `-m` "
-                "containing the `wio trailers` output), not one `-m` per "
-                "trailer line."
+                "Pass the whole trailer block as one commit paragraph "
+                "(`-F commit-msg.txt` or single `-m`), not one `-m` per line."
             ),
         ),
     ),

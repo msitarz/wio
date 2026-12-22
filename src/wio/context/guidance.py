@@ -27,12 +27,38 @@ def escape_skill_field(text: str) -> str:
     return text.translate(_SKILL_ESCAPES)
 
 
+def _human_gate_guidance(
+    stage_name: str,
+    *,
+    auto: bool,
+    work_id: str | None,
+    action: str | None,
+) -> str:
+    """Return human-approval guidance for a pure `judge = "human"` gate."""
+    if auto:
+        return (
+            "Human approval gate. `WIO_AUTO` is active and bypasses human "
+            "confirmation; no human gate record is needed."
+        )
+    target = (
+        f"{work_id} {action} {stage_name}"
+        if work_id is not None and action is not None
+        else "<work> <action> <stage>"
+    )
+    return (
+        "Human approval gate. Ask the driver to confirm and record the "
+        f"result with `wio trailers {target} --result <r> --judge human`."
+    )
+
+
 def stage_guidance(
     settings: Settings,
     stage_name: str,
     skill: FoundSkill | None,
     *,
     auto: bool = False,
+    work_id: str | None = None,
+    action: str | None = None,
 ) -> str:
     r"""Give a session the guidance for its stage.
 
@@ -48,6 +74,8 @@ def stage_guidance(
             `None` for a stage with a goal.
         auto: When `True` and `stage` is a pure `judge = "human"` gate, report
             that `WIO_AUTO` bypasses human confirmation.
+        work_id: Optional Work id interpolated into human-gate guidance.
+        action: Optional action name interpolated into human-gate guidance.
 
     Returns:
         The goal unchanged, including an empty goal, human-gate guidance, or
@@ -63,15 +91,8 @@ def stage_guidance(
     if stage.goal is not None:
         return stage.goal
     if stage.judge == "human":
-        if auto:
-            return (
-                "Human approval gate. `WIO_AUTO` is active and bypasses human "
-                "confirmation; no human gate record is needed."
-            )
-        return (
-            "Human approval gate. Ask the driver to confirm and record the "
-            "result with `wio trailers <work> <action> <stage> --result <r> "
-            "--judge human`."
+        return _human_gate_guidance(
+            stage_name, auto=auto, work_id=work_id, action=action
         )
     if stage.skill is None or skill is None:
         message = f"Stage `{stage_name}` requires a configured and resolved skill."

@@ -175,6 +175,8 @@ _SAMPLE_STAGE_OVERRIDES = """\
 [stages.confirm]
 gate = true
 judge = "human"
+# Empty list selects no roots (omitting roots inherits the Work's roots).
+roots = []
 
 [stages.review.harnesses.antigravity]
 session = "fresh"
@@ -242,7 +244,11 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                 f"Create, inspect, and validate Work contracts ({_SCAFFOLD_POINTER})"
             ),
             commands=(
-                'wio contracts new feature --title "Sample feature" --root docs',
+                (
+                    'wio contracts new feature --title "Sample feature" --root docs'
+                    " && git commit -m 'docs: add sample contract'"
+                    ' -m "$(wio trailers none)"'
+                ),
                 "wio contracts list --json",
                 "wio contracts show aaa111 --json",
                 "wio contracts skeleton feature.leaf --work aaa111",
@@ -343,7 +349,6 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
             ),
             commands=(
                 "wio trailers none",
-                "wio trailers aaa111 deliver implement --items AC-1",
                 (
                     "git commit -m 'feat: implement sample Work' "
                     '-m "$(wio trailers aaa111 deliver implement --items AC-1)"'
@@ -353,6 +358,7 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
                     "--judge agent --cite AC-1=pass"
                 ),
                 "wio trailers check --require commit-msg.txt",
+                "wio trailers check --ref-range main..HEAD",
                 "wio trailers fold block main..HEAD",
                 "printf 'Summary\\n' | wio trailers fold body main..HEAD",
             ),

@@ -46,7 +46,8 @@ def _config() -> tuple[ReferenceEntry, ...]:
         _entry(
             "stage roots",
             s.WORK_ROOT_TOKEN,
-            "Use in stages.<name>.roots for the Work's roots.",
+            "Use @work for the Work's roots; omit roots to inherit them, or "
+            "set roots = [] to select no roots.",
         ),
         _entry(
             "action references",
@@ -269,7 +270,9 @@ def _rules() -> tuple[ReferenceEntry, ...]:
             f"description is optional. [families] maps uppercase prefixes to "
             f"topics and is required for every family used by rule files. "
             "[rule_presets.<name>] is optional and accepts "
-            f"{', '.join(s.RULESET_PRESET_KEYS)}.",
+            f"{', '.join(s.RULESET_PRESET_KEYS)}. Set alias and "
+            "root_independent in config.toml under [rulesets.<name>], not "
+            "ruleset.toml.",
         ),
         _entry(
             "rule files",
@@ -341,14 +344,12 @@ def _trailers() -> tuple[ReferenceEntry, ...]:
         _entry(
             "--cite",
             "KEY=RESULT",
-            "KEY is an item id or <ruleset>.<CODE>; RESULT is in gates.results. "
-            "Entries may be comma-separated or repeated; citations require "
-            "--result and are recorded in the review event.",
+            "Item id or <ruleset>.<CODE>; RESULT in gates.results; logged only.",
         ),
         _entry(
             "exempt commit subjects",
             ", ".join(repr(prefix) for prefix in s.EXEMPT_COMMIT_SUBJECT_PREFIXES),
-            "These subject prefixes are exempt from trailers.",
+            "Exempt from check --require.",
         ),
     )
 
