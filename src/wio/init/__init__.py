@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Minimal project initialization (`wio init`) component.
+"""Project initialization (`wio init`) component.
 
 Generates a deterministic starter `.agents/wio/config.toml` declaring a default
-`deliver` pipeline (`implement`, `review`) so template-less Works can be
-created and advanced immediately.
+`deliver` pipeline (`implement`, `review`) alongside the four repo-agnostic
+starter skills under `.agents/skills/`, with optional relative symlinks under
+`.claude/skills/` when requested or running under `claude-code`.
 """
 
 from typing import TYPE_CHECKING

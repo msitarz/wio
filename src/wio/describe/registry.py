@@ -383,29 +383,59 @@ _COMMANDS: dict[str, CommandDescription] = {
     ),
     "init": CommandDescription(
         name="init",
-        summary="Initialize a minimal .agents/wio/config.toml in the repository.",
+        summary=(
+            "Initialize .agents/wio/config.toml and starter skills in the repository."
+        ),
         forms=(
             CommandForm(
                 "wio init [--no-skills | --skills-symlink-claude]",
                 (
                     "Write a minimal `.agents/wio/config.toml` declaring "
                     "`deliver` (`implement`, `review`) and "
-                    "`[works.defaults.actions]`."
+                    "`[works.defaults.actions]`, plus the four repo-agnostic "
+                    "starter skills under `.agents/skills/` by default. Pass "
+                    "`--no-skills` for config-only initialization, or "
+                    "`--skills-symlink-claude` to add relative symlinks under "
+                    "`.claude/skills/` (automatic under an active "
+                    "`claude-code` harness)."
                 ),
             ),
         ),
         invariants=(
             (
-                "Never overwrites an existing `.agents/wio/config.toml` "
-                "(file, directory, or symbolic link) and fails with exit 2."
+                "Never overwrites an existing file, directory, valid symlink, "
+                "or broken symlink at any planned target "
+                "(`.agents/wio/config.toml`, `.agents/skills/<name>`, or "
+                "enabled `.claude/skills/<name>`) or non-directory parent path "
+                "(`.agents`, `.agents/wio`, `.agents/skills`, or enabled "
+                "`.claude`, `.claude/skills`), failing with exit 2 before "
+                "writing anything."
             ),
             "This command has no `--json` flag.",
             (
-                "Writes a minimal valid `.agents/wio/config.toml` with "
-                "`[works.defaults.actions]`."
+                "By default writes `.agents/wio/config.toml` with "
+                "`[works.defaults.actions]` and the four starter skills "
+                "(`wio-analyse`, `wio-define-meta`, `wio-guide`, "
+                "`wio-workflow-tune`) in sorted order; `--no-skills` writes "
+                "only `.agents/wio/config.toml` and suppresses Claude symlinks."
             ),
-            "Deterministic UTF-8 TOML with LF line endings and no timestamps.",
-            "Exits 2 without creating `.agents/wio/` outside a git repository.",
+            (
+                "When skills are enabled and either `--skills-symlink-claude` "
+                "is passed or shared harness resolution selects `claude-code` "
+                "(honoring `WIO_PREFER_HARNESS`), creates relative symlinks "
+                "`.claude/skills/<name> -> ../../.agents/skills/<name>` while "
+                "preserving unrelated `.claude/skills/` entries; `--no-skills` "
+                "and `--skills-symlink-claude` are mutually exclusive."
+            ),
+            (
+                "When symlinking is disabled, `.claude/` conflicts do not "
+                "block initialization."
+            ),
+            "Deterministic UTF-8 text with LF line endings and no timestamps.",
+            (
+                "Exits 2 without creating `.agents/` or `.claude/` outside a git "
+                "repository."
+            ),
         ),
     ),
     "lock": CommandDescription(

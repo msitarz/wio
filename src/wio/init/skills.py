@@ -2,6 +2,7 @@
 """Bundled repo-agnostic starter skill payloads for `wio init`."""
 
 from dataclasses import dataclass
+from importlib.resources import files
 
 STARTER_SKILLS_DIR: str = ".agents/skills"
 CLAUDE_SKILLS_DIR: str = ".claude/skills"
@@ -31,10 +32,18 @@ class StarterSkill:
 def starter_skills() -> tuple[StarterSkill, ...]:
     """Load all bundled starter skills offline in sorted order by `name`.
 
-    Stubbed leaf for the wiring skeleton; returns an empty tuple until the
-    implementation stage bundles `wio/init/skills/<name>/SKILL.md`.
+    Reads exclusively from bundled package data under
+    `wio/init/skills/<name>/SKILL.md` via `importlib.resources.files`.
 
     Returns:
-        Sorted tuple of bundled `StarterSkill` payloads.
+        Sorted tuple of all four bundled `StarterSkill` payloads.
     """
-    return ()
+    skills_root = files("wio.init") / "skills"
+    return tuple(
+        StarterSkill(
+            name=name,
+            path=f"{STARTER_SKILLS_DIR}/{name}/SKILL.md",
+            content=(skills_root / name / "SKILL.md").read_bytes().decode("utf-8"),
+        )
+        for name in sorted(STARTER_SKILL_NAMES)
+    )

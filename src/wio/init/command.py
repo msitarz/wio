@@ -42,6 +42,17 @@ class InitCommand:
     def run(self, args: Namespace, stdio: Stdio) -> int:
         """Scaffold starter config, skills, and optional Claude skill symlinks.
 
+        Refuses non-repository directories and any pre-existing file, directory,
+        valid symlink, or broken symlink at any planned target or non-directory
+        parent path before writing any file or symlink. When `args.no_skills` is
+        `True`, writes only `.agents/wio/config.toml` and suppresses Claude
+        symlinks. When skills are enabled and either
+        `args.skills_symlink_claude` is `True` or
+        `resolve_active_harness(Log(), self.environment.get) == "claude-code"`,
+        creates relative symlinks under `.claude/skills/` while preserving
+        unrelated entries. When symlinking is disabled, `.claude/` conflicts do
+        not block initialization.
+
         Args:
             args: Parsed CLI namespace carrying `no_skills` (`bool`) and
                 `skills_symlink_claude` (`bool`).
@@ -51,8 +62,8 @@ class InitCommand:
             Exit code `0` after all planned writes and symlinks succeed.
 
         Raises:
-            WioError: Outside a git repository or when any planned target
-                already exists (file, directory, or symbolic link).
+            WioError: Outside a git repository or when any planned target or
+                parent path conflicts with an existing entry.
         """
         try:
             root = self.repository.root()
@@ -80,6 +91,15 @@ class InitCommand:
             message = f"{rel_path} already exists; refusing to overwrite."
             raise WioError(message)
 
+    def _check_parent(self, root: Path, rel_path: str) -> None:
+        """Raise `WioError` when parent path is a symlink or non-directory."""
+        parent = root / rel_path
+        if self.files.is_symlink(parent) or (
+            self.files.exists(parent) and not self.files.is_dir(parent)
+        ):
+            message = f"{rel_path} is not a directory; refusing to overwrite."
+            raise WioError(message)
+
     def _check_conflicts(
         self,
         root: Path,
@@ -87,11 +107,18 @@ class InitCommand:
         *,
         symlink_claude: bool,
     ) -> None:
-        """Check planned config, skill, and symlink targets before writing."""
+        """Check planned parent dirs, config, skill, and symlink targets."""
+        self._check_parent(root, ".agents")
+        self._check_parent(root, ".agents/wio")
         self._check_absent(root, CONFIG_PATH)
+        if skills:
+            self._check_parent(root, STARTER_SKILLS_DIR)
         for skill in skills:
+            self._check_absent(root, f"{STARTER_SKILLS_DIR}/{skill.name}")
             self._check_absent(root, skill.path)
         if symlink_claude:
+            self._check_parent(root, ".claude")
+            self._check_parent(root, CLAUDE_SKILLS_DIR)
             for skill in skills:
                 self._check_absent(root, f"{CLAUDE_SKILLS_DIR}/{skill.name}")
 

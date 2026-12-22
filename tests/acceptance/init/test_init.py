@@ -2,6 +2,7 @@
 """Acceptance tests for `wio init` end-to-end project initialization."""
 
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -11,6 +12,13 @@ from tests.acceptance.channels import Channel
 if TYPE_CHECKING:
     from tests.acceptance.dsl.wio import Wio
     from tests.sandbox import Sandbox
+
+_STARTER_SKILL_NAMES = (
+    "wio-analyse",
+    "wio-define-meta",
+    "wio-guide",
+    "wio-workflow-tune",
+)
 
 
 @pytest.mark.channels(Channel.CLI)
@@ -32,12 +40,16 @@ def test_init_creates_config_and_advances_first_work(wio: Wio) -> None:
     context_out = wio.run(["context", work_id, "deliver", "implement"])
     trailers_out = wio.run(["trailers", work_id, "deliver", "implement"])
 
-    # Then `wio init` writes LF config, prints one confirmation line, `config check`
-    # reports zero diagnostics, and the bare Work advances through `deliver/implement`
+    # Then `wio init` writes LF config and starter skills, prints confirmation lines,
+    # `config check` reports zero diagnostics, and the bare Work advances
     assert init_out.exit_code == 0
-    assert ".agents/wio/config.toml" in init_out.stdout
-    assert init_out.stdout.endswith("\n")
-    assert init_out.stdout.count("\n") == 1
+    assert init_out.stdout.splitlines() == [
+        "Initialized .agents/wio/config.toml.",
+        *(
+            f"Initialized .agents/skills/{name}/SKILL.md."
+            for name in _STARTER_SKILL_NAMES
+        ),
+    ]
     assert init_out.stderr == ""
     raw_config = wio.read(".agents/wio/config.toml").decode("utf-8")
     assert "\r" not in raw_config
@@ -150,56 +162,213 @@ def test_init_is_discoverable_via_help_and_describe(wio: Wio) -> None:
     assert "Never overwrites" in detail.stdout
 
 
-@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
-def test_init_scaffolds_starter_skills_by_default() -> None:
+@pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
+def test_init_scaffolds_starter_skills_by_default(
+    wio: Wio, sandbox: Sandbox, channel: Channel
+) -> None:
     """AC-1: `wio init` writes config and four starter skills in sorted order."""
     # Given an empty git repository without `.agents/` or Claude env vars
+    if channel is Channel.CLI:
+        wio.driver.git(["init"])
+    sandbox.env.pop("CLAUDE_CODE_SESSION_ID", None)
 
     # When `wio init` runs
+    result = wio.run(["init"])
 
     # Then config and four skills are created, stdout matches AC-1, and no `.claude/`
-    pytest.skip("stubbed in architecture")
+    assert result.exit_code == 0
+    assert result.stderr == ""
+    assert result.stdout.splitlines() == [
+        "Initialized .agents/wio/config.toml.",
+        *(
+            f"Initialized .agents/skills/{name}/SKILL.md."
+            for name in _STARTER_SKILL_NAMES
+        ),
+    ]
+    assert (sandbox.root / ".agents" / "wio" / "config.toml").is_file()
+    for name in _STARTER_SKILL_NAMES:
+        raw = wio.read(f".agents/skills/{name}/SKILL.md").decode("utf-8")
+        assert "\r" not in raw
+        assert raw.endswith("\n")
+        assert not raw.endswith("\n\n")
+    assert not (sandbox.root / ".claude").exists()
 
 
-@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
-def test_init_no_skills_opts_out_and_suppresses_claude_symlinks() -> None:
+@pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
+@pytest.mark.parametrize("claude_env", [False, True], ids=["no-claude", "in-claude"])
+def test_init_no_skills_opts_out_and_suppresses_claude_symlinks(
+    wio: Wio,
+    sandbox: Sandbox,
+    channel: Channel,
+    *,
+    claude_env: bool,
+) -> None:
     """AC-2: `wio init --no-skills` writes only config even in Claude Code."""
     # Given an empty git repository with or without `CLAUDE_CODE_SESSION_ID`
+    if channel is Channel.CLI:
+        wio.driver.git(["init"])
+    if claude_env:
+        sandbox.env["CLAUDE_CODE_SESSION_ID"] = "session-1"
+    else:
+        sandbox.env.pop("CLAUDE_CODE_SESSION_ID", None)
 
     # When `wio init --no-skills` runs
+    result = wio.run(["init", "--no-skills"])
 
     # Then only `.agents/wio/config.toml` is created and printed
-    pytest.skip("stubbed in architecture")
+    assert result.exit_code == 0
+    assert result.stdout == "Initialized .agents/wio/config.toml.\n"
+    assert result.stderr == ""
+    assert (sandbox.root / ".agents" / "wio" / "config.toml").is_file()
+    assert not (sandbox.root / ".agents" / "skills").exists()
+    assert not (sandbox.root / ".claude").exists()
 
 
-@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
-def test_init_claude_symlinks_flag_auto_detect_preference_and_preserve() -> None:
+@pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
+@pytest.mark.parametrize(
+    ("env_updates", "args", "expect_symlinks"),
+    [
+        pytest.param({}, ["--skills-symlink-claude"], True, id="explicit-flag"),
+        pytest.param(
+            {"CLAUDE_CODE_SESSION_ID": "s1"}, [], True, id="claude-auto-detect"
+        ),
+        pytest.param(
+            {"CLAUDE_CODE_SESSION_ID": "s1", "ANTIGRAVITY_CONVERSATION_ID": "a1"},
+            [],
+            False,
+            id="nested-unset",
+        ),
+        pytest.param(
+            {
+                "CLAUDE_CODE_SESSION_ID": "s1",
+                "ANTIGRAVITY_CONVERSATION_ID": "a1",
+                "WIO_PREFER_HARNESS": "antigravity",
+            },
+            [],
+            False,
+            id="nested-prefer-antigravity",
+        ),
+        pytest.param(
+            {
+                "CLAUDE_CODE_SESSION_ID": "s1",
+                "ANTIGRAVITY_CONVERSATION_ID": "a1",
+                "WIO_PREFER_HARNESS": "claude-code",
+            },
+            [],
+            True,
+            id="nested-prefer-claude",
+        ),
+    ],
+)
+def test_init_claude_symlinks_flag_auto_detect_preference_and_preserve(
+    wio: Wio,
+    sandbox: Sandbox,
+    channel: Channel,
+    env_updates: dict[str, str],
+    args: list[str],
+    *,
+    expect_symlinks: bool,
+) -> None:
     """AC-3: flag or resolved `claude-code` creates relative symlinks safely."""
     # Given explicit flag, `CLAUDE_CODE_SESSION_ID`, nested envs, or custom skill
+    if channel is Channel.CLI:
+        wio.driver.git(["init"])
+    for key in (
+        "CLAUDE_CODE_SESSION_ID",
+        "ANTIGRAVITY_CONVERSATION_ID",
+        "WIO_PREFER_HARNESS",
+    ):
+        sandbox.env.pop(key, None)
+    sandbox.env.update(env_updates)
+    custom = sandbox.root / ".claude" / "skills" / "custom" / "SKILL.md"
+    if expect_symlinks:
+        custom.parent.mkdir(parents=True, exist_ok=True)
+        custom.write_text("# custom\n", encoding="utf-8")
 
     # When `wio init` runs
+    result = wio.run(["init", *args])
 
     # Then symlinks match `../../.agents/skills/<name>` and custom skills stay intact
-    pytest.skip("stubbed in architecture")
+    assert result.exit_code == 0
+    assert result.stderr == ""
+    expected = [
+        "Initialized .agents/wio/config.toml.",
+        *(
+            f"Initialized .agents/skills/{name}/SKILL.md."
+            for name in _STARTER_SKILL_NAMES
+        ),
+    ]
+    if expect_symlinks:
+        for name in _STARTER_SKILL_NAMES:
+            link = sandbox.root / ".claude" / "skills" / name
+            assert link.is_symlink()
+            assert link.readlink() == Path(f"../../.agents/skills/{name}")
+            assert (link / "SKILL.md").is_file()
+            expected.append(
+                f"Symlinked .claude/skills/{name} -> ../../.agents/skills/{name}."
+            )
+        assert custom.read_text(encoding="utf-8") == "# custom\n"
+    else:
+        assert not (sandbox.root / ".claude").exists()
+    assert result.stdout.splitlines() == expected
 
 
-@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
-def test_init_refuses_invalid_flags_and_conflicting_paths_before_writes() -> None:
+@pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
+def test_init_refuses_invalid_flags_and_conflicting_paths_before_writes(
+    wio: Wio, sandbox: Sandbox, channel: Channel
+) -> None:
     """AC-4: bad flags, skill/parent conflicts, and enabled Claude conflicts fail."""
     # Given mutually exclusive flags or pre-existing conflicting files/dirs/symlinks
+    if channel is Channel.CLI:
+        wio.driver.git(["init"])
+    bad_combo = wio.run(["init", "--no-skills", "--skills-symlink-claude"])
+    conflict = sandbox.root / ".agents" / "skills" / "wio-guide"
+    conflict.parent.mkdir(parents=True, exist_ok=True)
+    conflict.write_text("existing\n", encoding="utf-8")
 
     # When `wio init` runs
+    skill_conflict = wio.run(["init"])
+    claude_parent = sandbox.root / ".claude"
+    claude_parent.write_text("not a dir\n", encoding="utf-8")
+    conflict.unlink()
+    claude_conflict = wio.run(["init", "--skills-symlink-claude"])
 
     # Then it exits 2 with empty stdout and leaves every path untouched
-    pytest.skip("stubbed in architecture")
+    assert bad_combo.exit_code == 2
+    assert bad_combo.stdout == ""
+    assert bad_combo.stderr
+    assert skill_conflict.exit_code == 2
+    assert skill_conflict.stdout == ""
+    assert ".agents/skills/wio-guide" in skill_conflict.stderr
+    assert not (sandbox.root / ".agents" / "wio" / "config.toml").exists()
+    assert claude_conflict.exit_code == 2
+    assert claude_conflict.stdout == ""
+    assert ".claude" in claude_conflict.stderr
+    assert claude_parent.read_text(encoding="utf-8") == "not a dir\n"
+    assert not (sandbox.root / ".agents" / "wio" / "config.toml").exists()
 
 
-@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
-def test_init_help_and_describe_document_skills_and_flags() -> None:
+@pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
+def test_init_help_and_describe_document_skills_and_flags(wio: Wio) -> None:
     """AC-6: `--help` and `wio describe init` document new flags and behavior."""
     # Given no repository or config is required
 
     # When `wio init --help` and `wio describe init` run (text and `--json`)
+    help_run = wio.run(["init", "--help"])
+    text_desc = wio.run(["describe", "init"])
+    json_desc = wio.run(["describe", "init", "--json"])
 
     # Then `--no-skills`, `--skills-symlink-claude`, and symlink rules are documented
-    pytest.skip("stubbed in architecture")
+    assert help_run.exit_code == 0
+    assert "--no-skills" in help_run.stdout
+    assert "--skills-symlink-claude" in help_run.stdout
+    assert text_desc.exit_code == 0
+    assert "--no-skills" in text_desc.stdout
+    assert "--skills-symlink-claude" in text_desc.stdout
+    assert "claude-code" in text_desc.stdout
+    assert json_desc.exit_code == 0
+    payload = json.loads(json_desc.stdout)
+    assert payload["name"] == "init"
+    assert any("--no-skills" in form["usage"] for form in payload["forms"])
+    assert any("--skills-symlink-claude" in form["usage"] for form in payload["forms"])
+    assert any("claude-code" in inv for inv in payload["invariants"])

@@ -1,14 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests for `LocalFileSystem`, the adapter of the `FileSystem` port."""
 
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
 from wio.io.adapters import LocalFileSystem
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def test_reading_returns_text_as_stored_and_bytes_and_rejects_bad_utf8(
@@ -102,12 +99,24 @@ def test_a_symbolic_link_is_told_apart_from_the_file_it_points_to(
     }
 
 
-@pytest.mark.skip(reason="stubbed in architecture; implement in implementation stage")
-def test_symlink_creates_parents_and_stores_relative_target_verbatim() -> None:
+def test_symlink_creates_parents_and_stores_relative_target_verbatim(
+    tmp_path: Path,
+) -> None:
     """AC-3: `LocalFileSystem.symlink` creates parents and keeps target verbatim."""
     # Given a target directory and a missing nested symlink parent
+    target_dir = tmp_path / ".agents" / "skills" / "wio-guide"
+    target_dir.mkdir(parents=True)
+    (target_dir / "SKILL.md").write_text("# guide\n", encoding="utf-8")
+    link = tmp_path / ".claude" / "skills" / "wio-guide"
+    relative_target = Path("../../.agents/skills/wio-guide")
+    disk = LocalFileSystem()
 
     # When `disk.symlink` creates a relative symbolic link
+    disk.symlink(link, relative_target)
 
     # Then `readlink()` matches the relative target verbatim and resolves to it
-    pytest.skip("stubbed in architecture")
+    assert link.is_symlink()
+    assert link.readlink() == relative_target
+    assert (link / "SKILL.md").read_text(encoding="utf-8") == "# guide\n"
+    with pytest.raises(FileExistsError):
+        disk.symlink(link, relative_target)
