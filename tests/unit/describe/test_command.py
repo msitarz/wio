@@ -25,10 +25,11 @@ class _FakeStdio:
     stderr: TextIO
 
 
-def _stdio() -> tuple[_FakeStdio, io.StringIO]:
-    """Build a fresh in-memory `Stdio` and its captured stdout buffer."""
+def _stdio() -> tuple[_FakeStdio, io.StringIO, io.StringIO]:
+    """Build a fresh in-memory `Stdio` with captured stdout and stderr."""
     out = io.StringIO()
-    return _FakeStdio(io.StringIO(), out, io.StringIO()), out
+    err = io.StringIO()
+    return _FakeStdio(io.StringIO(), out, err), out, err
 
 
 def _parse(argv: list[str]) -> argparse.Namespace:
@@ -41,8 +42,8 @@ def _parse(argv: list[str]) -> argparse.Namespace:
 def test_describe_command_runs_engine_overview_text_and_json() -> None:
     """`DescribeCommand` writes engine overview text or JSON and returns 0."""
     # Given parsed arguments for bare `describe` and `describe --json`
-    text_io, text_out = _stdio()
-    json_io, json_out = _stdio()
+    text_io, text_out, _ = _stdio()
+    json_io, json_out, _ = _stdio()
     cmd = DescribeCommand()
 
     # When run for text and JSON
@@ -59,8 +60,8 @@ def test_describe_command_runs_engine_overview_text_and_json() -> None:
 def test_describe_command_runs_single_command_text_and_json() -> None:
     """`DescribeCommand` writes one command's text or JSON and returns 0."""
     # Given parsed arguments for `describe config` and `describe config --json`
-    text_io, text_out = _stdio()
-    json_io, json_out = _stdio()
+    text_io, text_out, _ = _stdio()
+    json_io, json_out, _ = _stdio()
     cmd = DescribeCommand()
 
     # When run for text and JSON
@@ -78,7 +79,7 @@ def test_describe_command_raises_wio_error_on_unknown_command() -> None:
     """`DescribeCommand` raises `WioError` when the command name is unknown."""
     # Given parsed arguments with an unknown command
     args = _parse(["nosuch"])
-    fake_io, _ = _stdio()
+    fake_io, _, _ = _stdio()
 
     # When DescribeCommand.run is called
     with pytest.raises(WioError, match="nosuch"):
@@ -98,13 +99,13 @@ def test_describe_command_supports_examples_and_delivery_services() -> None:
         directories=FakeDirectories(home=Path("/home/wio"), temporary=Path("/tmp")),
     )
     cmd = DescribeCommand(services)
-    ex_io, ex_out = _stdio()
-    ex_json_io, ex_json_out = _stdio()
-    cmd_ex_io, cmd_ex_out = _stdio()
-    cmd_ex_json_io, cmd_ex_json_out = _stdio()
-    harness_io, harness_out = _stdio()
-    inline_io, inline_out = _stdio()
-    out_file_io, out_file_out = _stdio()
+    ex_io, ex_out, _ = _stdio()
+    ex_json_io, ex_json_out, _ = _stdio()
+    cmd_ex_io, cmd_ex_out, _ = _stdio()
+    cmd_ex_json_io, cmd_ex_json_out, _ = _stdio()
+    harness_io, harness_out, harness_err = _stdio()
+    inline_io, inline_out, inline_err = _stdio()
+    out_file_io, out_file_out, out_file_err = _stdio()
 
     # When running with --example, harness threshold, --inline, and --output
     assert cmd.run(_parse(["--example", "--inline"]), ex_io) == 0
@@ -123,15 +124,22 @@ def test_describe_command_supports_examples_and_delivery_services() -> None:
     written_path = harness_out.getvalue().strip()
     assert written_path.startswith("/tmp/wio/describe/config-")
     assert Path(written_path) in files.files
+    written_bytes = len(files.files[Path(written_path)].encode("utf-8"))
+    assert harness_err.getvalue() == (
+        f"note: wrote {written_bytes} bytes to {written_path} "
+        "(pass --inline for stdout).\n"
+    )
     assert "wio config -" in inline_out.getvalue()
+    assert inline_err.getvalue() == ""
     assert out_file_out.getvalue() == "init.txt\n"
+    assert out_file_err.getvalue() == ""
     assert Path("init.txt") in files.files
 
 
 def test_describe_command_without_services_rejects_output_flag() -> None:
     """`DescribeCommand()` without services raises `WioError` on `--output`."""
     # Given DescribeCommand constructed with no DescribeServices
-    fake_io, fake_out = _stdio()
+    fake_io, fake_out, _ = _stdio()
 
     # When run with --output
     with pytest.raises(WioError, match="DescribeServices"):

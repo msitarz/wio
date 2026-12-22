@@ -57,10 +57,11 @@ class _FailingTempDirectories(FakeDirectories):
         return value_or_raise(self.temp_result)
 
 
-def _stdio() -> tuple[FakeStdio, io.StringIO]:
-    """Create a `FakeStdio` paired with its typed `StringIO` stdout buffer."""
+def _stdio() -> tuple[FakeStdio, io.StringIO, io.StringIO]:
+    """Create a `FakeStdio` paired with typed stdout and stderr buffers."""
     stdout = io.StringIO()
-    return FakeStdio(stdout=stdout), stdout
+    stderr = io.StringIO()
+    return FakeStdio(stdout=stdout, stderr=stderr), stdout, stderr
 
 
 def test_read_describe_settings_falls_back_outside_repo_and_on_broken_config() -> None:
@@ -156,20 +157,20 @@ def test_read_describe_settings_reads_configured_threshold_and_harnesses() -> No
 def test_deliver_output_writes_files_and_raises_wio_error_when_unwritable() -> None:
     """`deliver_output` writes temp/explicit files or raises `WioError`."""
     # Given inline, temp-file, explicit-file, and failing write/temp_dir ports
-    inline_io, inline_out = _stdio()
+    inline_io, inline_out, _ = _stdio()
     inline_files = MemoryFileSystem()
     dirs = FakeDirectories(home=Path("/home/wio"), temporary=Path("/tmp"))
 
-    temp_io, temp_out = _stdio()
+    temp_io, temp_out, temp_err = _stdio()
     temp_files = MemoryFileSystem()
-    explicit_io, explicit_out = _stdio()
+    explicit_io, explicit_out, explicit_err = _stdio()
     explicit_files = MemoryFileSystem()
 
-    bad_temp_io, bad_temp_out = _stdio()
+    bad_temp_io, bad_temp_out, bad_temp_err = _stdio()
     bad_temp_dirs = _FailingTempDirectories(
         temp_result=PermissionError(13, "Permission denied", "/bad-tmp")
     )
-    bad_write_io, bad_write_out = _stdio()
+    bad_write_io, bad_write_out, bad_write_err = _stdio()
     bad_write_files = _FailingWriteFileSystem(
         write_error=PermissionError(13, "Permission denied", "locked.txt")
     )
@@ -240,6 +241,54 @@ def test_deliver_output_writes_files_and_raises_wio_error_when_unwritable() -> N
     assert write_exc.value is not None
     assert bad_temp_out.getvalue() == ""
     assert bad_write_out.getvalue() == ""
+    assert temp_err.getvalue() == ""
+    assert explicit_err.getvalue() == ""
+    assert bad_temp_err.getvalue() == ""
+    assert bad_write_err.getvalue() == ""
+
+
+def test_deliver_output_emits_spill_note_only_for_auto_temp_target() -> None:
+    """AC-2: `TempFileTarget(auto=True)` emits UTF-8 byte count on success only."""
+    # Given multi-byte UTF-8 output and ports for auto-spill and failing write
+    text = '{"label": "café"}\n'
+    expected_bytes = len(text.encode("utf-8"))
+    dirs = FakeDirectories(home=Path("/home/wio"), temporary=Path("/tmp"))
+    auto_io, auto_out, auto_err = _stdio()
+    auto_files = MemoryFileSystem()
+    fail_io, fail_out, fail_err = _stdio()
+    fail_files = _FailingWriteFileSystem(
+        write_error=PermissionError(13, "Permission denied", "/tmp/denied.json")
+    )
+
+    # When deliver_output succeeds and then fails under TempFileTarget(auto=True)
+    deliver_output(
+        text,
+        TempFileTarget(auto=True),
+        label="config",
+        output_format="json",
+        stdio=auto_io,
+        files=auto_files,
+        directories=dirs,
+    )
+    with pytest.raises(WioError):
+        deliver_output(
+            text,
+            TempFileTarget(auto=True),
+            label="config",
+            output_format="json",
+            stdio=fail_io,
+            files=fail_files,
+            directories=dirs,
+        )
+
+    # Then success writes the exact note with UTF-8 bytes and failure writes nothing
+    written = auto_out.getvalue().strip()
+    assert auto_out.getvalue() == f"{written}\n"
+    assert auto_err.getvalue() == (
+        f"note: wrote {expected_bytes} bytes to {written} (pass --inline for stdout).\n"
+    )
+    assert fail_out.getvalue() == ""
+    assert fail_err.getvalue() == ""
 
 
 def test_describe_spec_rejects_mutually_exclusive_and_empty_output_flags() -> None:

@@ -15,6 +15,7 @@ from wio.formats.delivery import (
     ExplicitFileTarget,
     InlineTarget,
     TempFileTarget,
+    spill_note,
 )
 from wio.models.config import Bundle, BundleHarness, Harness, Log
 from wio.models.frozen import freeze
@@ -243,7 +244,9 @@ def deliver_output(
 ) -> None:
     """Write rendered `wio describe` output to `target` or raise `WioError`.
 
-    Writes nothing to `stdio.stdout` when file delivery fails.
+    Writes nothing to `stdio.stdout` when file delivery fails, and emits a
+    `spill_note` to `stdio.stderr` only after `TempFileTarget(auto=True)`
+    writes successfully.
 
     Args:
         text: Rendered text or single-line JSON output ending in a newline.
@@ -261,20 +264,23 @@ def deliver_output(
     match target:
         case InlineTarget():
             stdio.stdout.write(text)
-        case TempFileTarget():
+        case TempFileTarget(auto=auto):
             destination = _temp_destination(
                 text,
                 label=label,
                 output_format=output_format,
                 directories=directories,
             )
+            displayed = str(destination)
             _write_and_report(
                 destination,
-                str(destination),
+                displayed,
                 text,
                 stdio=stdio,
                 files=files,
             )
+            if auto:
+                stdio.stderr.write(spill_note(len(text.encode("utf-8")), displayed))
         case ExplicitFileTarget(path=path):
             _write_and_report(
                 Path(path),

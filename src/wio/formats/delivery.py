@@ -38,7 +38,13 @@ class InlineTarget:
 
 @dataclass(frozen=True)
 class TempFileTarget:
-    """Delivery variant writing rendered output to a default temporary file."""
+    """Delivery variant writing rendered output to a default temporary file.
+
+    Attributes:
+        auto: Whether automatic harness redirection selected this target.
+    """
+
+    auto: bool = False
 
 
 @dataclass(frozen=True)
@@ -256,9 +262,22 @@ def resolve_delivery_target(
         case False if (
             thresholds.harness_detected and output_bytes > thresholds.auto_threshold
         ):
-            return TempFileTarget()
+            return TempFileTarget(auto=True)
         case _:
             return InlineTarget()
+
+
+def spill_note(output_bytes: int, path: str) -> str:
+    """Format the stderr notice emitted on automatic harness temp-file spill.
+
+    Args:
+        output_bytes: UTF-8 byte length of the rendered text written to disk.
+        path: Displayed destination path matching standard output.
+
+    Returns:
+        One-line `note:` message ending in a newline.
+    """
+    return f"note: wrote {output_bytes} bytes to {path} (pass --inline for stdout).\n"
 
 
 def _output_path(value: str) -> str:

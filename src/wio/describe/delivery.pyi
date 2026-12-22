@@ -84,6 +84,11 @@ def deliver_output(
           `.json` file under `<temp_dir>/wio/describe/` named from `label`,
           `output_format`, and content, and writes only its one-line path to
           `stdio.stdout`.
+        - For `TempFileTarget(auto=True)`, writes `spill_note` with the UTF-8
+          byte length of `text` and the displayed path to `stdio.stderr` only
+          after the file write succeeds. `TempFileTarget(auto=False)`,
+          `ExplicitFileTarget`, `InlineTarget`, and failed writes emit no
+          spill note.
         - For `ExplicitFileTarget`, writes `text` to `Path(target.path)` and
           writes `f"{target.path}\n"` to `stdio.stdout`.
         - Never writes partial output to `stdio.stdout` when file delivery

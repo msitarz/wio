@@ -45,16 +45,27 @@ def test_harness_session_auto_delivers_oversized_bundle_to_temp_file(
 
     # When `wio context` runs without `--output` or `--inline`
     result = wio.run(_ARGS)
+    repeated = wio.run(_ARGS)
 
-    # Then it prints the temp path, writes the file, omits size_warning, and logs once
+    # Then it prints the temp path, writes the file, emits exact note, and logs twice
     assert result.exit_code == 0
     written = Path(result.stdout.strip())
     assert result.stdout == f"{written}\n"
     assert written.is_file()
     assert written.parent.parent == temp_dir / "wio"
     assert "Bundle body size" not in result.stderr
-    (event,) = read_events(log_home)
-    assert event["type"] == "context"
+    expected_note = (
+        f"note: wrote {len(written.read_bytes())} bytes to {written} "
+        "(pass --inline for stdout).\n"
+    )
+    assert result.stderr == expected_note
+    assert (repeated.exit_code, repeated.stdout, repeated.stderr) == (
+        0,
+        result.stdout,
+        expected_note,
+    )
+    events = read_events(log_home)
+    assert [event["type"] for event in events] == ["context", "context"]
 
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
@@ -123,7 +134,77 @@ def test_exclusive_flags_and_write_failures_exit_two_without_event(
     assert unwritable.stderr.startswith("error: ")
     assert bad_tmp.stderr.startswith("error: ")
     assert "$TMPDIR" in bad_tmp.stderr
+    assert "note: wrote" not in unwritable.stderr
+    assert "note: wrote" not in bad_tmp.stderr
     assert read_events(log_home) == []
+
+
+@pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
+def test_harness_bare_and_explicit_output_omit_spill_note(
+    wio: Wio, sandbox: Sandbox
+) -> None:
+    """AC-3: bare and explicit `--output` emit no spill note even in a harness."""
+    # Given an active harness above threshold with a stage outside the pipeline
+    wio.fixture("context/pipeline")
+    wio.put(_CONFIG, b"[bundle]\nsize_threshold = 1\n" + wio.read(_CONFIG))
+    sandbox.env["WIO_HOME"] = str(sandbox.root.parent / "wio-home")
+    sandbox.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-1"
+    sandbox.env["TMPDIR"] = str(sandbox.root.parent / "temp")
+    args = ["context", "a1b2c3", "deliver", "define"]
+
+    # When bare `--output` and explicit `--output inside.md` run
+    bare = wio.run([*args, "--output"])
+    explicit = wio.run([*args, "--output", "inside.md"])
+
+    # Then stdout holds only the path, no spill note emits, and warnings stay ordered
+    assert bare.exit_code == 0
+    assert bare.stdout == f"{Path(bare.stdout.strip())}\n"
+    assert bare.stderr.splitlines() == [
+        "warning: The stage `define` is not in the `deliver` pipeline of `a1b2c3`.",
+    ]
+    assert (explicit.exit_code, explicit.stdout) == (0, "inside.md\n")
+    assert explicit.stderr.splitlines() == [
+        "warning: The stage `define` is not in the `deliver` pipeline of `a1b2c3`.",
+        "warning: The uncommitted bundle can be committed by mistake.",
+    ]
+
+
+@pytest.mark.channels(Channel.IN_PROCESS)
+def test_auto_spill_note_preserves_warning_order_on_gate_stage(
+    wio: Wio, sandbox: Sandbox
+) -> None:
+    """AC-3: auto-spill note appears after compiler/lock warnings, before gate ones."""
+    # Given an auto-spilled gate stage with compiler, lockfile, and gate-read warnings
+    from tests.acceptance.drivers.in_process import gate_port_states
+
+    wio.fixture("context/pipeline")
+    cfg = wio.read(_CONFIG) + b"\n[stages.review]\ngoal = 'Review'\ngate = true\n"
+    wio.put(_CONFIG, b"[bundle]\nsize_threshold = 1\n" + cfg)
+    assert wio.run(["lock"]).exit_code == 0
+    wio.put(".agents/wio/config.toml", wio.read(_CONFIG) + b"\n# drift\n")
+    sandbox.env["WIO_HOME"] = str(sandbox.root.parent / "wio-home")
+    sandbox.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-1"
+    sandbox.env["TMPDIR"] = str(sandbox.root.parent / "temp")
+
+    # When `wio context` runs on a gate stage not in the pipeline with failing history
+    with gate_port_states(commits=ValueError("bad history"), dirty=True):
+        result = wio.run(["context", "a1b2c3", "deliver", "review"])
+
+    # Then stderr orders compiler, lockfile, spill note, then gate-read warnings
+    assert result.exit_code == 0
+    written = Path(result.stdout.strip())
+    assert result.stdout == f"{written}\n"
+    lines = result.stderr.splitlines()
+    assert len(lines) == 4
+    assert lines[0] == (
+        "warning: The stage `review` is not in the `deliver` pipeline of `a1b2c3`."
+    )
+    assert "Lockfile" in lines[1]
+    assert lines[2] == (
+        f"note: wrote {len(written.read_bytes())} bytes to {written} "
+        "(pass --inline for stdout)."
+    )
+    assert lines[3] == "warning: could not read gate start commit: bad history"
 
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
