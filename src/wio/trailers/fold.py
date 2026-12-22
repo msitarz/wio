@@ -17,13 +17,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from wio.formats import read, render
+from wio.formats.records import read_paragraph
 from wio.trailers.errors import TrailersError
 
 _REVERT = re.compile(r"^This reverts commit ([0-9a-fA-F]+)[.,]", re.MULTILINE)
 """A line that `git revert` writes, with the id of the commit it takes back, which
 ends with a comma when the revert is of a merge, as `git revert -m` writes it."""
-_TRAILER = re.compile(r"[A-Za-z][A-Za-z0-9-]*:.*")
-"""A line of a record paragraph: a `Key: value` trailer."""
 _REVERT_PARAGRAPH = re.compile(r"This reverts commit [0-9a-fA-F]+\.")
 """A paragraph that only says that a commit was reverted."""
 
@@ -108,9 +107,11 @@ def fold_body(body: str, folded: Folded) -> str | None:
     a record paragraph inside the prose stays where it is, and the older records
     that the body ends with are not kept beside the current ones. They are found by
     their shape and never by the reader of the config: a record paragraph is one
-    whose every line is a `Key: value` trailer with a `Wio-` key, and a revert
-    paragraph is exactly `This reverts commit <id>.`, because a folded body holds
-    several paragraphs, which the `git` reader does not read.
+    that `read_paragraph` accepts under `scan` continuation rules (including
+    indented continuations and unindented continuations after comma-terminated
+    `Wio-` lines), and a revert paragraph is exactly `This reverts commit <id>.`,
+    because a folded body holds several paragraphs, which the `git` reader does not
+    read.
 
     Args:
         body: The pull request body as the person wrote it, with the records of an
@@ -426,6 +427,5 @@ def _is_trailing(paragraph: list[str]) -> bool:
     """Tell whether a paragraph is one that a fold puts at the end of a body."""
     if len(paragraph) == 1 and _REVERT_PARAGRAPH.fullmatch(paragraph[0]):
         return True
-    return all(_TRAILER.fullmatch(line) for line in paragraph) and any(
-        line.startswith("Wio-") for line in paragraph
-    )
+    block = [(number, line) for number, line in enumerate(paragraph, start=1)]
+    return read_paragraph(block, unindented_comma=True) is not None

@@ -548,3 +548,87 @@ def test_neighbors_merge_into_lists_that_name_no_work_twice(
     # Then the records name the Works as expected
     records = out.rstrip("\n").split("\n\n")
     assert [r.splitlines()[0].removeprefix("Wio-Work: ") for r in records] == expected
+
+
+def test_fold_commits_unfolds_wrapped_records_and_renders_unwrapped() -> None:
+    """AC-3: `fold_commits` unfolds wrapped lists and `render_block` unwraps them."""
+    # Given commits with unindented comma-wrapped `Wio-Work` and `Wio-Items`
+    wrapped = (
+        "Wio-Work: a1b2c3,\nb2c3d4\n"
+        "Wio-Action: deliver\n"
+        "Wio-Stage: implementation\n"
+        "Wio-Items: AC-1, AC-2,\nAC-3, AC-4"
+    )
+    commits = (_commit(1, wrapped),)
+
+    # When `wio trailers fold block` runs on the range
+    out, _ = _run("block", commits)
+
+    # Then each trailer is emitted on a single unwrapped line
+    assert out == (
+        "Wio-Work: a1b2c3, b2c3d4\n"
+        "Wio-Action: deliver\n"
+        "Wio-Stage: implementation\n"
+        "Wio-Items: AC-1, AC-2, AC-3, AC-4\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "stale_tail",
+    [
+        (
+            "Wio-Work: a1b2c3,\n  b2c3d4\n"
+            "Wio-Action: deliver\n"
+            "Wio-Stage: implementation\n"
+            "Wio-Items: AC-1,\n\tAC-2"
+        ),
+        (
+            "Wio-Work: a1b2c3,\nb2c3d4\n"
+            "Wio-Action: deliver\n"
+            "Wio-Stage: implementation\n"
+            "Wio-Items: AC-1,\nAC-2"
+        ),
+        (
+            "Wio-Work: a1b2c3,\nb2c3d4\n"
+            "Wio-Action: deliver\n"
+            "Wio-Stage: implementation\n"
+            "Signed-off-by: Alice\n  <alice@example.com>"
+        ),
+    ],
+    ids=["indented", "unindented-comma", "with-wrapped-non-wio"],
+)
+def test_fold_body_replaces_wrapped_trailing_record_paragraphs(
+    stale_tail: str,
+) -> None:
+    """AC-3: `fold_body` strips wrapped trailing records and preserves prose."""
+    # Given a PR body with prose, an inline wrapped record, and a wrapped tail
+    inline = "Wio-Work: z9y8x7\nWio-Action: define\nWio-Stage: define"
+    body = f"Summary.\n\n{inline}\n\nMore prose.\n\n{stale_tail}\n"
+    commits = (_commit(1, _record("a1b2c3, b2c3d4", items="AC-1, AC-2, AC-3")),)
+
+    # When `wio trailers fold body` runs on it
+    out, _ = _run("body", commits, body=body)
+
+    # Then the wrapped tail is replaced with unwrapped lines while prose stays
+    expected = (
+        f"Summary.\n\n{inline}\n\nMore prose.\n\n"
+        "Wio-Work: a1b2c3, b2c3d4\n"
+        "Wio-Action: deliver\n"
+        "Wio-Stage: implementation\n"
+        "Wio-Items: AC-1, AC-2, AC-3\n"
+    )
+    assert out == expected
+
+
+def test_fold_body_keeps_non_record_wrapped_trailing_paragraph() -> None:
+    """AC-3: prose or non-comma `Wio-` paragraphs at the tail stay untouched."""
+    # Given a body ending with a non-comma `Wio-` line followed by prose
+    tail = "Wio-Stage: implementation\nFollow-up note."
+    body = f"Summary.\n\n{tail}"
+    commits = (_commit(1, _record("a")),)
+
+    # When `wio trailers fold body` runs on it
+    out, _ = _run("body", commits, body=body)
+
+    # Then the trailing non-record paragraph stays intact before the new block
+    assert out == f"{body}\n\n{A_IMPL}"

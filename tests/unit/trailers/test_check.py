@@ -539,3 +539,49 @@ def test_a_subject_without_the_space_after_the_word_needs_a_record(
     # Then it exits 1 and reports that no record was found
     assert code == 1
     assert "no record was found" in err
+
+
+_WRAPPED_INDENTED = (
+    "feat: x\n\n"
+    "Wio-Work: k3m9xq,\n  a7b2c4\n"
+    "Wio-Action: deliver\n"
+    "Wio-Stage: architecture\n"
+    "Wio-Items:\n\tAC-1"
+)
+_WRAPPED_UNINDENTED = (
+    "feat: x\n\n"
+    "Wio-Work: k3m9xq,\na7b2c4\n"
+    "Wio-Action: deliver\n"
+    "Wio-Stage: architecture\n"
+    "Wio-Items: AC-1"
+)
+
+
+@pytest.mark.parametrize(
+    ("message", "config"),
+    [
+        (_WRAPPED_INDENTED, CONFIG),
+        (_WRAPPED_INDENTED, GIT_CONFIG),
+        (_WRAPPED_UNINDENTED, CONFIG),
+    ],
+    ids=["scan-indented", "git-indented", "scan-unindented-comma"],
+)
+@pytest.mark.parametrize("require", [True, False], ids=["require", "later"])
+def test_wrapped_continuations_pass_check_in_both_modes(
+    message: str,
+    config: Config,
+    *,
+    require: bool,
+) -> None:
+    """AC-3: valid wrapped continuations exit 0 with and without `--require`."""
+    # Given a commit message with valid wrapped `Wio-` trailers
+    parser = ArgumentParser(prog="wio trailers check")
+    configure_check(parser)
+    args = parser.parse_args(["--require"] if require else [])
+    out, err = io.StringIO(), io.StringIO()
+
+    # When `wio trailers check` runs on it
+    code = run_check(services(config), args, FakeStdio(io.StringIO(message), out, err))
+
+    # Then it exits 0 with no output on stdout or stderr
+    assert (code, out.getvalue(), err.getvalue()) == (0, "", "")
