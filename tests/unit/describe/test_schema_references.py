@@ -142,6 +142,16 @@ def test_reference_list_matches_schema(
         ("rules", "manifest keys", schema.RULESET_PRESET_KEYS),
         ("rules", "selection precedence", ("rules_always_exclude",)),
         ("trailers", "--cite", ("gates.results",)),
+        (
+            "describe",
+            "harness threshold",
+            ("note:", "stderr", "--inline", "bare or explicit --output omit"),
+        ),
+        (
+            "describe",
+            "--output [<path>]",
+            ("omit the auto-spill stderr note",),
+        ),
     ],
 )
 def test_reference_row_includes_schema_tokens(

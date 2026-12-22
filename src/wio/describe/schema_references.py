@@ -416,14 +416,18 @@ def _describe() -> tuple[ReferenceEntry, ...]:
             "git or valid config (default 4096 bytes and built-in harnesses; "
             "resolving multiple matches via WIO_PREFER_HARNESS / log.prefer_harness "
             "or the minimum threshold). Harness outputs > threshold write .txt "
-            "or .json under $TMPDIR/wio/describe/ and print only the path.",
+            "or .json under $TMPDIR/wio/describe/, print only the path on "
+            "stdout, and emit a one-line note: on stderr reporting the byte "
+            "count, path, and --inline (bare or explicit --output omit the "
+            "note).",
         ),
         _entry(
             "--output [<path>]",
             "mutually exclusive with --inline",
             "Bare --output writes under $TMPDIR/wio/describe/ and prints its "
-            "path; --output <path> writes to <path> and prints <path>; "
-            '--output "" or combining --output and --inline exits 2.',
+            "path; --output <path> writes to <path> and prints <path>; both "
+            'omit the auto-spill stderr note. --output "" or combining '
+            "--output and --inline exits 2.",
         ),
         _entry(
             "--inline",
