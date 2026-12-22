@@ -249,7 +249,7 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "In a harness session, rendered UTF-8 output exceeding the "
                 "effective threshold (`bundle.harnesses.<name>.size_threshold`, "
                 "then `bundle.size_threshold`, defaulting to `4096` bytes; "
-                "resolved via `WIO_PREFER_HARNESS` / `log.prefer_harness` or "
+                "resolved via `WIO_PREFER_HARNESS` / `prefer_harness` or "
                 "the minimum across ambiguous matches) writes to "
                 "`$TMPDIR/wio/<repo_key>/<bundle.id>.md`, prints only its "
                 "path on stdout, and emits a one-line `note:` on stderr "
@@ -377,7 +377,7 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "effective threshold (`bundle.harnesses.<name>.size_threshold`, "
                 "then `bundle.size_threshold`, defaulting to `4096` bytes when "
                 "unset, outside a repo, or on broken config; resolved via "
-                "`WIO_PREFER_HARNESS` / `log.prefer_harness` or the minimum "
+                "`WIO_PREFER_HARNESS` / `prefer_harness` or the minimum "
                 "across ambiguous matches) writes under `$TMPDIR/wio/describe/`, "
                 "prints only its path on stdout, and emits a one-line `note:` "
                 "on stderr reporting the byte count, path, and `--inline` "
@@ -575,7 +575,7 @@ _COMMANDS: dict[str, CommandDescription] = {
             (
                 "Resolves ready-stage `session` and `next_metadata` for the "
                 "active harness (`stages.<name>.harnesses.<name>`, "
-                "`WIO_PREFER_HARNESS` / `log.prefer_harness`, falling back to "
+                "`WIO_PREFER_HARNESS` / `prefer_harness`, falling back to "
                 'stage defaults when unmatched or ambiguous; `""` clears '
                 "`next_metadata` to omitted) without emitting a `harness` key."
             ),

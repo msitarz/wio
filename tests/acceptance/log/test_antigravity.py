@@ -89,9 +89,7 @@ def test_antigravity_listed_in_config_and_describe(wio: Wio) -> None:
         ('harnesses.antigravity.session = ["ANTIGRAVITY_CONVERSATION_ID"]  # default'),
     ]
     assert described.exit_code == 0, described.stderr
-    assert "built-in log harnesses (antigravity, claude-code, codex)" in (
-        described.stdout
-    )
+    assert "built-in harnesses (antigravity, claude-code, codex)" in (described.stdout)
 
 
 @pytest.mark.channels(Channel.CLI)

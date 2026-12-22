@@ -99,7 +99,7 @@ def test_contract_layout_modes_match_config() -> None:
             ),
         ),
         ("config", "skill lookup", schema.SKILL_DIRECTORIES),
-        ("config", "built-in log harnesses", tuple(DEFAULT_HARNESSES)),
+        ("config", "built-in harnesses", tuple(DEFAULT_HARNESSES)),
         (
             "contracts",
             "metadata keys",

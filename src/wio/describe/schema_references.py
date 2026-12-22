@@ -63,13 +63,14 @@ def _config() -> tuple[ReferenceEntry, ...]:
             "stages.<name>.session (any | fresh) and optional "
             "stages.<name>.next_metadata (orchestrator hint for wio next, "
             "never emitted in wio context) may be overridden per harness under "
-            "[stages.<name>.harnesses.<name>] for harnesses in log.harnesses "
+            "[stages.<name>.harnesses.<name>] for harnesses in top-level "
+            "harnesses "
             '(unknown names and human-gate session = "fresh" overrides fail '
             "wio config check). Unset override fields inherit stage defaults; "
             'next_metadata = "" clears a stage default to unset. Resolution '
-            "matches log.harnesses session variables via WIO_PREFER_HARNESS / "
-            "log.prefer_harness and falls back to stage defaults when "
-            "unmatched or ambiguous.",
+            "matches top-level harnesses session variables via "
+            "WIO_PREFER_HARNESS / prefer_harness and falls back to stage "
+            "defaults when unmatched or ambiguous.",
         ),
         _entry(
             "action ordering",
@@ -127,16 +128,16 @@ def _config() -> tuple[ReferenceEntry, ...]:
             "size threshold",
             "bundle.size_threshold | bundle.harnesses.<name>.size_threshold",
             "Optional integer UTF-8 byte limit (overridable under "
-            "[bundle.harnesses.<name>] for harnesses in log.harnesses; unknown "
-            "names fail wio config check): emits inline-only wio context "
-            "body-size warnings when configured (suppressed on file delivery), "
-            "and sets the automatic temp-file delivery threshold for harness "
-            "wio context and wio describe calls (4096 bytes when unset; "
-            "resolved via WIO_PREFER_HARNESS / log.prefer_harness or the "
+            "[bundle.harnesses.<name>] for harnesses in top-level harnesses; "
+            "unknown names fail wio config check): emits inline-only wio "
+            "context body-size warnings when configured (suppressed on file "
+            "delivery), and sets the automatic temp-file delivery threshold "
+            "for harness wio context and wio describe calls (4096 bytes when "
+            "unset; resolved via WIO_PREFER_HARNESS / prefer_harness or the "
             "minimum across ambiguous matches).",
         ),
         _entry(
-            "built-in log harnesses",
+            "built-in harnesses",
             ", ".join(DEFAULT_HARNESSES),
             "Built-in harness definitions; config can override them.",
         ),
@@ -372,9 +373,9 @@ def _next() -> tuple[ReferenceEntry, ...]:
         ),
         _entry(
             "stage resolution",
-            "stages.<name>.harnesses.<name> | WIO_PREFER_HARNESS | log.prefer_harness",
+            "stages.<name>.harnesses.<name> | WIO_PREFER_HARNESS | prefer_harness",
             "Resolves session and next_metadata for the active harness "
-            "(disambiguated by WIO_PREFER_HARNESS, then log.prefer_harness). "
+            "(disambiguated by WIO_PREFER_HARNESS, then prefer_harness). "
             'Unset fields inherit defaults; next_metadata = "" omits it; '
             "unmatched or ambiguous falls back to defaults.",
         ),
@@ -412,10 +413,11 @@ def _describe() -> tuple[ReferenceEntry, ...]:
             "4096 UTF-8 bytes | bundle.size_threshold | "
             "bundle.harnesses.<name>.size_threshold",
             "Reads bundle.size_threshold, bundle.harnesses.<name>.size_threshold, "
-            "log.harnesses, and log.prefer_harness best-effort without requiring "
-            "git or valid config (default 4096 bytes and built-in harnesses; "
-            "resolving multiple matches via WIO_PREFER_HARNESS / log.prefer_harness "
-            "or the minimum threshold). Harness outputs > threshold write .txt "
+            "top-level harnesses, and prefer_harness best-effort without "
+            "requiring git or valid config (default 4096 bytes and built-in "
+            "harnesses; resolving multiple matches via WIO_PREFER_HARNESS / "
+            "prefer_harness or the minimum threshold). Harness outputs > "
+            "threshold write .txt "
             "or .json under $TMPDIR/wio/describe/, print only the path on "
             "stdout, and emit a one-line note: on stderr reporting the byte "
             "count, path, and --inline (bare or explicit --output omit the "
