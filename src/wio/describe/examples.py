@@ -248,8 +248,12 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
     ),
     "init": (
         DescribeExample(
-            title="Initialize a minimal wio repository",
-            commands=("wio init",),
+            title="Initialize wio config and starter skills in a repository",
+            commands=(
+                "wio init",
+                "wio init --no-skills",
+                "wio init --skills-symlink-claude",
+            ),
         ),
     ),
     "lock": (

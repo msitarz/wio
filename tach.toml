@@ -247,6 +247,7 @@ depends_on = [
     "tests.support",
     "wio.cli",
     "wio.describe",
+    "wio.init",
     "wio.models",
     "wio.trailers",
 ]

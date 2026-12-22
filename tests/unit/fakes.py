@@ -26,6 +26,7 @@ class MemoryFileSystem:
 
     files: dict[Path, str] = field(default_factory=dict)
     links: set[Path] = field(default_factory=set)
+    symlink_targets: dict[Path, Path] = field(default_factory=dict)
     broken: dict[Path, Exception] = field(default_factory=dict)
     failure: Exception | None = None
     closed: set[Path] = field(default_factory=set)
@@ -153,7 +154,7 @@ class MemoryFileSystem:
         Returns:
             True when the path is in `links`.
         """
-        return path in self.links
+        return path in self.links or path in self.symlink_targets
 
     def list_dir(self, path: Path) -> Sequence[Path]:
         """List the stored files and the directories directly under a path.
@@ -179,6 +180,22 @@ class MemoryFileSystem:
             if path in key.parents
         }
         return sorted(found)
+
+    def symlink(self, path: Path, target: Path) -> None:
+        """Record a symbolic link pointing to `target` verbatim.
+
+        Args:
+            path: The symbolic link path to create.
+            target: The link target path to store verbatim.
+
+        Raises:
+            FileExistsError: If `path` already exists or is a symbolic link.
+        """
+        self.calls.append(("symlink", path))
+        if self.exists(path) or self.is_symlink(path):
+            raise FileExistsError(path)
+        self.links.add(path)
+        self.symlink_targets[path] = target
 
 
 @dataclass

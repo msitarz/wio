@@ -2697,8 +2697,9 @@ and its own selection give it.
   staleness up the tree through `@descendants:` and along `depends_on` through
   `@dependencies:`, not down from an amended parent to its descendants even
   though inherited sections flow down.
-- How users get packaged skills wio may offer (for example, a command that
-  installs them from the package instead of copying them from a repository).
+- Installing or updating packaged skills in an already-initialized repository
+  (`wio init` scaffolds the four repo-agnostic starter skills into new
+  repositories only and refuses to overwrite existing files).
 - The exact built-in list of harness skill directories wio searches: today wio
   searches `.agents/skills` and `.claude/skills` by default (after
   `[skills] paths`), and expanding the built-in list requires checking each

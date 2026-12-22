@@ -108,6 +108,16 @@ flowchart LR
     pol --> desc_out
 ```
 
+## Active harness resolution
+
+[`delivery.py`](delivery.py) (specified by [`delivery.pyi`](delivery.pyi)) also
+provides `resolve_active_harness`, matching
+[`wio.log.identify`](../log/README.md#harness-session) session-variable
+presence and `WIO_PREFER_HARNESS` / `log.prefer_harness` precedence silently and
+without side effects. Sharing it here lets `resolve_stage_settings` and
+[`wio.init`](../init/README.md) select a single active harness identically
+without duplicating detection or importing across components.
+
 ## Stage settings resolution
 
 [`delivery.py`](delivery.py) (specified by [`delivery.pyi`](delivery.pyi)) also

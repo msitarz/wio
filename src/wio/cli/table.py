@@ -401,8 +401,9 @@ def _describe() -> Command:
 
 
 def _init() -> Command:
-    """Wire `wio init` to the local git repository and filesystem."""
-    return InitCommand(io.GitRepository(env.ProcessEnvironment()), io.LocalFileSystem())
+    """Wire `wio init` to the local git repository, filesystem, and environment."""
+    environment = env.ProcessEnvironment()
+    return InitCommand(io.GitRepository(environment), io.LocalFileSystem(), environment)
 
 
 @dataclass(frozen=True)

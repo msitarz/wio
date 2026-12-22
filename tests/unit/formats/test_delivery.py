@@ -7,6 +7,7 @@ from wio.formats.delivery import (
     ExplicitFileTarget,
     InlineTarget,
     TempFileTarget,
+    resolve_active_harness,
     resolve_delivery_target,
     resolve_delivery_thresholds,
 )
@@ -297,3 +298,41 @@ def test_resolve_stage_settings_unmatched_ambiguous_and_preferred_harness() -> N
     assert unknown_pref == ResolvedStage(session="any", next_metadata="default hint")
     assert cleared == ResolvedStage(session="any", next_metadata="default hint")
     assert preferred == ResolvedStage(session="any", next_metadata="flash")
+
+
+def test_resolve_active_harness_handles_sole_preferred_and_ambiguous() -> None:
+    """AC-3: `resolve_active_harness` returns sole/preferred match or `None`."""
+    # Given `Log()` with various single, nested, empty, and preferred harness envs
+    log = Log()
+    nested = {
+        "CLAUDE_CODE_SESSION_ID": "c1",
+        "ANTIGRAVITY_CONVERSATION_ID": "a1",
+    }
+
+    # When `resolve_active_harness` runs
+    unmatched = resolve_active_harness(log, {}.get)
+    sole_empty_value = resolve_active_harness(log, {"CLAUDE_CODE_SESSION_ID": ""}.get)
+    sole_claude = resolve_active_harness(log, {"CLAUDE_CODE_SESSION_ID": "c1"}.get)
+    ambiguous = resolve_active_harness(log, nested.get)
+    prefer_claude = resolve_active_harness(
+        log, {**nested, "WIO_PREFER_HARNESS": "claude-code"}.get
+    )
+    prefer_ag = resolve_active_harness(
+        log, {**nested, "WIO_PREFER_HARNESS": "antigravity"}.get
+    )
+    prefer_none = resolve_active_harness(
+        log, {**nested, "WIO_PREFER_HARNESS": "none"}.get
+    )
+    log_prefer = resolve_active_harness(
+        Log(prefer_harness=("claude-code",)), nested.get
+    )
+
+    # Then sole or preferred matches are returned and unmatched/ambiguous return None
+    assert unmatched is None
+    assert sole_empty_value == "claude-code"
+    assert sole_claude == "claude-code"
+    assert ambiguous is None
+    assert prefer_claude == "claude-code"
+    assert prefer_ag == "antigravity"
+    assert prefer_none is None
+    assert log_prefer == "claude-code"

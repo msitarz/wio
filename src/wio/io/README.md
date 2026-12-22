@@ -64,9 +64,9 @@ call git themselves.
 
 - **A view holds files, and a directory is a file below it.** A directory exists
   when a file of the view lies below it, a symbolic link never exists, and
-  writing or appending raises `PermissionError`, so a command that reads cannot
-  change what it reads. A path is absolute and below the root, and any other
-  path is no path of the view.
+  writing, appending, or creating a symbolic link raises `PermissionError`, so
+  a command that reads cannot change what it reads. A path is absolute and below
+  the root, and any other path is no path of the view.
 - **A repository with no commit holds no file in `HEAD`.** The view of `HEAD`
   is empty then, so the first commit of a repository is checked like any other.
 - **The index is listed through its candidates.** The `Repository` port reads a

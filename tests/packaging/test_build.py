@@ -633,3 +633,52 @@ def test_the_installed_wheel_refuses_a_kind_and_an_id_that_do_not_exist(
     assert "`nosuch`" in kind.stderr
     assert "`zzzzzz`" in work.stderr
     assert [(r.stdout, r.returncode) for r in (kind, work)] == [("", 2), ("", 2)]
+
+
+def test_the_installed_wheel_bundles_starter_skills_for_init(
+    wheel_path: Path, wheel_names: list[str], tmp_path: Path
+) -> None:
+    """AC-5: wheel ships `wio/init/skills/` and initializes external repos offline."""
+    # Given the built wheel and fresh git repositories outside this repository
+    expected_skills = (
+        "wio-analyse",
+        "wio-define-meta",
+        "wio-guide",
+        "wio-workflow-tune",
+    )
+    repos = {}
+    for label in ("default", "no-skills", "symlink"):
+        repo = tmp_path / label
+        repo.mkdir()
+        subprocess.run(["git", "init", "--quiet"], cwd=repo, check=True)
+        repos[label] = repo
+
+    # When `wio init`, `wio init --no-skills`, and `wio init --skills-symlink-claude`
+    # run in separate repositories
+    default_run = _run_in_project(wheel_path, repos["default"], "init")
+    check_run = _run_in_project(wheel_path, repos["default"], "config", "check")
+    no_skills_run = _run_in_project(
+        wheel_path, repos["no-skills"], "init", "--no-skills"
+    )
+    symlink_run = _run_in_project(
+        wheel_path, repos["symlink"], "init", "--skills-symlink-claude"
+    )
+
+    # Then the wheel contains all four skills and each init mode satisfies AC-5
+    for name in expected_skills:
+        assert f"wio/init/skills/{name}/SKILL.md" in wheel_names
+    assert default_run.returncode == 0
+    assert check_run.returncode == 0
+    assert (repos["default"] / ".agents" / "wio" / "config.toml").is_file()
+    for name in expected_skills:
+        assert (repos["default"] / ".agents" / "skills" / name / "SKILL.md").is_file()
+    assert not (repos["default"] / ".claude").exists()
+    assert no_skills_run.returncode == 0
+    assert (repos["no-skills"] / ".agents" / "wio" / "config.toml").is_file()
+    assert not (repos["no-skills"] / ".agents" / "skills").exists()
+    assert symlink_run.returncode == 0
+    for name in expected_skills:
+        link = repos["symlink"] / ".claude" / "skills" / name
+        assert link.is_symlink()
+        assert link.readlink() == Path(f"../../.agents/skills/{name}")
+        assert (link / "SKILL.md").is_file()
