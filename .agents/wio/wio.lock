@@ -349,7 +349,7 @@ ruleset = "verification"
 code = "VER005"
 name = "record-agent-gate-commit"
 path = ".agents/wio/rules/verification/VER005-record-agent-gate-commit.md"
-sha256 = "23b69d1b41d9f6ef1ff5160e52b608069e579c70f35c52eee059383f65f1e8e7"
+sha256 = "a4ddbee51f0a787e2e23bf2e8adb0057f087ef4d2ae06f5583b3b95dd19231d9"
 
 [[rules]]
 ruleset = "writing"
