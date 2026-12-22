@@ -386,7 +386,7 @@ _COMMANDS: dict[str, CommandDescription] = {
         summary="Initialize a minimal .agents/wio/config.toml in the repository.",
         forms=(
             CommandForm(
-                "wio init",
+                "wio init [--no-skills | --skills-symlink-claude]",
                 (
                     "Write a minimal `.agents/wio/config.toml` declaring "
                     "`deliver` (`implement`, `review`) and "

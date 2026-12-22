@@ -58,7 +58,10 @@ def test_init_is_wired_in_cli_table_and_describe_registry() -> None:
     assert isinstance(command.files, LocalFileSystem)
     assert isinstance(command.environment, ProcessEnvironment)
     assert description.name == "init"
-    assert any(form.usage == "wio init" for form in description.forms)
+    assert any(
+        form.usage == "wio init [--no-skills | --skills-symlink-claude]"
+        for form in description.forms
+    )
     assert any("Never overwrites" in inv for inv in description.invariants)
 
 
@@ -114,7 +117,7 @@ def test_init_command_writes_minimal_config_and_prints_confirmation() -> None:
     command = InitCommand(FakeRepository(), files, FakeEnvironment(ROOT))
 
     # When `InitCommand.run` executes
-    code = command.run(Namespace(), stdio)
+    code = command.run(Namespace(no_skills=False, skills_symlink_claude=False), stdio)
 
     # Then it returns 0, writes minimal_config, and prints one line naming the path
     assert code == 0
@@ -154,7 +157,7 @@ def test_init_command_refuses_existing_file_dir_or_symlink(
 
     # When `InitCommand.run` executes
     with pytest.raises(WioError, match=r"\.agents/wio/config\.toml"):
-        command.run(Namespace(), stdio)
+        command.run(Namespace(no_skills=False, skills_symlink_claude=False), stdio)
 
     # Then it leaves existing paths untouched and writes nothing to stdout
     assert files.files == snapshot
@@ -176,7 +179,7 @@ def test_init_command_refuses_outside_git_repository() -> None:
 
     # When `InitCommand.run` executes
     with pytest.raises(WioError, match="not inside a git repository"):
-        command.run(Namespace(), stdio)
+        command.run(Namespace(no_skills=False, skills_symlink_claude=False), stdio)
 
     # Then it writes no files and produces no stdout
     assert files.files == {}
