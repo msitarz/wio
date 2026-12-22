@@ -641,7 +641,6 @@ def test_fold_body_keeps_non_record_wrapped_trailing_paragraph() -> None:
     assert out == f"{body}\n\n{A_IMPL}"
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_fold_same_stage_keeps_latest_non_none_wio_pipeline() -> None:
     """AC-4: consecutive same-stage fold prefers `later.pipeline`, else `earlier`."""
     # Given consecutive same-stage commits with updated then omitted `Wio-Pipeline`
@@ -681,7 +680,6 @@ def test_fold_same_stage_keeps_latest_non_none_wio_pipeline() -> None:
     )
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_fold_multi_work_merges_only_matching_wio_pipeline() -> None:
     """AC-4: adjacent Works merge iff their `Wio-Pipeline` values match."""
     # Given matching-pipeline and differing-pipeline adjacent Work records

@@ -195,8 +195,21 @@ def _pipeline_findings(
 def _expected_pipeline_findings(
     record: _Record, work: str, action: str, expected: Sequence[str]
 ) -> list[_Finding]:
-    """Check `Wio-Pipeline` against `expected` (stubbed pending implementation)."""
-    del record, work, action, expected
+    """Require `Wio-Pipeline` to match `expected` in exact stage set and order."""
+    expected_text = ", ".join(expected)
+    raw = _value(record, "Wio-Pipeline")
+    if raw is None:
+        message = (
+            f"`Wio-Pipeline` is missing; expected `{expected_text}` "
+            f"for `{action}` of `{work}`."
+        )
+        return [_error(record, "Wio-Pipeline", message)]
+    if tuple(raw.split(", ")) != tuple(expected):
+        message = (
+            f"`Wio-Pipeline` is `{raw}`, expected `{expected_text}` "
+            f"for `{action}` of `{work}`."
+        )
+        return [_error(record, "Wio-Pipeline", message)]
     return []
 
 
@@ -231,12 +244,12 @@ def _pipeline_name_checks(record: _Record, config: Config) -> list[_Finding]:
 def _check_pipeline_stage_names(
     record: _Record, raw: str, config: Config
 ) -> list[_Finding]:
-    """Validate `Wio-Pipeline` stage names (stubbed pending implementation)."""
-    msg = (
-        f"Wio-Pipeline stage-name validation not yet implemented: "
-        f"{record.where('Wio-Pipeline')}={raw!r} ({len(config.stages)} stages)"
-    )
-    raise NotImplementedError(msg)
+    """Check each stage name in `Wio-Pipeline` against `config.stages`."""
+    return [
+        _error(record, "Wio-Pipeline", f"`{stage}` is not a stage.")
+        for stage in raw.split(", ")
+        if stage not in config.stages
+    ]
 
 
 def _listed(record: _Record, config: Config, result: str | None) -> list[_Finding]:

@@ -207,9 +207,9 @@ def _insert_after_action(
 
 
 def _resolved_pipeline(work: str, action: str, contracts: Contracts) -> str | None:
-    """Resolve `Wio-Pipeline` for `(work, action)` (stubbed pending implementation)."""
-    del work, action, contracts
-    return None
+    """Resolve `Wio-Pipeline` for `(work, action)` when the Work declares it."""
+    stages = contracts.pipeline(work, action)
+    return ", ".join(stages) if stages else None
 
 
 def _check_review(

@@ -18,8 +18,18 @@ if TYPE_CHECKING:
     from tests.acceptance.dsl.wio import Wio
 
 FIXTURE = "trailers/command"
-WORK = "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture"
-HEAD = "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture-review"
+WORK = (
+    "Wio-Work: k3m9xq\n"
+    "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\n"
+    "Wio-Stage: architecture"
+)
+HEAD = (
+    "Wio-Work: k3m9xq\n"
+    "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\n"
+    "Wio-Stage: architecture-review"
+)
 GATE = f"{HEAD}\nWio-Result: pass\nWio-Judge: human"
 GATE_ARGS = ["trailers", "k3m9xq", "deliver", "architecture-review"]
 

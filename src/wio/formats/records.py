@@ -324,9 +324,16 @@ def _items_problem(value: str) -> str | None:
 
 
 def _pipeline_problem(value: str) -> str | None:
-    """Judge the value of `Wio-Pipeline` (stubbed pending implementation)."""
-    msg = f"Wio-Pipeline shape validation not yet implemented: {value!r}"
-    raise NotImplementedError(msg)
+    """Judge the value of `Wio-Pipeline`."""
+    stages = value.split(", ")
+    if any(_NAME.fullmatch(stage) is None for stage in stages):
+        return (
+            "must be stage names of lowercase letters, digits and hyphens "
+            "separated by a comma and one space"
+        )
+    if len(set(stages)) != len(stages):
+        return "lists a stage twice"
+    return None
 
 
 def _judge_problem(value: str) -> str | None:

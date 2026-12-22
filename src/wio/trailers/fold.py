@@ -315,11 +315,8 @@ def _for_each_work(values: dict[str, str]) -> list[FoldedRecord]:
 
 
 def _parse_pipeline(raw: str | None) -> tuple[str, ...] | None:
-    """Parse `Wio-Pipeline` into stage names (stubbed pending implementation)."""
-    if raw is None:
-        return None
-    msg = f"Fold Wio-Pipeline parsing not yet implemented: {raw!r}"
-    raise NotImplementedError(msg)
+    """Split a `Wio-Pipeline` value into stage names, or `None` when absent."""
+    return tuple(raw.split(", ")) if raw else None
 
 
 def _merge(records: list[FoldedRecord]) -> list[FoldedRecord]:

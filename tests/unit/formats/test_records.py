@@ -506,7 +506,6 @@ def test_malformed_unfolded_value_reports_at_opening_line(
     ]
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 @pytest.mark.parametrize("reader", ["scan", "git"])
 def test_valid_wio_pipeline_passes_shape_check_under_both_readers(
     reader: str,
@@ -527,7 +526,6 @@ def test_valid_wio_pipeline_passes_shape_check_under_both_readers(
     assert findings == []
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 @pytest.mark.parametrize(
     "pipeline_line",
     [

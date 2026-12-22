@@ -78,10 +78,14 @@ def _resolve_recorded_pipeline(
     head: Sequence[EffectiveRecord],
     config: Config,
 ) -> tuple[str, ...] | None:
-    """Resolve the recorded pipeline from the latest fresh record (stubbed leaf)."""
+    """Resolve the recorded pipeline from the latest fresh record."""
     fresh = fresh_action_records(work_id, action, head, config)
-    msg = f"_resolve_recorded_pipeline({work_id}, {action}, {len(fresh)} fresh records)"
-    raise NotImplementedError(msg)
+    if not fresh:
+        return None
+    pipeline = fresh[-1].pipeline
+    if not pipeline or any(stage not in config.stages for stage in pipeline):
+        return None
+    return pipeline
 
 
 def _check_head_only(

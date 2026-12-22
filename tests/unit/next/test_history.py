@@ -4,8 +4,6 @@
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-import pytest
-
 from wio.models.commits import Commit
 from wio.next.history import EffectiveRecord, read_effective_records
 
@@ -285,7 +283,6 @@ def test_effective_records_unfold_wrapped_squash_commit_under_scan() -> None:
     )
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_parses_wio_pipeline_and_skips_malformed_pipeline_records() -> None:
     """AC-5: parses valid `Wio-Pipeline`, defaults absent to `None`, skips bad."""
     # Given commits with valid, omitted, and malformed `Wio-Pipeline` records

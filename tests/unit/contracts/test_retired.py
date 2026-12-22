@@ -5,8 +5,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pytest
-
 from tests.unit.fakes import ROOT, MemoryFileSystem
 from wio.contracts.actions import ResolvedAction
 from wio.contracts.checking import check_works
@@ -314,7 +312,6 @@ def test_check_works_preserves_active_dependencies_and_cycles() -> None:
     assert checker.calls == []
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_unsatisfied_diagnostic_refers_to_recorded_pipeline() -> None:
     """AC-6: `Unsatisfied` mentions the recorded pipeline, not current pipelines."""
     # Given an `Unsatisfied` outcome for retired dependency `aaa111` on `deliver`

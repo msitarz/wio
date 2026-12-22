@@ -19,10 +19,19 @@ if TYPE_CHECKING:
     from tests.sandbox import Sandbox
 
 FIXTURE = "trailers/command"
-R = "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture"
+R = (
+    "Wio-Work: k3m9xq\n"
+    "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\n"
+    "Wio-Stage: architecture"
+)
 GATE = (
-    "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture-review\n"
-    "Wio-Result: pass\nWio-Judge: human"
+    "Wio-Work: k3m9xq\n"
+    "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\n"
+    "Wio-Stage: architecture-review\n"
+    "Wio-Result: pass\n"
+    "Wio-Judge: human"
 )
 MESSAGE = "feat: add x\n"
 

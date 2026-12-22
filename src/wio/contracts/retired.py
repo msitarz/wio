@@ -79,9 +79,9 @@ def retired_dependency_diagnostic(
         case Unsatisfied():
             message = (
                 f"The dependency `{dependency_id}` is not an active Work, and its "
-                f"history records do not satisfy action `{action}` under the current "
-                f"pipelines; remove `{dependency_id}` from `depends_on` if it was "
-                "already delivered under an older workflow"
+                f"history records do not satisfy action `{action}` under its "
+                f"recorded pipeline; remove `{dependency_id}` from `depends_on` if "
+                "it was already delivered under an older workflow"
             )
         case AwaitingRef(ref=ref):
             message = (

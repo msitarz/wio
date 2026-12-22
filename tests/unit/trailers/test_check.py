@@ -34,7 +34,12 @@ from wio.trailers.errors import TrailersError
 if TYPE_CHECKING:
     from wio.io.ports import FileSystem, History
 
-R = "Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: architecture"
+R = (
+    "Wio-Work: k3m9xq\n"
+    "Wio-Action: deliver\n"
+    "Wio-Pipeline: architecture, architecture-review\n"
+    "Wio-Stage: architecture"
+)
 M = f"feat: add x\n\n{R}"
 GIT_CONFIG = replace(CONFIG, trailers=Trailers(reader="git"))
 
@@ -128,22 +133,31 @@ def _run(
     return code, err.getvalue()
 
 
-def _messages(*, stage: str = "architecture", extra: str = "") -> str:
-    """Write M with another stage and extra lines in R's paragraph.
+def _messages(
+    *,
+    stage: str = "architecture",
+    pipeline: str = "architecture, architecture-review",
+    extra: str = "",
+) -> str:
+    """Write M with another stage, pipeline, and extra lines in R's paragraph.
 
     Args:
         stage: The `Wio-Stage` value.
+        pipeline: The `Wio-Pipeline` value.
         extra: Lines added to R's paragraph.
 
     Returns:
         The message.
     """
-    paragraph = f"Wio-Work: k3m9xq\nWio-Action: deliver\nWio-Stage: {stage}{extra}"
+    paragraph = (
+        f"Wio-Work: k3m9xq\nWio-Action: deliver\n"
+        f"Wio-Pipeline: {pipeline}\nWio-Stage: {stage}{extra}"
+    )
     return f"feat: add x\n\n{paragraph}"
 
 
 def test_a_message_from_a_file_and_from_standard_input_gives_one_diagnostic() -> None:
-    """AC-1: the same `error: 5:` line from both inputs."""
+    """AC-1: the same `error: 6:` line from both inputs."""
     # Given M with `Wio-Stage: nosuch`, in a file and on standard input
     bad = _messages(stage="nosuch")
 
@@ -151,11 +165,11 @@ def test_a_message_from_a_file_and_from_standard_input_gives_one_diagnostic() ->
     from_file = _run("", path="msg.txt", files={Path("msg.txt"): bad})
     from_stdin = _run(bad, path="-")
 
-    # Then each exits 1 and prints the same diagnostic, which begins `error: 5:` and
+    # Then each exits 1 and prints the same diagnostic, which begins `error: 6:` and
     # names the stage
     assert from_file == from_stdin
     assert from_file[0] == 1
-    assert from_file[1].startswith("error: 5:")
+    assert from_file[1].startswith("error: 6:")
     assert "nosuch" in from_file[1]
 
 
@@ -167,7 +181,7 @@ def test_a_message_with_no_path_is_read_from_standard_input() -> None:
 
     # Then it exits 1 and prints the same diagnostic
     assert code == 1
-    assert err.startswith("error: 5:")
+    assert err.startswith("error: 6:")
 
 
 def test_a_file_that_cannot_be_read_is_a_usage_error() -> None:
@@ -248,18 +262,22 @@ def test_a_work_that_the_commit_deletes_is_found_in_head() -> None:
     """AC-4: `d4e5f6` is in `HEAD` and not in the index."""
     # Given M with `Wio-Work: d4e5f6`, whose `deliver` lists `architecture`
     # When `check --require` reads it
-    code, err = _run(M.replace("k3m9xq", "d4e5f6"))
+    code, err = _run(_messages(pipeline="architecture").replace("k3m9xq", "d4e5f6"))
 
     # Then the command exits 0
     assert (code, err) == (0, "")
 
 
-@pytest.mark.parametrize("work", ["k3m9xq", "d4e5f6"])
-def test_an_item_id_outside_the_work_is_an_error(work: str) -> None:
+@pytest.mark.parametrize(
+    ("work", "pipeline"),
+    [("k3m9xq", "architecture, architecture-review"), ("d4e5f6", "architecture")],
+)
+def test_an_item_id_outside_the_work_is_an_error(work: str, pipeline: str) -> None:
     """AC-4: `AC-99` for `k3m9xq` and for `d4e5f6`."""
     # Given M with `Wio-Items: AC-99`, for each Work
     # When `check --require` reads it
-    code, err = _run(_messages().replace("k3m9xq", work) + "\nWio-Items: AC-99")
+    msg = _messages(pipeline=pipeline).replace("k3m9xq", work) + "\nWio-Items: AC-99"
+    code, err = _run(msg)
 
     # Then it exits 1 and names `AC-99`
     assert code == 1
@@ -364,18 +382,18 @@ def test_an_exempt_subject_with_a_malformed_record_is_still_refused() -> None:
 
 
 def test_a_malformed_or_invisible_record_is_an_error() -> None:
-    """AC-7: line 3, and lines 3, 4 and 5 with no record found."""
+    """AC-7: line 3, and lines 3 to 6 with no record found."""
     # Given M with `Wio-Work: k3 m9xq`, and M with a prose line added to R's paragraph
     malformed = _run(M.replace("k3m9xq", "k3 m9xq"))
     invisible = _run(_messages(extra="\nFixes the login bug"))
 
     # When `check --require` reads each
     # Then the first exits 1 and reports line 3, and the second exits 1 and reports
-    # lines 3, 4 and 5 as records the reader cannot see, and that no record was found
+    # lines 3 to 6 as records the reader cannot see, and that no record was found
     assert malformed[0] == 1
     assert malformed[1].startswith("error: 3:")
     lines = [line.split(":")[1].strip() for line in invisible[1].splitlines()]
-    assert (invisible[0], lines) == (1, ["1", "3", "4", "5"])
+    assert (invisible[0], lines) == (1, ["1", "3", "4", "5", "6"])
     assert "no record was found" in invisible[1].splitlines()[0]
 
 
@@ -387,23 +405,23 @@ def test_a_record_outside_the_last_paragraph_is_invisible_under_git() -> None:
     # When `check --require` reads it
     code, err = _run(message, config=GIT_CONFIG)
 
-    # Then the command exits 1 and reports lines 3, 4 and 5 as records the reader
+    # Then the command exits 1 and reports lines 3 to 6 as records the reader
     # cannot see
     lines = [line.split(":")[1].strip() for line in err.splitlines()]
-    assert (code, lines) == (1, ["3", "4", "5"])
+    assert (code, lines) == (1, ["3", "4", "5", "6"])
 
 
 def test_any_bad_record_of_a_message_is_an_error() -> None:
-    """AC-7: the second record's `Wio-Stage` on line 9."""
+    """AC-7: the second record's `Wio-Stage` on line 11."""
     # Given M, a blank line and a second record with `Wio-Stage: nosuch`
-    message = f"{M}\n\n{R.replace('architecture', 'nosuch')}"
+    message = f"{M}\n\n{_messages(stage='nosuch').split(chr(10) * 2, 1)[1]}"
 
     # When `check --require` reads it
     code, err = _run(message)
 
-    # Then the command exits 1 and reports line 9
+    # Then the command exits 1 and reports line 11
     assert code == 1
-    assert err.startswith("error: 9:")
+    assert err.startswith("error: 11:")
 
 
 def test_an_unknown_key_is_a_warning() -> None:
@@ -431,18 +449,18 @@ def test_an_unknown_key_does_not_hide_a_bad_stage() -> None:
 
 
 def test_diagnostics_are_sorted_by_line_as_numbers() -> None:
-    """AC-1: line 9 comes before line 10."""
-    # Given a message with a Work that does not exist on line 9 and an action that
-    # the config lacks on line 10
+    """AC-1: line 10 comes before line 11."""
+    # Given a message with a Work that does not exist on line 10 and an action that
+    # the config lacks on line 11
     record = "Wio-Work: zz9zz9\nWio-Action: nosuch\nWio-Stage: architecture"
     message = f"feat: x\n\n{R}\n\nbody\n\n{record}\n"
 
     # When `check --require` reads it
     code, err = _run(message)
 
-    # Then the diagnostic of line 9 is printed before that of line 10
+    # Then the diagnostic of line 10 is printed before that of line 11
     lines = [int(line.split(":")[1]) for line in err.splitlines()]
-    assert (code, lines) == (1, [9, 10])
+    assert (code, lines) == (1, [10, 11])
 
 
 def test_a_record_of_no_work_is_not_judged_by_the_validator() -> None:

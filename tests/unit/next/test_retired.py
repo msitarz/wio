@@ -4,8 +4,6 @@
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-import pytest
-
 from wio.models.commits import Commit
 from wio.models.config import Action, Config, Stage, Trailers
 from wio.models.frozen import freeze
@@ -21,8 +19,6 @@ from wio.next.retired import RetiredDeliveryChecker
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
-
-_PENDING = pytest.mark.skip(reason="Pending implementation of pagzxt.")
 
 
 @dataclass
@@ -134,7 +130,6 @@ def test_adapter_returns_no_records_for_unknown_or_unborn_head() -> None:
     assert history.rev_parse_calls == []
 
 
-@_PENDING
 def test_adapter_bypasses_human_gates_without_wio_auto() -> None:
     """AC-5: unconfirmed human gates bypass against the exact recorded pipeline."""
     # Given a recorded pipeline ending in a human gate with no confirm record at `HEAD`
@@ -154,7 +149,6 @@ def test_adapter_bypasses_human_gates_without_wio_auto() -> None:
     assert outcome == Satisfied()
 
 
-@_PENDING
 def test_adapter_blocks_non_pass_human_gate_and_unpassed_agent_gate() -> None:
     """AC-5: non-pass human gate or unpassed agent gate returns `Unsatisfied`."""
     # Given effective records with a failed human gate, and another with no agent pass
@@ -188,7 +182,6 @@ def test_adapter_blocks_non_pass_human_gate_and_unpassed_agent_gate() -> None:
     assert out_b == Unsatisfied()
 
 
-@_PENDING
 def test_adapter_rejects_zero_record_human_gate_only_pipeline() -> None:
     """AC-5: zero consumed stage records never satisfy a retired dependency."""
     # Given a Work with only an unrelated action record at `HEAD`
@@ -210,7 +203,6 @@ def test_adapter_rejects_zero_record_human_gate_only_pipeline() -> None:
     assert out_ref == Unsatisfied()
 
 
-@_PENDING
 def test_adapter_honors_reverts_and_invalidated_by_cutoffs() -> None:
     """AC-5: reverted delivery commits and `invalidated_by` block satisfaction."""
     # Given a reverted delivery commit for `aaa111` and an amended delivery for `bbb222`
@@ -239,7 +231,6 @@ def test_adapter_honors_reverts_and_invalidated_by_cutoffs() -> None:
     assert out_b == Unsatisfied()
 
 
-@_PENDING
 def test_adapter_verifies_completion_ref_outcomes() -> None:
     """AC-6: enforces `evaluate_action_completion` parity for recorded pipeline."""
     # Given landed, unlanded, ref-unavailable, and reverted-on-ref histories
@@ -280,7 +271,6 @@ def test_adapter_verifies_completion_ref_outcomes() -> None:
     }
 
 
-@_PENDING
 def test_adapter_rejects_premature_retirement_of_fuller_recorded_pipeline() -> None:
     """AC-5: partial records for a fuller recorded pipeline fail despite config."""
     # Given `aaa111` recorded build + review pass under a 5-stage `Wio-Pipeline`
@@ -303,7 +293,6 @@ def test_adapter_rejects_premature_retirement_of_fuller_recorded_pipeline() -> N
     assert outcome == Unsatisfied()
 
 
-@_PENDING
 def test_adapter_rejects_missing_removed_stage_and_malformed_pipeline() -> None:
     """AC-5: missing `Wio-Pipeline`, removed config stage, or malformed line fails."""
     # Given records with omitted, unknown-stage, and malformed `Wio-Pipeline`
@@ -328,7 +317,28 @@ def test_adapter_rejects_missing_removed_stage_and_malformed_pipeline() -> None:
     assert out_malformed == NoRecords()
 
 
-@_PENDING
+def test_adapter_returns_unsatisfied_when_malformed_deliver_has_other_action() -> None:
+    """AC-5: malformed `deliver` plus another action's record returns `Unsatisfied`."""
+    # Given `ddd444` with a valid `amend` record and a malformed `deliver` record
+    other = Commit(
+        "1" * 40,
+        f"docs: amend\n\n{_rec('ddd444', 'amend', 'build', pipeline='build')}",
+    )
+    malformed = Commit(
+        "2" * 40,
+        f"feat: bad\n\n{_rec('ddd444', 'deliver', 'build', pipeline='build,review')}",
+    )
+    history = _FakeHistory(by_revision={"HEAD": [malformed, other]})
+
+    # When `check_action` evaluates `ddd444` for `deliver`
+    outcome = RetiredDeliveryChecker(history).check_action(
+        "ddd444", "deliver", _config()
+    )
+
+    # Then `Unsatisfied()` is returned (not `NoRecords()`)
+    assert outcome == Unsatisfied()
+
+
 def test_adapter_uses_latest_fresh_pipeline_after_invalidation() -> None:
     """AC-5: re-delivery after `invalidated_by` resolves pipeline from fresh run."""
     # Given an older 3-stage delivery, an `amend`, and a fresh 2-stage re-delivery
@@ -349,7 +359,6 @@ def test_adapter_uses_latest_fresh_pipeline_after_invalidation() -> None:
     assert outcome == Satisfied()
 
 
-@_PENDING
 def test_adapter_caches_head_and_completion_ref_snapshots_per_invocation() -> None:
     """Constraint: zero extra git queries, `list_files`, or `show` calls."""
     # Given multiple `check_action` calls across different retired ids

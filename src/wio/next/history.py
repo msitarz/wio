@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from wio.models.records import Record
 
 _REVERT_LINE = re.compile(r"^This reverts commit ([0-9a-fA-F]{4,40})\.$", re.MULTILINE)
+_STAGE_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
 @dataclass(frozen=True)
@@ -204,9 +205,15 @@ def _parse_works(raw: str | None) -> tuple[str, ...] | None:
 
 
 def _parse_pipeline(raw: str) -> tuple[str, ...] | None:
-    """Parse and validate `Wio-Pipeline` (stubbed pending implementation)."""
-    msg = f"EffectiveRecord Wio-Pipeline parsing not yet implemented: {raw!r}"
-    raise NotImplementedError(msg)
+    """Parse a `Wio-Pipeline` value into distinct stage names, or `None` if bad."""
+    if not raw:
+        return None
+    stages = tuple(raw.split(", "))
+    if any(_STAGE_NAME.fullmatch(stage) is None for stage in stages):
+        return None
+    if len(set(stages)) != len(stages):
+        return None
+    return stages
 
 
 def _optional_pipeline(raw: str | None) -> tuple[bool, tuple[str, ...] | None]:

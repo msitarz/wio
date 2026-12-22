@@ -65,17 +65,18 @@ class FakeContracts:
 
         Returns:
             The stages of `deliver` for a Work of the fake, `architecture` alone
-            for the other two, and `None` for any other action or Work.
+            for `d4e5f6`, and `None` for any other action or Work.
         """
         if action != "deliver" or self.items(work_id) is None:
             return None
-        return PIPELINE if work_id == "k3m9xq" else ["architecture"]
+        return ["architecture"] if work_id == "d4e5f6" else PIPELINE
 
 
 def _fields(
     *,
     work: str = "k3m9xq",
     action: str = "deliver",
+    pipeline: str | None = ", ".join(PIPELINE),
     stage: str = "architecture",
     items: str | None = None,
     result: str | None = None,
@@ -86,6 +87,7 @@ def _fields(
     Args:
         work: The `Wio-Work` value.
         action: The `Wio-Action` value.
+        pipeline: The `Wio-Pipeline` value, or `None` to omit it.
         stage: The `Wio-Stage` value.
         items: The `Wio-Items` value, or `None` for none.
         result: The `Wio-Result` value, or `None` for none.
@@ -94,7 +96,9 @@ def _fields(
     Returns:
         The fields in the order of a record.
     """
-    pairs = [("Wio-Work", work), ("Wio-Action", action), ("Wio-Stage", stage)]
+    pairs = [("Wio-Work", work), ("Wio-Action", action)]
+    pairs += [("Wio-Pipeline", pipeline)] if pipeline is not None else []
+    pairs += [("Wio-Stage", stage)]
     pairs += [("Wio-Items", items)] if items is not None else []
     pairs += [("Wio-Result", result)] if result is not None else []
     return [Field(k, v, 3 + i if lines else None) for i, (k, v) in enumerate(pairs)]
@@ -268,12 +272,12 @@ def test_a_pipeline_is_not_warned_about_for_a_name_the_config_lacks() -> None:
 
 def test_the_place_of_an_item_error_is_the_line_of_the_items() -> None:
     """AC-4, AC-8: the error for `AC-99` is at the line of `Wio-Items`."""
-    # Given R with `Wio-Items: AC-99` on line 6
+    # Given R with `Wio-Items: AC-99` on line 7
     # When `validate_record` runs
     found = _run(_fields(items="AC-99"))
 
-    # Then the `error` has `where` `6`
-    assert _summary(found) == [("error", "6")]
+    # Then the `error` has `where` `7`
+    assert _summary(found) == [("error", "7")]
 
 
 def test_a_result_the_config_does_not_list_is_an_error() -> None:
@@ -310,15 +314,15 @@ def test_an_action_the_work_does_not_have_is_a_warning() -> None:
 
 
 def test_the_place_of_a_present_field_is_its_line_or_its_key() -> None:
-    """AC-8: lines 3 to 5, and no lines."""
-    # Given R with `Wio-Stage: nosuch` whose fields carry the lines 3 to 5, and
+    """AC-8: lines 3 to 6, and no lines."""
+    # Given R with `Wio-Stage: nosuch` whose fields carry the lines 3 to 6, and
     # the same record whose fields carry no lines
     # When `validate_record` runs on each
     with_lines = _run(_fields(stage="nosuch"))
     without = _run(_fields(stage="nosuch", lines=False))
 
-    # Then the `error` has `where` `5` for the first and `Wio-Stage` for the second
-    assert _summary(with_lines) == [("error", "5")]
+    # Then the `error` has `where` `6` for the first and `Wio-Stage` for the second
+    assert _summary(with_lines) == [("error", "6")]
     assert _summary(without) == [("error", "Wio-Stage")]
 
 
@@ -338,14 +342,14 @@ def test_the_place_of_an_absent_field_is_the_first_line_or_its_key() -> None:
 
 def test_each_diagnostic_points_at_its_own_field() -> None:
     """AC-8: the warning and the error have their own lines."""
-    # Given R with `Wio-Stage: integration` on line 5 and `Wio-Items: AC-99` on
-    # line 6
+    # Given R with `Wio-Stage: integration` on line 6 and `Wio-Items: AC-99` on
+    # line 7
     # When `validate_record` runs
     found = _run(_fields(stage="integration", items="AC-99"))
 
-    # Then the `error` for `AC-99` has `where` `6` and the `warning` for
-    # `integration` has `where` `5`
-    assert _summary(found) == [("warning", "5"), ("error", "6")]
+    # Then the `error` for `AC-99` has `where` `7` and the `warning` for
+    # `integration` has `where` `6`
+    assert _summary(found) == [("warning", "6"), ("error", "7")]
 
 
 def test_the_diagnostics_come_in_the_order_of_the_fields() -> None:
@@ -356,7 +360,7 @@ def test_the_diagnostics_come_in_the_order_of_the_fields() -> None:
     found = _run(_fields(action="nosuch", stage="nosuch", items="AC-99"))
 
     # Then it returns the `error` for the action, then the stage, then `AC-99`
-    assert _summary(found) == [("error", "4"), ("error", "5"), ("error", "6")]
+    assert _summary(found) == [("error", "4"), ("error", "6"), ("error", "7")]
     assert "AC-99" in found[2].message
 
 
@@ -418,12 +422,12 @@ def test_the_name_checks_stand_alone() -> None:
 
 def test_the_place_of_an_item_error_for_a_list_of_works_is_the_items_line() -> None:
     """AC-4, AC-8: each Work's item error is at the line of `Wio-Items`."""
-    # Given R with `Wio-Work: k3m9xq, a7b2c4` and `Wio-Items: AC-3` on line 6
+    # Given R with `Wio-Work: k3m9xq, a7b2c4` and `Wio-Items: AC-3` on line 7
     # When `validate_record` runs
     found = _run(_fields(work="k3m9xq, a7b2c4", items="AC-3"))
 
-    # Then the one `error`, for `a7b2c4`, has `where` `6`
-    assert _summary(found) == [("error", "6")]
+    # Then the one `error`, for `a7b2c4`, has `where` `7`
+    assert _summary(found) == [("error", "7")]
 
 
 def test_an_action_a_work_lacks_is_one_warning_for_each_work() -> None:
@@ -450,11 +454,10 @@ def test_a_none_record_and_a_record_without_a_result_field_hold() -> None:
     assert (none, plain) == ([], [])
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_validate_record_rejects_missing_mismatched_and_reordered_pipeline() -> None:
     """AC-3: commit-time validation requires exact `Wio-Pipeline` presence and order."""
     # Given `k3m9xq` whose resolved `deliver` pipeline is architecture, review
-    missing = _fields()
+    missing = _fields(pipeline=None)
     mismatched = [
         Field("Wio-Work", "k3m9xq", 3),
         Field("Wio-Action", "deliver", 4),
@@ -479,7 +482,6 @@ def test_validate_record_rejects_missing_mismatched_and_reordered_pipeline() -> 
     assert _summary(reordered_found) == [("error", "5")]
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_validate_record_rejects_undeclared_stage_in_wio_pipeline() -> None:
     """AC-3: undeclared stage names in `Wio-Pipeline` fail commit-time validation."""
     # Given a record whose `Wio-Pipeline` names undeclared stage `ghost-stage`
@@ -500,7 +502,6 @@ def test_validate_record_rejects_undeclared_stage_in_wio_pipeline() -> None:
     )
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_validate_record_accepts_retirement_commit_matching_head_pipeline() -> None:
     """AC-3: retirement commit passes when `Wio-Pipeline` matches `HEAD` fallback."""
     # Given `d4e5f6` (resolved via `HEAD` fallback) with matching `Wio-Pipeline`
@@ -518,11 +519,10 @@ def test_validate_record_accepts_retirement_commit_matching_head_pipeline() -> N
     assert found == []
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_validate_names_tolerates_omitted_pipeline_and_flags_unknown_stage() -> None:
     """AC-3: post-hoc name check allows omitted `Wio-Pipeline` and flags unknown."""
     # Given one record omitting `Wio-Pipeline` and another naming `ghost-stage`
-    omitted = _fields()
+    omitted = _fields(pipeline=None)
     unknown = [
         Field("Wio-Work", "k3m9xq", 3),
         Field("Wio-Action", "deliver", 4),
@@ -538,3 +538,16 @@ def test_validate_names_tolerates_omitted_pipeline_and_flags_unknown_stage() -> 
     assert omitted_found == []
     assert len(unknown_found) == 1
     assert "ghost-stage" in unknown_found[0].message
+
+
+def test_validate_record_rejects_multi_work_with_differing_pipelines() -> None:
+    """AC-3: multi-Work record fails when `Wio-Pipeline` differs for one Work."""
+    # Given `k3m9xq` (`architecture, architecture-review`) and `d4e5f6` (`architecture`)
+    fields = _fields(work="k3m9xq, d4e5f6")
+
+    # When `validate_record` checks the shared record
+    found = _run(fields)
+
+    # Then one error on `Wio-Pipeline` (line 5) identifies `d4e5f6`
+    assert _summary(found) == [("error", "5")]
+    assert "d4e5f6" in found[0].message

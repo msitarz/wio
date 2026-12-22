@@ -971,7 +971,6 @@ def test_a_work_with_a_wrong_template_is_not_checked_by_its_own_headings() -> No
     assert [m for _, _, m in found] == ["`template` must be a string"]
 
 
-@pytest.mark.skip(reason="Pending implementation of pagzxt.")
 def test_check_works_checks_multiple_retired_deps_with_single_head_and_ref_read() -> (
     None
 ):
