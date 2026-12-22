@@ -92,15 +92,22 @@ never import each other).
   warning limits and auto-delivery limits, and
   [delivery unit tests](../../../tests/unit/formats/test_delivery.py) for edge
   cases.
+- **Auto-spill `note:` cue.** Automatic harness redirection marks
+  [`TempFileTarget(auto=True)`](delivery.pyi) so both commands emit the same
+  one-line `note:` on `stderr` through [`spill_note`](delivery.pyi) (never
+  `warning:` or `error:`, keeping warning classifiers and `wio describe`'s
+  no-warning guarantee intact), while bare `--output`, explicit
+  `--output <path>`, inline output, and failed writes emit no spill note and
+  `stdout` stays strictly the path on file delivery.
 
 ```mermaid
 flowchart LR
     ctx_in["Validated Bundle and Log (wio.context)"]
     desc_in["Best-effort Bundle and Log (wio.describe)"]
     env["Environment.get"]
-    pol["wio.formats.delivery: thresholds, target, CLI options"]
-    ctx_out["wio.context: temp/explicit file or inline + size_warning"]
-    desc_out["wio.describe: temp/explicit file or inline"]
+    pol["wio.formats.delivery: thresholds, target, spill_note, CLI options"]
+    ctx_out["wio.context: temp/explicit file (auto note) or inline + size_warning"]
+    desc_out["wio.describe: temp/explicit file (auto note) or inline"]
     ctx_in --> pol
     desc_in --> pol
     env --> pol

@@ -2180,22 +2180,24 @@ Properties that matter:
 - **Sized**: harnesses truncate long command output, and a truncated bundle
   looks complete. The header states the body size in UTF-8 bytes. When
   `wio context` runs inside a detected harness session without `--output` or
-  `--inline` and the full rendered bundle exceeds `[bundle] size_threshold`
-  (or `[bundle.harnesses.<name>] size_threshold`, falling back to `4096` bytes
-  when unset), it automatically writes `wio/<repo>/<bundle-id>.md` in the
-  temporary directory and prints only that path; `--inline` forces standard
-  output. On inline delivery, an explicit threshold emits a body-size warning
-  when `bundle.size` exceeds it
+  `--inline` and the full rendered bundle exceeds `[bundle] size_threshold` (or
+  `[bundle.harnesses.<name>] size_threshold`, falling back to `4096` bytes when
+  unset), it automatically writes `wio/<repo>/<bundle-id>.md` in the temporary
+  directory, prints only that path on `stdout`, and emits a one-line `note:` on
+  `stderr` reporting the byte count, path, and `--inline` (never `warning:` or
+  `error:`); bare `--output`, explicit `--output <path>`, and failed writes emit
+  no spill note. `--inline` forces standard output. On inline delivery, an
+  explicit threshold emits a body-size warning when `bundle.size` exceeds it
   ([output delivery](../src/wio/context/README.md#output-delivery)). `--output`
   without a path writes to the same default temporary file. The temporary
   directory is `$TMPDIR` when that is set to a non-empty value, used as it is
-  without a test: harnesses set it to a directory their sandbox lets the
-  session write, which a configured path might not be. When `$TMPDIR` is unset
-  or empty it is `/tmp` on Linux or `/private/tmp` on macOS, if a small test
-  file can be written there; otherwise the command fails and says to set
-  `$TMPDIR` or to pass a path. `--output <path>` writes where it is told, and a
-  path inside the worktree gets a warning, because an uncommitted bundle can be
-  committed by mistake and marks the tree as changed.
+  without a test: harnesses set it to a directory their sandbox lets the session
+  write, which a configured path might not be. When `$TMPDIR` is unset or empty
+  it is `/tmp` on Linux or `/private/tmp` on macOS, if a small test file can be
+  written there; otherwise the command fails and says to set `$TMPDIR` or to
+  pass a path. `--output <path>` writes where it is told, and a path inside the
+  worktree gets a warning, because an uncommitted bundle can be committed by
+  mistake and marks the tree as changed.
 - **Lock-checked**: when `.agents/wio/wio.lock` exists, `wio context` compares
   it with the working tree before delivery, warns on drift or read errors
   without blocking, and records its `lock_id` in the `context` event
