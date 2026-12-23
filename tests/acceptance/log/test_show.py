@@ -189,7 +189,7 @@ def test_show_formats_session_labels_and_utc_times(wio: Wio, sandbox: Sandbox) -
         wio: Runs the show command.
         sandbox: Supplies the clone whose log is read.
     """
-    # Given a parent, ordered matches, no session evidence and a known harness.
+    # Given parent/root combos, ordered matches, no evidence and a known harness.
     data = (
         _event(
             "architecture", "10:00:00.123", harness="codex", session="t2", parent="s1"
@@ -211,6 +211,21 @@ def test_show_formats_session_labels_and_utc_times(wio: Wio, sandbox: Sandbox) -
         + _event(
             "integration", "10:03:00.000", harness="codex", session=None, parent="s1"
         )
+        + _event(
+            "docs",
+            "10:04:00.000",
+            harness="antigravity",
+            session="c2",
+            root="c1",
+        )
+        + _event(
+            "review",
+            "10:05:00.000",
+            harness="custom",
+            session="s3",
+            parent="s2",
+            root="s1",
+        )
     )
     _write_log(wio, sandbox, {"events.jsonl": data})
 
@@ -228,6 +243,10 @@ def test_show_formats_session_labels_and_utc_times(wio: Wio, sandbox: Sandbox) -
         "  deliver implementation  entered 2026-11-18T10:02:00.000Z  unknown session\n"
         "  deliver integration  entered 2026-11-18T10:03:00.000Z"
         '  codex:unknown (parent "s1")\n'
+        "  deliver docs  entered 2026-11-18T10:04:00.000Z"
+        '  antigravity:"c2" (root "c1")\n'
+        "  deliver review  entered 2026-11-18T10:05:00.000Z"
+        '  custom:"s3" (parent "s2", root "s1")\n'
     )
 
 
@@ -348,9 +367,10 @@ def test_show_groups_context_and_reviews_and_places_the_row_by_its_latest_event(
         "harness": "codex",
         "session": "t2",
         "parent": None,
+        "root": None,
         "matches": ["codex"],
     }
-    assert list(gate["session"]) == ["harness", "session", "parent", "matches"]
+    assert list(gate["session"]) == ["harness", "session", "parent", "root", "matches"]
     assert len(gate["reviews"]) == 1
 
 
@@ -389,6 +409,7 @@ def test_show_finds_retired_work_and_selects_an_absent_work(
                         "harness": "codex",
                         "session": "t2",
                         "parent": None,
+                        "root": None,
                         "matches": ["codex"],
                     },
                     "reviews": [],
@@ -554,27 +575,35 @@ def test_show_orders_works_and_breaks_event_time_ties_by_file_and_line(
 
 @pytest.mark.channels(Channel.IN_PROCESS, Channel.CLI)
 @pytest.mark.parametrize(
-    ("session", "parent", "label"),
+    ("session", "parent", "root", "label"),
     [
         (
             'a\n\x1bb"\\\x7fé\U0001f600\udcff',
             "\t",
+            None,
             r'claude-code:"a\n\u001bb\"\\\u007f\u00e9\ud83d\ude00\udcff" (parent "\t")',
         ),
-        ("", None, 'claude-code:""'),
-        ("abc", "", 'claude-code:"abc" (parent "")'),
-        (None, None, "claude-code:unknown"),
-        (None, "def", 'claude-code:unknown (parent "def")'),
+        ("", None, None, 'claude-code:""'),
+        ("abc", "", None, 'claude-code:"abc" (parent "")'),
+        ("abc", None, "r1", 'claude-code:"abc" (root "r1")'),
+        ("abc", "p1", "r1", 'claude-code:"abc" (parent "p1", root "r1")'),
+        (None, None, None, "claude-code:unknown"),
+        (None, "def", None, 'claude-code:unknown (parent "def")'),
     ],
 )
 def test_show_quotes_present_session_fields(
-    wio: Wio, sandbox: Sandbox, session: str | None, parent: str | None, label: str
+    wio: Wio,
+    sandbox: Sandbox,
+    session: str | None,
+    parent: str | None,
+    root: str | None,
+    label: str,
 ) -> None:
     """AC-6 renders JSON literals in text and keeps the original JSON values."""
     # Given one recorded context, which may lack a session as in earlier logs.
     stage = "wiring"
     time = "10:00:00.000"
-    line = _event(stage, time, session=session, parent=parent)
+    line = _event(stage, time, session=session, parent=parent, root=root)
     _write_log(wio, sandbox, {"events.jsonl": line})
 
     # When both report formats are requested.
@@ -588,4 +617,8 @@ def test_show_quotes_present_session_fields(
         f"{_WORK}\n  deliver {stage}  entered 2026-11-18T{time}Z  {label}\n"
     )
     shown = json.loads(document.stdout)["works"][_WORK][0]["session"]
-    assert (shown["session"], shown["parent"]) == (session, parent)
+    assert (shown["session"], shown["parent"], shown["root"]) == (
+        session,
+        parent,
+        root,
+    )

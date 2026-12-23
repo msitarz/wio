@@ -100,7 +100,10 @@ def _envelope_fields(envelope: Envelope) -> dict[str, object]:
         "time": format_event_time(envelope.time),
         "directory": envelope.directory,
         **_present(
-            harness=envelope.harness, session=envelope.session, parent=envelope.parent
+            harness=envelope.harness,
+            session=envelope.session,
+            parent=envelope.parent,
+            root=envelope.root,
         ),
     }
     if envelope.matches:
@@ -213,6 +216,7 @@ def _read_envelope(row: Mapping[str, object]) -> Envelope:
         harness=_optional(row, "harness", str),
         session=_optional(row, "session", str),
         parent=_optional(row, "parent", str),
+        root=_optional(row, "root", str),
         matches=_matches(row) if "matches" in row else (),
         ids=_strings_by_name(row, "ids") if "ids" in row else frozendict(),
     )

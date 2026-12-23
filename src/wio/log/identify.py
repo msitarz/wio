@@ -31,6 +31,7 @@ class SessionIdentity:
         harness: The selected harness, if the matches resolve.
         session: The selected harness's first set session value, if selected.
         parent: The first set parent value if it differs from the session.
+        root: The first set root value if it differs from the session.
         matches: Matching harness names in config order.
         ids: Set values by variable name, in first occurrence order.
     """
@@ -38,6 +39,7 @@ class SessionIdentity:
     harness: str | None
     session: str | None
     parent: str | None
+    root: str | None
     matches: tuple[str, ...]
     ids: Mapping[str, str]
 
@@ -77,9 +79,9 @@ def identify(
     )
     selected = _choose_harness(matches, preference)
     if selected is None:
-        return SessionIdentity(None, None, None, matches, ids)
-    session, parent = _session_fields(harnesses[selected], ids)
-    return SessionIdentity(selected, session, parent, matches, ids)
+        return SessionIdentity(None, None, None, None, matches, ids)
+    session, parent, root = _session_fields(harnesses[selected], ids)
+    return SessionIdentity(selected, session, parent, root, matches, ids)
 
 
 def _read_ids(
@@ -90,7 +92,8 @@ def _read_ids(
 ) -> dict[str, str]:
     """Read configured id variables and all set `WIO_*` variables in order."""
     mapped = chain.from_iterable(
-        harness.session + harness.parent for harness in harnesses.values()
+        harness.session + harness.parent + harness.root
+        for harness in harnesses.values()
     )
     names = dict.fromkeys(chain(mapped, log.record_env_vars))
     ids: dict[str, str] = {}
@@ -136,10 +139,19 @@ def _choose_harness(
     return next((name for name in preference if name in matches), None)
 
 
+def _distinct_id(
+    variables: tuple[str, ...], ids: Mapping[str, str], session: str
+) -> str | None:
+    """Return the first set value in `variables` when it differs from `session`."""
+    value = next((ids[name] for name in variables if name in ids), None)
+    return value if value != session else None
+
+
 def _session_fields(
     harness: Harness, ids: Mapping[str, str]
-) -> tuple[str | None, str | None]:
-    """Derive the first set session and any distinct first set parent."""
+) -> tuple[str | None, str | None, str | None]:
+    """Derive the first set session and any distinct first set parent and root."""
     session = next(ids[name] for name in harness.session if name in ids)
-    parent = next((ids[name] for name in harness.parent if name in ids), None)
-    return session, parent if parent != session else None
+    parent = _distinct_id(harness.parent, ids, session)
+    root = _distinct_id(harness.root, ids, session)
+    return session, parent, root

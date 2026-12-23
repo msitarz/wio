@@ -54,6 +54,7 @@ class Envelope:
         harness: The chosen harness name, if available.
         session: The chosen harness's session id, if available.
         parent: The parent session id, if available.
+        root: The root session id, if available.
         matches: The names of matching harnesses in config order.
         ids: The recorded environment variable names and their values.
     """
@@ -63,6 +64,7 @@ class Envelope:
     harness: str | None
     session: str | None
     parent: str | None
+    root: str | None
     matches: tuple[str, ...]
     ids: Mapping[str, str]
 

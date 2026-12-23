@@ -372,6 +372,7 @@ class Harness:
     Attributes:
         session: Variables in lookup order for the session id.
         parent: Variables in lookup order for the optional parent session id.
+        root: Variables in lookup order for the optional root session id.
     """
 
     session: tuple[str, ...] = field(
@@ -384,13 +385,17 @@ class Harness:
         default=(),
         metadata={"description": "The parent session variables in lookup order."},
     )
+    root: tuple[str, ...] = field(
+        default=(),
+        metadata={"description": "The root session variables in lookup order."},
+    )
 
 
 DEFAULT_HARNESSES: frozendict[str, Harness] = freeze(
     {
         "antigravity": Harness(
             session=("ANTIGRAVITY_CONVERSATION_ID",),
-            parent=("ANTIGRAVITY_ROOT_CONVERSATION_ID",),
+            root=("ANTIGRAVITY_ROOT_CONVERSATION_ID",),
         ),
         "claude-code": Harness(session=("CLAUDE_CODE_SESSION_ID",)),
         "codex": Harness(

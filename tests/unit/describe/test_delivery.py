@@ -82,6 +82,8 @@ def test_read_describe_settings_falls_back_outside_repo_and_on_broken_config() -
                         "[harnesses]\nbad_type = 1\n"
                         "[harnesses.empty_session]\nsession = []\n"
                         "[harnesses.bad_parent]\nsession = ['S']\nparent = 2\n"
+                        "[harnesses.bad_root_type]\nsession = ['S']\nroot = 2\n"
+                        "[harnesses.bad_root_item]\nsession = ['S']\nroot = ['R', 1]\n"
                     )
                 }
             ),
@@ -137,6 +139,8 @@ def test_read_describe_settings_reads_configured_threshold_and_harnesses() -> No
                 "[bundle.harnesses.codex]\nsize_threshold = 'bad'\n"
                 "[bundle.harnesses.custom]\n\n"
                 '[harnesses.custom]\nsession = ["CUSTOM_SESSION"]\n'
+                '[harnesses.rooted]\nsession = ["ROOTED_SID"]\n'
+                'root = ["ROOTED_ROOT"]\n'
             )
         }
     )
@@ -152,6 +156,9 @@ def test_read_describe_settings_reads_configured_threshold_and_harnesses() -> No
     }
     assert settings.prefer_harness == ("custom", "antigravity")
     assert settings.harnesses["custom"] == Harness(session=("CUSTOM_SESSION",))
+    assert settings.harnesses["rooted"] == Harness(
+        session=("ROOTED_SID",), root=("ROOTED_ROOT",)
+    )
     assert "claude-code" in settings.harnesses
 
 

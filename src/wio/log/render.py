@@ -77,8 +77,13 @@ def _session_text(context: Envelope) -> str:
         return "unknown session"
     session = "unknown" if context.session is None else encode_json(context.session)
     label = f"{context.harness}:{session}"
-    if context.parent is not None:
-        return f"{label} (parent {encode_json(context.parent)})"
+    extras = [
+        f"{name} {encode_json(value)}"
+        for name, value in (("parent", context.parent), ("root", context.root))
+        if value is not None
+    ]
+    if extras:
+        return f"{label} ({', '.join(extras)})"
     return label
 
 
@@ -100,6 +105,7 @@ def _json_session(context: Envelope) -> dict[str, object]:
         "harness": context.harness,
         "session": context.session,
         "parent": context.parent,
+        "root": context.root,
         "matches": context.matches,
     }
 

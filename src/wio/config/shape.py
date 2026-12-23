@@ -60,7 +60,7 @@ def read_shape(data: dict[str, object]) -> Shape:
 
     The top-level config uses open-table defaults keyed by harness name. A name
     present in the file replaces its whole default entry. The walk reports
-    the source of both leaf settings for an inherited entry as `default`,
+    the source of each leaf setting for an inherited entry as `default`,
     using the same key paths as it does for entries from the file. A
     configured harness with a missing or empty session list gets one shape
     diagnostic at the session key path. The later checks leave the empty
@@ -103,13 +103,15 @@ class _Walk:
 
         Returns:
             Config with a complete harness mapping. Each configured entry
-            replaces its built-in as a whole, including omitted parent variables.
+            replaces its built-in as a whole, including omitted parent and root
+            variables.
         """
         builtins = DEFAULT_HARNESSES
         for name in builtins.keys() - config.harnesses.keys():
             path = join_path("harnesses", name)
             self.sources[f"{path}.session"] = "default"
             self.sources[f"{path}.parent"] = "default"
+            self.sources[f"{path}.root"] = "default"
         return replace(config, harnesses=freeze(builtins | config.harnesses))
 
     def table(self, spec: Table, raw: Mapping[str, object], path: str) -> object:

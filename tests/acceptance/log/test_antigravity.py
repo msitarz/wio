@@ -53,17 +53,18 @@ def _append_review_event(
 def test_antigravity_top_level_session_records_event(
     wio: Wio, sandbox: Sandbox
 ) -> None:
-    """AC-1: top-level `agy` session records `antigravity` without `parent`."""
+    """AC-1: top-level `agy` session records `antigravity` without `parent`/`root`."""
     # Given only ANTIGRAVITY_CONVERSATION_ID="c1" set.
     variables = {"ANTIGRAVITY_CONVERSATION_ID": "c1"}
 
     # When a command records a log event.
     event = _append_review_event(wio, sandbox, variables)
 
-    # Then the event names harness "antigravity", session "c1", and no parent.
+    # Then the event names harness "antigravity", session "c1", and no parent or root.
     assert event["harness"] == "antigravity"
     assert event["session"] == "c1"
     assert "parent" not in event
+    assert "root" not in event
     assert event["matches"] == ["antigravity"]
     assert event["ids"] == variables | {"WIO_HOME": sandbox.env["WIO_HOME"]}
 
@@ -81,9 +82,10 @@ def test_antigravity_listed_in_config_and_describe(wio: Wio) -> None:
 
     # Then `antigravity` defaults and built-in harness list include `antigravity`.
     assert shown.exit_code == 0, shown.stderr
-    assert shown.lines[:2] == [
+    assert shown.lines[:3] == [
+        "harnesses.antigravity.parent = []  # default",
         (
-            'harnesses.antigravity.parent = ["ANTIGRAVITY_ROOT_CONVERSATION_ID"]'
+            'harnesses.antigravity.root = ["ANTIGRAVITY_ROOT_CONVERSATION_ID"]'
             "  # default"
         ),
         ('harnesses.antigravity.session = ["ANTIGRAVITY_CONVERSATION_ID"]  # default'),
@@ -97,7 +99,7 @@ def test_antigravity_config_override_replaces_builtin(
     wio: Wio, sandbox: Sandbox
 ) -> None:
     """AC-1: `[harnesses.antigravity]` replaces the built-in mapping."""
-    # Given a config overriding `antigravity` to `CUSTOM_AGY_ID` with empty `parent`.
+    # Given a config overriding `antigravity` to `CUSTOM_AGY_ID` with empty parent/root.
     override = '[harnesses.antigravity]\nsession = ["CUSTOM_AGY_ID"]\nparent = []'
 
     # When `wio config show harnesses` and a logged command run.
@@ -107,10 +109,12 @@ def test_antigravity_config_override_replaces_builtin(
     # Then `CUSTOM_AGY_ID` matches and config show reflects the override.
     assert shown.exit_code == 0, shown.stderr
     assert "harnesses.antigravity.parent = []  # file" in shown.lines
+    assert "harnesses.antigravity.root = []  # default" in shown.lines
     assert 'harnesses.antigravity.session = ["CUSTOM_AGY_ID"]  # file' in (shown.lines)
     assert event["harness"] == "antigravity"
     assert event["session"] == "c9"
     assert "parent" not in event
+    assert "root" not in event
 
 
 @pytest.mark.channels(Channel.CLI)
@@ -127,7 +131,7 @@ def test_antigravity_override_ignores_default_env_var(
     )
 
     # Then `antigravity` does not match.
-    assert {"harness", "session", "parent", "matches"}.isdisjoint(event)
+    assert {"harness", "session", "parent", "root", "matches"}.isdisjoint(event)
 
 
 @pytest.mark.channels(Channel.CLI)
@@ -170,10 +174,8 @@ def test_antigravity_multi_harness_resolution(
 
 
 @pytest.mark.channels(Channel.CLI)
-def test_antigravity_subagent_records_root_as_parent(
-    wio: Wio, sandbox: Sandbox
-) -> None:
-    """AC-2: subagent records `ANTIGRAVITY_ROOT_CONVERSATION_ID` as `parent`."""
+def test_antigravity_subagent_records_root(wio: Wio, sandbox: Sandbox) -> None:
+    """AC-2: subagent records `ANTIGRAVITY_ROOT_CONVERSATION_ID` as `root`."""
     # Given ANTIGRAVITY_CONVERSATION_ID="c2" and ANTIGRAVITY_ROOT_CONVERSATION_ID="c1".
     variables = {
         "ANTIGRAVITY_CONVERSATION_ID": "c2",
@@ -183,9 +185,10 @@ def test_antigravity_subagent_records_root_as_parent(
     # When a command records a log event.
     event = _append_review_event(wio, sandbox, variables)
 
-    # Then the event records harness "antigravity", session "c2", parent "c1", and ids.
+    # Then the event records harness "antigravity", session "c2", root "c1", and ids.
     assert event["harness"] == "antigravity"
     assert event["session"] == "c2"
-    assert event["parent"] == "c1"
+    assert "parent" not in event
+    assert event["root"] == "c1"
     assert event["matches"] == ["antigravity"]
     assert event["ids"] == variables | {"WIO_HOME": sandbox.env["WIO_HOME"]}

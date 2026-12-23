@@ -24,6 +24,7 @@ def envelope() -> Envelope:
         "codex",
         "t2",
         "s1",
+        "r1",
         ("claude-code", "codex"),
         {"CODEX_THREAD_ID": "t2", "CODEX_SESSION_ID": "s1"},
     )
@@ -144,7 +145,7 @@ def test_absent_optional_fields_are_omitted_and_restored(
     """AC-3 omits absent fields and still writes an empty required rules map."""
     # Given no harness details and a regular context with no rules.
     envelope = replace(
-        envelope, harness=None, session=None, parent=None, matches=(), ids={}
+        envelope, harness=None, session=None, parent=None, root=None, matches=(), ids={}
     )
     context = replace(context, start=None, dirty=None, rules={})
 
@@ -154,10 +155,42 @@ def test_absent_optional_fields_are_omitted_and_restored(
     decoded = decode_lines(line)
 
     # Then the optional fields are absent on the wire and restored on read.
-    optional = {"harness", "session", "parent", "matches", "ids", "start", "dirty"}
+    optional = {
+        "harness",
+        "session",
+        "parent",
+        "root",
+        "matches",
+        "ids",
+        "start",
+        "dirty",
+    }
     assert optional.isdisjoint(row)
     assert row["rules"] == {}
     assert decoded == Decoding((Entry(envelope, context),), 0)
+
+
+def test_empty_root_round_trips_and_historical_line_omits_root(
+    envelope: Envelope, review: ReviewEvent
+) -> None:
+    """AC-3 round-trips empty `root` and decodes historical lines lacking `root`."""
+    # Given an envelope with empty root and a historical v=1 line with no root key.
+    empty_root = replace(envelope, root="")
+    historical_row = json.loads(encode_line(envelope, review))
+    del historical_row["root"]
+
+    # When both lines are encoded and decoded.
+    encoded_empty = encode_line(empty_root, review)
+    decoded_empty = decode_lines(encoded_empty)
+    decoded_historical = decode_lines(json.dumps(historical_row))
+
+    # Then empty root survives with v=1 and the historical line decodes with root=None.
+    assert json.loads(encoded_empty)["v"] == 1
+    assert json.loads(encoded_empty)["root"] == ""
+    assert decoded_empty == Decoding((Entry(empty_root, review),), 0)
+    assert decoded_historical == Decoding(
+        (Entry(replace(envelope, root=None), review),), 0
+    )
 
 
 def test_reader_skips_bad_lines_and_keeps_supported_lines_in_order(
@@ -229,6 +262,9 @@ def test_oversized_unknown_integer_does_not_hide_a_supported_record(
         {"matches": ["codex", 2]},
         {"ids": {"CODEX_THREAD_ID": 1}},
         {"harness": None},
+        {"root": None},
+        {"root": 1},
+        {"root": ["r1"]},
         {"time": "2026-11-18 11:06:40.123Z"},
         {"time": "1969-12-31T23:59:59Z"},
         {"time": "2026-02-30T11:06:40.123Z"},

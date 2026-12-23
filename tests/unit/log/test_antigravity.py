@@ -49,7 +49,7 @@ def test_builtin_harnesses_keep_order_and_existing_definitions() -> None:
     assert tuple(harnesses) == ("antigravity", "claude-code", "codex")
     assert harnesses["antigravity"] == Harness(
         session=("ANTIGRAVITY_CONVERSATION_ID",),
-        parent=("ANTIGRAVITY_ROOT_CONVERSATION_ID",),
+        root=("ANTIGRAVITY_ROOT_CONVERSATION_ID",),
     )
     assert harnesses["claude-code"] == Harness(session=("CLAUDE_CODE_SESSION_ID",))
     assert harnesses["codex"] == Harness(
@@ -66,15 +66,15 @@ def test_antigravity_top_level_conversation_identifies_session() -> None:
     # When session identification runs.
     identity = _identify(variables)
 
-    # Then `antigravity` is selected with session "c1" and no parent.
+    # Then `antigravity` is selected with session "c1" and no parent or root.
     assert identity == SessionIdentity(
-        "antigravity", "c1", None, ("antigravity",), variables
+        "antigravity", "c1", None, None, ("antigravity",), variables
     )
 
 
 def test_antigravity_config_override_replaces_builtin() -> None:
     """AC-1: `[harnesses.antigravity]` replaces the built-in definition."""
-    # Given an overridden antigravity harness using CUSTOM_AGY_ID and empty parent.
+    # Given an overridden antigravity harness using CUSTOM_AGY_ID and empty parent/root.
     harnesses = frozen.freeze(
         DEFAULT_HARNESSES | {"antigravity": Harness(("CUSTOM_AGY_ID",))}
     )
@@ -85,9 +85,9 @@ def test_antigravity_config_override_replaces_builtin() -> None:
 
     # Then CUSTOM_AGY_ID matches and ANTIGRAVITY_CONVERSATION_ID alone does not.
     assert custom == SessionIdentity(
-        "antigravity", "c9", None, ("antigravity",), {"CUSTOM_AGY_ID": "c9"}
+        "antigravity", "c9", None, None, ("antigravity",), {"CUSTOM_AGY_ID": "c9"}
     )
-    assert ambient == SessionIdentity(None, None, None, (), {})
+    assert ambient == SessionIdentity(None, None, None, None, (), {})
 
 
 def test_antigravity_multi_harness_preference_and_ordering() -> None:
@@ -106,22 +106,23 @@ def test_antigravity_multi_harness_preference_and_ordering() -> None:
 
     # Then matches is ("antigravity", "claude-code") and preference selects the winner.
     assert unpreferred == SessionIdentity(
-        None, None, None, ("antigravity", "claude-code"), variables
+        None, None, None, None, ("antigravity", "claude-code"), variables
     )
     assert from_config == SessionIdentity(
-        "antigravity", "c1", None, ("antigravity", "claude-code"), variables
+        "antigravity", "c1", None, None, ("antigravity", "claude-code"), variables
     )
     assert from_env == SessionIdentity(
         "claude-code",
         "s1",
+        None,
         None,
         ("antigravity", "claude-code"),
         variables | {"WIO_PREFER_HARNESS": "claude-code"},
     )
 
 
-def test_antigravity_subagent_records_distinct_root_as_parent() -> None:
-    """AC-2: distinct `ANTIGRAVITY_ROOT_CONVERSATION_ID` is recorded as `parent`."""
+def test_antigravity_subagent_records_distinct_root() -> None:
+    """AC-2: distinct `ANTIGRAVITY_ROOT_CONVERSATION_ID` is recorded as `root`."""
     # Given ANTIGRAVITY_CONVERSATION_ID="c2" and ANTIGRAVITY_ROOT_CONVERSATION_ID="c1".
     variables = {
         "ANTIGRAVITY_CONVERSATION_ID": "c2",
@@ -131,14 +132,14 @@ def test_antigravity_subagent_records_distinct_root_as_parent() -> None:
     # When session identification runs.
     identity = _identify(variables)
 
-    # Then `parent` is "c1" and both variables appear in `ids`.
+    # Then `parent` is None, `root` is "c1", and both variables appear in `ids`.
     assert identity == SessionIdentity(
-        "antigravity", "c2", "c1", ("antigravity",), variables
+        "antigravity", "c2", None, "c1", ("antigravity",), variables
     )
 
 
-def test_antigravity_equal_root_omits_parent() -> None:
-    """AC-2: matching root and conversation ids leave `parent` as `None`."""
+def test_antigravity_equal_root_omits_root() -> None:
+    """AC-2: matching root and conversation ids leave `root` as `None`."""
     # Given ANTIGRAVITY_CONVERSATION_ID="c1" and ANTIGRAVITY_ROOT_CONVERSATION_ID="c1".
     variables = {
         "ANTIGRAVITY_CONVERSATION_ID": "c1",
@@ -148,9 +149,9 @@ def test_antigravity_equal_root_omits_parent() -> None:
     # When session identification runs.
     identity = _identify(variables)
 
-    # Then `session` is "c1", `parent` is None, and root id stays in `ids`.
+    # Then `session` is "c1", `parent` and `root` are None, and root id stays in `ids`.
     assert identity == SessionIdentity(
-        "antigravity", "c1", None, ("antigravity",), variables
+        "antigravity", "c1", None, None, ("antigravity",), variables
     )
 
 
@@ -163,4 +164,4 @@ def test_antigravity_root_alone_does_not_match() -> None:
     identity = _identify(variables)
 
     # Then `harness` is None, `matches` is (), and the root id is recorded in `ids`.
-    assert identity == SessionIdentity(None, None, None, (), variables)
+    assert identity == SessionIdentity(None, None, None, None, (), variables)

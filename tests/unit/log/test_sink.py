@@ -138,6 +138,7 @@ def test_stamped_events_are_individual_appends(recording: Recording) -> None:
         "claude-code",
         "c1",
         None,
+        None,
         ("claude-code",),
         _VARIABLES,
     )
@@ -170,8 +171,38 @@ def test_a_codex_subagent_stamp_has_its_parent(recording: Recording) -> None:
     # Then the thread is the session and the main session is the parent.
     (entry,) = _entries(recording)
     assert entry.envelope == Envelope(
-        1795000000.0, "/w/app/sub", "codex", "t2", "s1", ("codex",), variables
+        1795000000.0, "/w/app/sub", "codex", "t2", "s1", None, ("codex",), variables
     )
+
+
+def test_an_antigravity_subagent_stamp_has_its_root(recording: Recording) -> None:
+    """AC-3 copies `identity.root` onto the envelope independently of `parent`."""
+    # Given an Antigravity subagent and its root conversation id.
+    variables = {
+        "ANTIGRAVITY_CONVERSATION_ID": "c2",
+        "ANTIGRAVITY_ROOT_CONVERSATION_ID": "c1",
+    }
+    recording.environment.variables = variables
+
+    # When the event is written.
+    recording.sink.write(_REVIEW)
+
+    # Then parent is None, root is "c1", and "parent" is omitted on the wire.
+    (entry,) = _entries(recording)
+    assert entry.envelope == Envelope(
+        1795000000.0,
+        "/w/app/sub",
+        "antigravity",
+        "c2",
+        None,
+        "c1",
+        ("antigravity",),
+        variables,
+    )
+    _, raw = recording.filesystem.appends[0]
+    row = json.loads(raw)
+    assert row["root"] == "c1"
+    assert "parent" not in row
 
 
 def test_event_round_trips_verbatim_ids(recording: Recording) -> None:
@@ -192,7 +223,14 @@ def test_event_round_trips_verbatim_ids(recording: Recording) -> None:
     # Then every set field survives unchanged without warnings or raw controls.
     assert entry == Entry(
         Envelope(
-            1795000000.0, "/w/app/sub", "codex", session, "", ("codex",), variables
+            1795000000.0,
+            "/w/app/sub",
+            "codex",
+            session,
+            "",
+            None,
+            ("codex",),
+            variables,
         ),
         _CONTEXT,
     )

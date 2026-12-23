@@ -99,6 +99,7 @@ def _check_harness(name: str, harness: Harness) -> Iterator[Diagnostic]:
         yield Diagnostic("error", path, "a harness name must be a TOML bare key.")
     yield from _variables(f"{path}.session", harness.session)
     yield from _variables(f"{path}.parent", harness.parent)
+    yield from _variables(f"{path}.root", harness.root)
 
 
 def _variables(path: str, names: tuple[str, ...]) -> Iterator[Diagnostic]:
