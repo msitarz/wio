@@ -57,7 +57,7 @@ _SHOW = (
 )
 _CHECK = (
     "Check the config and print every diagnostic, one per line, or "
-    "`Config check passed!` when there is none. Exits 1 when any is an error, 2 "
+    "`The config passes.` when there is none. Exits 1 when any is an error, 2 "
     "when there is no config to check."
 )
 _CHECK_JSON = "Write the diagnostics as a JSON array of severity, where and message."

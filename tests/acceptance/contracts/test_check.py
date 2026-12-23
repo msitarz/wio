@@ -58,7 +58,9 @@ def test_check_reports_every_problem_at_once_and_exits_by_severity(wio: Wio) -> 
 
     # Then both report the four, the second as one array that parses, and each
     # exits 1
-    assert text.stdout == _lines(PROBLEMS)
+    assert text.stdout == (
+        _lines(PROBLEMS) + "Run `wio describe contracts` for valid metadata keys.\n"
+    )
     assert [
         (d["severity"], d["where"], d["message"]) for d in json.loads(as_json.stdout)
     ] == PROBLEMS
@@ -90,7 +92,10 @@ def test_a_warning_does_not_fail_the_check(wio: Wio) -> None:
     output = wio.run(["contracts", "check"])
 
     # Then it prints the warning and exits 0
-    assert output.stdout == _lines([("warning", f"{WORKS}/a/README.md", KEY_HINT)])
+    assert output.stdout == (
+        _lines([("warning", f"{WORKS}/a/README.md", KEY_HINT)])
+        + "Run `wio describe contracts` for valid metadata keys.\n"
+    )
     assert (output.stderr, output.exit_code) == ("", 0)
 
 
@@ -106,13 +111,28 @@ def test_a_mistyped_key_is_told_by_its_closest_known_key(wio: Wio) -> None:
 
     # Then the first four are warned of at their files, with a suggestion only for
     # the first, and the second group gives nothing
-    assert output.stdout == _lines(
-        [
-            ("warning", f"{WORKS}/a/README.md", KEY_HINT),
-            ("warning", f"{WORKS}/b/README.md", "unknown key `zzz` in the metadata"),
-            ("warning", f"{WORKS}/c/README.md", "unknown key `x` in the metadata"),
-            ("warning", f"{WORKS}/d/README.md", "unknown key `xx` in the metadata"),
-        ]
+    assert output.stdout == (
+        _lines(
+            [
+                ("warning", f"{WORKS}/a/README.md", KEY_HINT),
+                (
+                    "warning",
+                    f"{WORKS}/b/README.md",
+                    "unknown key `zzz` in the metadata.",
+                ),
+                (
+                    "warning",
+                    f"{WORKS}/c/README.md",
+                    "unknown key `x` in the metadata.",
+                ),
+                (
+                    "warning",
+                    f"{WORKS}/d/README.md",
+                    "unknown key `xx` in the metadata.",
+                ),
+            ]
+        )
+        + "Run `wio describe contracts` for valid metadata keys.\n"
     )
     assert (output.stderr, output.exit_code) == ("", 0)
 
@@ -317,25 +337,32 @@ def test_several_problems_of_one_work_are_all_reported_once(wio: Wio) -> None:
 
     # Then the first gets a warning and two errors, the parent only the error of
     # discovery and no note, and the last only the error of discovery
-    assert output.stdout == _lines(
-        [
-            (
-                "error",
-                f"{WORKS}/a/README.md",
-                "The action `shipp` is not declared in `[actions]` of the config",
-            ),
-            (
-                "error",
-                f"{WORKS}/a/README.md",
-                "The root `nosuch` is not declared in `[roots]` of the config",
-            ),
-            (
-                "warning",
-                f"{WORKS}/a/README.md",
-                "unknown key `bogus_key` in the metadata",
-            ),
-            ("error", f"{WORKS}/c/README.md", "`roots` must be an array of strings"),
-            ("error", f"{WORKS}/t/README.md", "`template` must be a string"),
-        ]
+    assert output.stdout == (
+        _lines(
+            [
+                (
+                    "error",
+                    f"{WORKS}/a/README.md",
+                    "The action `shipp` is not declared in `[actions]` of the config",
+                ),
+                (
+                    "error",
+                    f"{WORKS}/a/README.md",
+                    "The root `nosuch` is not declared in `[roots]` of the config",
+                ),
+                (
+                    "warning",
+                    f"{WORKS}/a/README.md",
+                    "unknown key `bogus_key` in the metadata.",
+                ),
+                (
+                    "error",
+                    f"{WORKS}/c/README.md",
+                    "`roots` must be an array of strings",
+                ),
+                ("error", f"{WORKS}/t/README.md", "`template` must be a string"),
+            ]
+        )
+        + "Run `wio describe contracts` for valid metadata keys.\n"
     )
     assert (output.stderr, output.exit_code) == ("", 1)

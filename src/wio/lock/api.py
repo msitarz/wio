@@ -103,21 +103,29 @@ def check_lockfile_diagnostics(
     config: Config,
     files: FileSystem,
     skills: SkillLookup,
+    *,
+    missing_is_error: bool = False,
 ) -> tuple[Diagnostic, ...]:
-    """Validate `.agents/wio/wio.lock` into `Diagnostic` records for `wio check`.
+    """Validate `.agents/wio/wio.lock` into `Diagnostic` records.
 
     Args:
         root: Repository root directory.
         config: Validated project configuration.
         files: Read-only filesystem port.
         skills: Project skill lookup port.
+        missing_is_error: When `True`, emit an `error` `Diagnostic` if
+            `.agents/wio/wio.lock` does not exist; when `False`, return `()`.
 
     Returns:
-        Empty tuple when `.agents/wio/wio.lock` is absent or up to date, a
-        single `error` `Diagnostic` on read/parse failure, or one `error`
+        Empty tuple when `.agents/wio/wio.lock` is up to date (or absent with
+        `missing_is_error=False`), a single `error` `Diagnostic` when absent
+        with `missing_is_error=True` or on read/parse failure, or one `error`
         `Diagnostic` per `DiffEntry` on snapshot drift.
     """
     match _read_lockfile(root, files):
+        case None if missing_is_error:
+            msg = "Missing lockfile. Run `wio lock` to generate it."
+            return (Diagnostic("error", LOCKFILE_PATH, msg),)
         case None:
             return ()
         case str(error):

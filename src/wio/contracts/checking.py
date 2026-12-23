@@ -19,7 +19,12 @@ from wio.formats.schema import (
     CONTRACT_OPTIONAL_KEYS,
     RESERVED_WORK_ID,
 )
-from wio.models.diagnostics import Diagnostic, has_error, order_diagnostics
+from wio.models.diagnostics import (
+    Diagnostic,
+    has_error,
+    order_diagnostics,
+    unknown_key_footer,
+)
 from wio.models.retired import NoRecords
 lazy from wio.formats import closest_key, read_metadata_block, render_check
 
@@ -42,6 +47,8 @@ if TYPE_CHECKING:
 
 PASSES: Final = "The contracts pass."
 """What the command says when the check has nothing to report."""
+DESCRIBE_HINT: Final = "Run `wio describe contracts` for valid metadata keys."
+"""Footer appended in text mode when diagnostics include an unknown key."""
 _KNOWN_KEYS: Final = CONTRACT_METADATA_KEYS
 """The keys of the metadata that wio reads, which an unknown key is compared to."""
 _RESERVED_ID: Final = RESERVED_WORK_ID
@@ -192,9 +199,9 @@ def _exempt(key: str, value: object) -> bool:
 
 def _unknown_key(key: str) -> str:
     """Word the warning for an unknown key."""
-    message = f"unknown key `{key}` in the metadata"
+    message = f"unknown key `{key}` in the metadata."
     close = closest_key(key, _KNOWN_KEYS)
-    return f"{message}. Did you mean `{close}`?" if close else message
+    return f"{message} Did you mean `{close}`?" if close else message
 
 
 def _id_error(work: Work) -> list[Diagnostic]:
@@ -440,5 +447,8 @@ def run_check(services: Services, args: Namespace, stdio: Stdio) -> int:
     found = check_works(
         root, config, services.files, services.catalog, retired=services.retired
     )
-    stdio.stdout.write(render_check(found, as_json=args.json, passes=PASSES))
+    footer = unknown_key_footer(found, DESCRIBE_HINT)
+    stdio.stdout.write(
+        render_check(found, as_json=args.json, passes=PASSES, footer=footer)
+    )
     return 1 if has_error(found) else 0

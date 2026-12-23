@@ -176,11 +176,18 @@ def check_lockfile_diagnostics(
     config: Config,
     files: FileSystem,
     skills: SkillLookup,
+    *,
+    missing_is_error: bool = False,
 ) -> tuple[Diagnostic, ...]:
-    """Validate `.agents/wio/wio.lock` into `Diagnostic` records for `wio check`.
+    """Validate `.agents/wio/wio.lock` into `Diagnostic` records.
 
     Guarantees:
-        - Returns `()` when `<root>/.agents/wio/wio.lock` does not exist.
+        - Returns `()` when `<root>/.agents/wio/wio.lock` does not exist and
+          `missing_is_error` is `False`.
+        - Returns `(Diagnostic("error", LOCKFILE_PATH,
+          "Missing lockfile. Run `wio lock` to generate it."),)` when
+          `<root>/.agents/wio/wio.lock` does not exist and `missing_is_error`
+          is `True`.
         - Returns `(Diagnostic("error", LOCKFILE_PATH, <message>),)` when
           `.agents/wio/wio.lock` exists and fails `read_text`, UTF-8 decoding,
           or `parse(...)`.

@@ -84,5 +84,5 @@ def test_checking_a_valid_config_loads_no_rarely_used_module(sandbox: Sandbox) -
     )
 
     # Then it passed, and none of the three modules is in `sys.modules`
-    assert done.stdout == "Config check passed!\n"
+    assert done.stdout == "The config passes.\n"
     assert done.stderr == "(0, [])"

@@ -340,7 +340,7 @@ def test_the_installed_wheel_checks_the_config_of_a_project(
 
     # Then the first exits 0, and the second exits 1 with its errors on standard
     # output
-    assert (passed.returncode, passed.stdout) == (0, "Config check passed!\n")
+    assert (passed.returncode, passed.stdout) == (0, "The config passes.\n")
     assert failed.returncode == 1
     assert failed.stdout.startswith("error: works.nonsense: unknown key `nonsense`")
 

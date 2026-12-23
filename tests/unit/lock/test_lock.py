@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for `wio.lock` snapshot, TOML codec, `lock_id`, diffing, and CLI."""
 
-from argparse import Namespace
+from argparse import ArgumentParser, Namespace
 from dataclasses import dataclass
 from io import StringIO
 from pathlib import Path
@@ -17,6 +17,7 @@ from wio.lock import (
     DiffEntry,
     LockCommand,
     LockSnapshot,
+    LockSpec,
     RuleEntry,
     SkillEntry,
     TemplateEntry,
@@ -212,41 +213,88 @@ def test_lock_command_write_and_check_lifecycle() -> None:
     lock_path = Path(ROOT) / LOCKFILE_PATH
 
     # When `wio lock check` runs before lockfile exists
-    s_missing, _, err_missing = _stdio()
-    rc_missing = cmd.run(Namespace(lock_command="check"), s_missing)
+    s_missing, out_missing, err_missing = _stdio()
+    rc_missing = cmd.run(Namespace(lock_command="check", json=False), s_missing)
 
-    # Then it exits 1 with a missing-lockfile message
+    # Then it exits 1 with a missing-lockfile diagnostic on stdout and empty stderr
     assert rc_missing == 1
-    assert "Missing lockfile" in err_missing.getvalue()
+    assert out_missing.getvalue() == (
+        "error: .agents/wio/wio.lock: Missing lockfile. "
+        "Run `wio lock` to generate it.\n"
+    )
+    assert err_missing.getvalue() == ""
 
-    # When `wio lock` runs and then `wio lock check` runs
+    # When `wio lock check --json` runs before lockfile exists
+    s_missing_json, out_missing_json, err_missing_json = _stdio()
+    rc_missing_json = cmd.run(
+        Namespace(lock_command="check", json=True), s_missing_json
+    )
+
+    # Then it exits 1 with a one-element JSON array on stdout and empty stderr
+    assert rc_missing_json == 1
+    assert err_missing_json.getvalue() == ""
+    assert out_missing_json.getvalue() == (
+        '[{"severity": "error", "where": ".agents/wio/wio.lock", '
+        '"message": "Missing lockfile. Run `wio lock` to generate it."}]\n'
+    )
+
+    # When `wio lock` runs and then `wio lock check` runs in text and JSON modes
     s_write, _, _ = _stdio()
     rc_write = cmd.run(Namespace(lock_command=None), s_write)
-    s_ok, _, _ = _stdio()
-    rc_ok = cmd.run(Namespace(lock_command="check"), s_ok)
+    s_ok, out_ok, err_ok = _stdio()
+    rc_ok = cmd.run(Namespace(lock_command="check", json=False), s_ok)
+    s_ok_json, out_ok_json, err_ok_json = _stdio()
+    rc_ok_json = cmd.run(Namespace(lock_command="check", json=True), s_ok_json)
 
-    # Then lockfile is written and check exits 0
+    # Then lockfile is written and check exits 0 with clean pass banners on stdout
     assert rc_write == 0
     assert files.exists(lock_path)
-    assert rc_ok == 0
+    assert (rc_ok, out_ok.getvalue(), err_ok.getvalue()) == (
+        0,
+        "The lockfile passes.\n",
+        "",
+    )
+    assert (rc_ok_json, out_ok_json.getvalue(), err_ok_json.getvalue()) == (
+        0,
+        "[]\n",
+        "",
+    )
 
     # When a template changes and `wio lock check` runs again
     files.write_text(ROOT / ".agents/wio/templates/a.md", "# A modified\n")
-    s_drift, out_drift, _ = _stdio()
-    rc_drift = cmd.run(Namespace(lock_command="check"), s_drift)
+    s_drift, out_drift, err_drift = _stdio()
+    rc_drift = cmd.run(Namespace(lock_command="check", json=False), s_drift)
 
-    # Then check exits 1 and prints the changed template
+    # Then check exits 1 and prints the diagnostic on stdout with empty stderr
     assert rc_drift == 1
-    assert "changed: templates a" in out_drift.getvalue()
+    assert out_drift.getvalue() == "error: .agents/wio/wio.lock: changed: templates a\n"
+    assert err_drift.getvalue() == ""
 
     # When the lockfile is malformed and `wio lock check` runs
     files.write_text(lock_path, "bad = [toml")
-    s_bad, _, err_bad = _stdio()
-    rc_bad = cmd.run(Namespace(lock_command="check"), s_bad)
+    s_bad, out_bad, err_bad = _stdio()
+    rc_bad = cmd.run(Namespace(lock_command="check", json=False), s_bad)
 
-    # Then check exits 1 and prints the error to stderr
+    # Then check exits 1 and prints the diagnostic on stdout with empty stderr
     assert rc_bad == 1
-    assert "Malformed lockfile" in err_bad.getvalue()
+    assert out_bad.getvalue().startswith("error: .agents/wio/wio.lock: ")
+    assert "Malformed lockfile" in out_bad.getvalue()
+    assert err_bad.getvalue() == ""
+
+
+def test_lock_spec_configures_check_json_flag() -> None:
+    """AC-1: `LockSpec.configure` registers `--json` defaulting to `False`."""
+    # Given an argument parser configured by LockSpec
+    parser = ArgumentParser()
+    LockSpec().configure(parser)
+
+    # When `check` is parsed with and without `--json`
+    default_args = parser.parse_args(["check"])
+    json_args = parser.parse_args(["check", "--json"])
+
+    # Then `--json` defaults to False and is True when passed
+    assert (default_args.lock_command, default_args.json) == ("check", False)
+    assert (json_args.lock_command, json_args.json) == ("check", True)
 
 
 def test_lock_command_does_not_write_when_config_is_invalid() -> None:

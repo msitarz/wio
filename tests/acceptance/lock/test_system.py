@@ -75,25 +75,58 @@ def test_end_to_end_lock_drift_warning_and_event_correlation(
     # Given a repository with a valid workflow and no `.agents/wio/wio.lock`
     _init_repo(wio)
 
-    # When `wio context` and `wio lock check` run before any lockfile exists
+    # When `wio context`, `wio lock check`, and `wio check lock` run before locking
     ctx_before = wio.run(["context", "aaa111", "deliver", "architecture"])
     check_before = wio.run(["lock", "check"])
+    check_before_json = wio.run(["lock", "check", "--json"])
+    consolidated_before = wio.run(["check", "lock"])
 
-    # Then context succeeds without lockfile warning/lock_id and check fails
+    # Then context succeeds silently, consolidated check passes, and lock check fails
     assert ctx_before.exit_code == 0
     assert "Lockfile" not in ctx_before.stderr
     assert "lock_id" not in _events(sandbox)[-1]
-    assert check_before.exit_code != 0
+    assert (
+        consolidated_before.exit_code,
+        consolidated_before.stdout,
+        consolidated_before.stderr,
+    ) == (
+        0,
+        "All checks pass.\n",
+        "",
+    )
+    assert (check_before.exit_code, check_before.stderr) == (1, "")
+    assert check_before.stdout == (
+        "error: .agents/wio/wio.lock: Missing lockfile. "
+        "Run `wio lock` to generate it.\n"
+    )
+    assert (check_before_json.exit_code, check_before_json.stderr) == (1, "")
+    assert json.loads(check_before_json.stdout) == [
+        {
+            "severity": "error",
+            "where": ".agents/wio/wio.lock",
+            "message": "Missing lockfile. Run `wio lock` to generate it.",
+        }
+    ]
 
     # When `wio lock`, `wio lock check`, and `wio context` run
     lock1 = wio.run(["lock"])
     check_ok = wio.run(["lock", "check"])
+    check_ok_json = wio.run(["lock", "check", "--json"])
     ctx_locked = wio.run(["context", "aaa111", "deliver", "architecture"])
     first_id = _lock_id(sandbox)
 
     # Then lock succeeds, check exits 0, and context records `lock_id` silently
     assert lock1.exit_code == 0
-    assert check_ok.exit_code == 0
+    assert (check_ok.exit_code, check_ok.stdout, check_ok.stderr) == (
+        0,
+        "The lockfile passes.\n",
+        "",
+    )
+    assert (check_ok_json.exit_code, check_ok_json.stdout, check_ok_json.stderr) == (
+        0,
+        "[]\n",
+        "",
+    )
     assert ctx_locked.exit_code == 0
     assert "Lockfile" not in ctx_locked.stderr
     assert _events(sandbox)[-1]["lock_id"] == first_id
@@ -103,9 +136,11 @@ def test_end_to_end_lock_drift_warning_and_event_correlation(
     check_drift = wio.run(["lock", "check"])
     ctx_drift = wio.run(["context", "aaa111", "deliver", "architecture"])
 
-    # Then check exits non-zero naming the change and context warns without blocking
-    assert check_drift.exit_code != 0
-    assert "templates feature.leaf" in check_drift.stdout
+    # Then check exits 1 naming the change on stdout and context warns without blocking
+    assert (check_drift.exit_code, check_drift.stderr) == (1, "")
+    assert check_drift.stdout == (
+        "error: .agents/wio/wio.lock: changed: templates feature.leaf\n"
+    )
     assert ctx_drift.exit_code == 0
     assert "templates feature.leaf" in ctx_drift.stderr
 

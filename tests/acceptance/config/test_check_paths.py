@@ -72,7 +72,7 @@ def test_the_templates_table_has_its_shape(wio: Wio) -> None:
         "templates.kinds.feature",
     ]
     assert error_code == 1
-    assert clean == ["Config check passed!"]
+    assert clean == ["The config passes."]
     assert clean_code == 0
 
 

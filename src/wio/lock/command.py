@@ -2,17 +2,17 @@
 """The `wio lock` and `wio lock check` CLI command handler."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
-from wio.errors import WioError
 from wio.lock.api import (
     LOCKFILE_PATH,
     build_snapshot,
-    diff_snapshots,
+    check_lockfile_diagnostics,
     lock_id,
-    parse,
     serialize,
 )
+from wio.models.diagnostics import has_error
+lazy from wio.formats import render_check
 
 if TYPE_CHECKING:
     from argparse import Namespace
@@ -22,6 +22,9 @@ if TYPE_CHECKING:
     from wio.lock.ports import SkillLookup
     from wio.models.config import Config
     from wio.ports import Settings
+
+PASSES: Final = "The lockfile passes."
+"""Banner written to `stdout` in text mode when no diagnostics are emitted."""
 
 
 @dataclass(frozen=True)
@@ -44,17 +47,18 @@ class LockCommand:
         """Dispatch `wio lock` or `wio lock check`.
 
         Args:
-            args: Parsed arguments carrying `lock_command` (`None` or `"check"`).
+            args: Parsed arguments carrying `lock_command` (`None` or `"check"`),
+                and `json` when `lock_command` is `"check"`.
             stdio: Standard streams for output.
 
         Returns:
-            Exit code `0` on success or `1` on drift / missing / malformed
-            lockfile.
+            Exit code `0` on success or `1` on drift / missing / unreadable /
+            malformed lockfile.
         """
         config = self.settings.load()
         root = self.repository.root()
         if args.lock_command == "check":
-            return self._check(root, config, stdio)
+            return self._check(root, config, stdio, as_json=args.json)
         return self._write(root, config, stdio)
 
     def _write(self, root: Path, config: Config, stdio: Stdio) -> int:
@@ -65,24 +69,10 @@ class LockCommand:
         stdio.stdout.write(f"Wrote {LOCKFILE_PATH} ({lock_id(text)}).\n")
         return 0
 
-    def _check(self, root: Path, config: Config, stdio: Stdio) -> int:
-        """Compare `.agents/wio/wio.lock` against the working tree."""
-        lock_path = root / LOCKFILE_PATH
-        if not self.files.exists(lock_path):
-            stdio.stderr.write(
-                f"Missing lockfile `{LOCKFILE_PATH}`. Run `wio lock` to generate it.\n"
-            )
-            return 1
-        try:
-            expected = parse(self.files.read_text(lock_path))
-        except WioError as error:
-            stdio.stderr.write(f"{error}\n")
-            return 1
-        actual = build_snapshot(root, config, self.files, self.skills)
-        diffs = diff_snapshots(expected, actual)
-        if not diffs:
-            stdio.stdout.write("Lockfile is up to date.\n")
-            return 0
-        for entry in diffs:
-            stdio.stdout.write(f"{entry.kind}: {entry.section} {entry.key}\n")
-        return 1
+    def _check(self, root: Path, config: Config, stdio: Stdio, *, as_json: bool) -> int:
+        """Render `check_lockfile_diagnostics` for `.agents/wio/wio.lock`."""
+        diagnostics = check_lockfile_diagnostics(
+            root, config, self.files, self.skills, missing_is_error=True
+        )
+        stdio.stdout.write(render_check(diagnostics, as_json=as_json, passes=PASSES))
+        return int(has_error(diagnostics))

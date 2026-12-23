@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from functools import partial
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Final, Literal
 
 from wio.formats.errors import DirectiveSyntaxError, MetadataBlockError
 from wio.formats.schema import (
@@ -46,8 +46,11 @@ _TABLES = ("actions", "contract")
 DIRECTIVE_LEVEL: HeadingLevel = DIRECTIVE_HEADING_LEVEL
 """The only heading level on which a directive list is read."""
 
-PASSES = "The templates pass."
+PASSES: Final = "The templates pass."
 """What the command says when the check has no diagnostic to print."""
+
+DESCRIBE_HINT: Final = "Run `wio describe templates` for valid metadata keys."
+"""Footer appended in text mode when diagnostics include an unknown key."""
 
 
 @dataclass(frozen=True)
@@ -175,9 +178,9 @@ def check_keys(place: str, data: Mapping[str, object]) -> list[Diagnostic]:
 
 def _unknown_key(key: str) -> str:
     """Build the message of a metadata key that a template cannot have."""
-    message = f"unknown key `{key}` in the metadata"
+    message = f"unknown key `{key}` in the metadata."
     close = closest_key(key, sorted(_KEYS))
-    return f"{message}. Did you mean `{close}`?" if close else message
+    return f"{message} Did you mean `{close}`?" if close else message
 
 
 def check_headings(

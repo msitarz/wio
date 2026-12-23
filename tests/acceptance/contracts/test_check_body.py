@@ -53,7 +53,9 @@ def test_the_body_is_reported_in_the_same_run_as_the_metadata(wio: Wio) -> None:
 
     # Then both report the missing section and the key in the same order, the
     # second as one array that parses, and each exits 1
-    assert text.stdout == MISSING_GOALS + KEY
+    assert text.stdout == (
+        MISSING_GOALS + KEY + "Run `wio describe contracts` for valid metadata keys.\n"
+    )
     assert [(d["severity"], d["where"]) for d in json.loads(as_json.stdout)] == [
         ("error", A),
         ("warning", B),

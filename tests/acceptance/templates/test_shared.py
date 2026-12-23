@@ -30,7 +30,8 @@ def test_a_mistyped_key_in_a_template_names_the_closest(wio: Wio) -> None:
     expected = (
         f"error: {DIR}/close.md: unknown key `descriptions` in the metadata. "
         "Did you mean `description`?\n"
-        f"error: {DIR}/far.md: unknown key `zzz` in the metadata\n"
+        f"error: {DIR}/far.md: unknown key `zzz` in the metadata.\n"
+        "Run `wio describe templates` for valid metadata keys.\n"
     )
     assert (output.stdout, output.exit_code) == (expected, 1)
 

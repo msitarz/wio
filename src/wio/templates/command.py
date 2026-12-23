@@ -3,9 +3,9 @@
 
 from typing import TYPE_CHECKING, Literal, cast
 
-from wio.models.diagnostics import has_error
+from wio.models.diagnostics import has_error, unknown_key_footer
 lazy from wio.formats import COMBINING, DIRECTIVES, render_check
-lazy from wio.templates.check import PASSES, check_templates
+lazy from wio.templates.check import DESCRIBE_HINT, PASSES, check_templates
 lazy from wio.templates.discovery import discover
 lazy from wio.templates.errors import TemplatesError, refusal
 lazy from wio.templates.listing import render_list
@@ -112,7 +112,10 @@ class TemplatesCommand:
     def _check(self, config: Config, root: Path, stdio: Stdio, *, as_json: bool) -> int:
         """Run `check`: write what the templates' check found, and judge it."""
         found = check_templates(root, config, self._files)
-        stdio.stdout.write(render_check(found, as_json=as_json, passes=PASSES))
+        footer = unknown_key_footer(found, DESCRIBE_HINT)
+        stdio.stdout.write(
+            render_check(found, as_json=as_json, passes=PASSES, footer=footer)
+        )
         return 1 if has_error(found) else 0
 
 

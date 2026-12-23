@@ -48,6 +48,13 @@ flowchart LR
   [`order_diagnostics`](../models/diagnostics.py), by file, line and column with
   numbers as numbers, which `sort_diagnostics` does not do, and the command
   prints it in that order with [`render_check`](../formats/diagnostics.py).
+- **Unknown-key punctuation and describe footer.** Unknown metadata key
+  diagnostics end their opening clause with a period (before any
+  `Did you mean` suggestion), and standalone `wio templates check` passes
+  [`unknown_key_footer`](../models/diagnostics.py) to
+  [`render_check`](../formats/diagnostics.py) so text mode appends its
+  `wio describe templates` hint only when an unknown-key diagnostic is present
+  (omitted for `--json`, clean output, and consolidated `wio check`).
 - **The catalog answers for `wio.contracts`.** [`TemplatesCatalog`](catalog.py)
   finds a template by name from one discovery and says whether the check rejects
   it from one check, which is how `wio.contracts` reaches the templates without

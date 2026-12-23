@@ -48,7 +48,7 @@ def test_every_reference_resolves_to_a_ruleset_or_a_preset(wio: Wio) -> None:
     ]
     assert "Declared rulesets and aliases: `d`, `docs`." in unknown.lines[0]
     assert unknown.exit_code == 1
-    assert none.lines == ["Config check passed!"]
+    assert none.lines == ["The config passes."]
     assert none.exit_code == 0
 
 

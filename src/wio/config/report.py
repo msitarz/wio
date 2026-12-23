@@ -7,14 +7,14 @@ as the rules of the command line ask.
 
 from typing import TYPE_CHECKING, Final
 
-from wio.models.diagnostics import has_error
+from wio.models.diagnostics import has_error, unknown_key_footer
 lazy from wio.formats import render_check
 
 if TYPE_CHECKING:
     from wio.config.loader import Loaded
 
 
-PASSED: Final = "Config check passed!"
+PASSED: Final = "The config passes."
 """What a text run says when it found no diagnostic, in plain text."""
 
 DESCRIBE_HINT: Final = "Run `wio describe config` for valid settings and keys."
@@ -43,8 +43,7 @@ def report(loaded: Loaded, *, as_json: bool) -> tuple[str, int]:
     """
     found = loaded.diagnostics
     failed = has_error(found)
-    has_unknown_key = any(d.message.startswith("unknown key ") for d in found)
-    footer = DESCRIBE_HINT if has_unknown_key else None
+    footer = unknown_key_footer(found, DESCRIBE_HINT)
     return render_check(found, as_json=as_json, passes=PASSED, footer=footer), int(
         failed
     )

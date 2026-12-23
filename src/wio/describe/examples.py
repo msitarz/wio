@@ -283,6 +283,7 @@ _COMMAND_EXAMPLES: dict[str, tuple[DescribeExample, ...]] = {
             commands=(
                 "wio lock",
                 "wio lock check",
+                "wio lock check --json",
             ),
         ),
     ),
