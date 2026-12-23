@@ -258,3 +258,21 @@ def test_pipeline_and_retired_dependency_guidance() -> None:
     assert "Wio-Pipeline" in contract_text
     assert "rather than current template candidates" in contract_text
     assert "under current pipelines" not in contract_text
+
+
+def test_builtin_harnesses_reference_separates_parent_and_root() -> None:
+    """Config reference derives distinct `parent` and `root` defaults from code."""
+    # Given the config command's built-in harnesses reference row
+    row = _reference_rows("config")["built-in harnesses"]
+
+    # When its description is inspected
+    description = row.description
+
+    # Then it separates harnesses.<name>.parent and harnesses.<name>.root and
+    # reflects the built-in mappings accurately
+    assert "harnesses.<name>.parent" in description
+    assert "harnesses.<name>.root" in description
+    assert "antigravity maps ANTIGRAVITY_ROOT_CONVERSATION_ID to root" in description
+    assert "codex maps CODEX_SESSION_ID to parent" in description
+    assert "claude-code sets neither" in description
+    assert "ANTIGRAVITY_ROOT_CONVERSATION_ID to parent" not in description

@@ -524,6 +524,12 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Set `WIO_*` environment variables are always recorded in event "
                 "envelopes regardless of `log.record_env_vars`."
             ),
+            (
+                "Event envelopes resolve `parent` and `root` independently (both "
+                "keep a shared value distinct from `session`): each is omitted "
+                "when unset or equal to `session`, while raw configured variables "
+                "stay in `ids`."
+            ),
             "`review` validates the work, action, stage and result before recording.",
             (
                 "`log review` auto-resolves the reviewed commit from git history; it "
@@ -532,6 +538,12 @@ _COMMANDS: dict[str, CommandDescription] = {
             (
                 "`log show` retains the latest review per judge and reviewed "
                 "commit for each work, action, and stage."
+            ),
+            (
+                "`log show --json` emits `session` keys `harness`, `session`, "
+                "`parent`, `root`, and `matches` (`null` when absent); text output "
+                'appends `(parent "<p>", root "<r>")`, `(parent "<p>")`, or '
+                '`(root "<r>")` to resolved session labels.'
             ),
         ),
     ),
