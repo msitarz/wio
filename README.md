@@ -1,46 +1,47 @@
 # wio: a configurable, stage-gated workflow engine for AI agents
 
-**Every agent session starts with exactly the context its step needs. Nothing
-more.**
+**Work It Out** (`wio`) compiles one deterministic context bundle for each step
+of an agent's work:
 
-Before a session starts, **Work It Out** (`wio`) compiles one bundle for it:
-
-- **What is wanted:** the Work's **contract**.
+- **What is wanted:** the Work's **contract** (plus sections inherited from its
+  parents).
 - **What this step produces:** the **stage**'s goal, or the skill that holds
   its procedure.
-- **How to do it well:** only the project's **rules** for this step and these
+- **How to do it well:** only the project's **rules** for that stage and its
   files.
 
-Same inputs, same bytes. Two sessions with the same bundle id saw the same
-context, so a run can be repeated, compared and trusted.
+Between stages, a **gate** hands a small artifact to a fresh agent or a human
+before expensive work builds on a wrong premise. Everything lives as plain
+files in git, progress is read from `Wio-*` commit trailers rather than status
+fields that go stale, and a personal event log pairs session runs with harness
+transcripts so you can measure what each stage costs. It fits code, docs,
+research, or any git-tracked work, with no server and no vendor lock-in.
 
-**Small steps, real stops.** Between stages, a **gate** hands the artifact to a
-fresh agent or to a human. A wrong design is caught while it is a few lines,
-before anything expensive is built on it.
+## Install and quick start
 
-**Plain files, no server.** Contracts, templates, rules and one config, all in
-your repository. Their metadata decides which stages run, which rules each one
-sees, and what a contract inherits from its parents.
+Requires Python 3.15+ and `git`. Install from GitHub with
+[uv](https://docs.astral.sh/uv/):
 
-**Progress in your git history.** Every commit carries `Wio-*` trailers that
-name its Work and stage. wio reads where each Work stands from the commit
-messages, so no file holds a status field that goes stale.
+```sh
+uv tool install git+https://github.com/msitarz/wio
+```
 
-**Know what it cost.** A personal event log records which agent session ran
-each stage and which rules it got. Joined with your harness's transcripts, it
-shows the tokens each contract and each stage took, the review rounds a stage
-needed before it passed, and whether a rule earns its place.
+Or run without installing globally:
 
-**Your process, not ours.** wio ships no stages, stage presets or rulesets. Your
-project decides what its contracts say, which **actions** and stages exist and
-what each one produces. [wio's own workflow](docs/workflow.md) is one example.
+```sh
+uvx --from git+https://github.com/msitarz/wio wio --help
+```
 
-**Not only for code.** Documentation, research, an investigation, a data
-analysis: any agentic work that git tracks fits the same shape.
+Initialize a git repository and explore offline:
 
-**Status: v0.1 (alpha).** The engine is implemented and tested, with all twelve
-subcommands working. It ships no built-in stages, stage presets or rulesets:
-your project defines them in `.agents/wio/config.toml`.
+```sh
+wio init                  # writes starter .agents/wio/config.toml + 4 starter skills
+wio describe --example    # offline reference docs and copyable examples
+wio next                  # advises the next action and stage for active Works
+```
+
+Pass `--no-skills` to `wio init` for config only, or `--skills-symlink-claude`
+to also symlink `.claude/skills/` (automatic under Claude Code).
 
 ## Why
 
@@ -49,29 +50,40 @@ none of them is a lack of skill:
 
 - **It builds the wrong thing.** The request lived in a chat, and nobody
   confirmed what "done" means. *With wio,* what is wanted is written into a
-  contract, and a gate lets a human confirm it before the expensive work
-  starts.
+  contract, and a gate lets a human confirm it before expensive work starts.
 - **It drowns in guidance.** Every rule the project has sits in one file, for
-  every step, and the rule that matters now is lost among the forty that do
-  not. *With wio,* each stage sees only the rules for that step and those
-  files.
+  every step, and the rule that matters now is lost among forty that do not.
+  *With wio,* each stage sees only the rules for that step and those files.
 - **It hands you everything at once.** Your first chance to look is a finished
-  800-line diff or a finished report, when changing course costs the most.
-  *With wio,* the work runs in stages, and a gate stops it after each one, so
-  you review a small artifact while it is still cheap to change.
+  800-line diff or report, when changing course costs the most. *With wio,*
+  work runs in stages with a gate after each one, so you review a small
+  artifact while it is still cheap to change.
+
+### When not to use it
+
+- **You want an agent runtime or autonomous orchestrator.** `wio` is not a
+  server, MCP tool, or agent SDK. It compiles context and reads git records;
+  your harness or driver runs sessions.
+- **Your repo is tiny or throwaway.** If a single `AGENTS.md` already covers
+  every task cleanly, `wio` is unnecessary ceremony.
+- **You cannot adopt its prerequisites.** `wio` requires Python 3.15+, git
+  commit-trailer discipline (`Wio-*`) for progress tracking, and a
+  project-owned `.agents/wio/config.toml` (bootstrapped by `wio init`, not a
+  pre-baked SDLC).
 
 ## How it works
 
-One Work in [wio's own workflow](docs/workflow.md), from its contract to a
-reviewed stage.
+One Work in [wio's own workflow](docs/workflow.md) (one example configuration;
+your project chooses its own actions, templates, stages, and rules), from its
+contract to a reviewed stage:
 
 **1. Write down what is wanted.** `wio contracts new feature --title "Read
 config.toml"` creates a Work: a contract in a directory of its own, started
-from the kind's template. A define stage fills it in, and a gate lets
-a human confirm it.
+from the kind's template. A define stage fills it in, and a gate lets a human
+confirm it.
 
 **2. Compile the context for a stage.** The agent's first command in a session
-names the Work, the action and the stage:
+names the Work, the action, and the stage:
 
 ```text
 $ wio context k3m9xq deliver implementation
@@ -112,6 +124,9 @@ contract-upkeep.UPK002 correct-diagrams-to-the-implementation
 If your context was compacted, run the command in the header again.
 ```
 
+Same inputs, same bytes: two sessions with the same `bundle` id saw the exact
+same context.
+
 **3. Commit with a record.** Every commit of the stage says what it is:
 
 ```text
@@ -128,25 +143,6 @@ Wio-Items: AC-1, AC-2
 its own rules, judges the commit against the contract, and records
 `Wio-Result: pass` or `fail`. The driver decides what comes next.
 
-The pieces, and how they connect:
-
-```mermaid
-flowchart LR
-    T[Template] -->|shapes| C[Work contract]
-    T -->|default actions| A[Action]
-    C -->|may replace| A
-    A --> S[Stage]
-    S --> G[Gate]
-    G -->|pass| S2[Next stage]
-    G -->|gap found| S
-    G -->|contract wrong| C
-    S -->|record| H[Git history]
-    R[Rules] -->|selected by roots and stages| X[wio context]
-    C --> X
-    S --> X
-    X --> AG[Agent session]
-```
-
 | Term | In one line |
 | --- | --- |
 | **Work** | A Markdown file whose first line opens a `wio` metadata block: its contract. |
@@ -161,36 +157,32 @@ flowchart LR
 | **Record** | The `Wio-*` trailers in a commit message that tie it to a Work and a stage. |
 
 An action's pipeline can be as long as a typed flow (typed boundaries, a wired
-skeleton, the implementation, with a review after each) or as short as a
-single `implement` stage. Terms are defined in [GLOSSARY.md](GLOSSARY.md), the
-engine is described in [docs/concepts.md](docs/concepts.md), and the process
-this repository runs on it in [docs/workflow.md](docs/workflow.md).
+skeleton, the implementation, with a review after each) or as short as a single
+`implement` stage. See [docs/concepts.md](docs/concepts.md) for the engine
+model and diagram, [GLOSSARY.md](GLOSSARY.md) for exact terms, and
+[docs/workflow.md](docs/workflow.md) for how this repository uses it.
 
-## Principles
+## Harness and agent ergonomics
 
-- **The working tree stores contracts; the history stores progress.**
-  Contracts have no status fields, because a commit cannot record a fact that
-  only becomes true after it lands. Each commit records which stage it works on
-  instead.
-- **Compute, don't store.** Children, roots of parents, inherited sections
-  and the Work tree are derived.
-- **Deterministic context.** A script picks the rules for a stage; nothing
-  depends on a model guessing which guidance applies.
-- **The driver decides.** Which action and stage is current is a decision by the
-  human (or a later orchestrator), not a recorded fact. wio can propose the next
-  step from the records, but it never blocks one.
-- **Skills are procedures, rules are atoms, tools are checks.** Guidance with
-  steps, references or scripts is a skill. One instruction with a reason is a
-  rule, and a stage loads only the rules its roots and its own selection name.
-  Anything a linter or a type checker can catch belongs in that tool's config,
-  not in a bundle.
+- **Offline self-documentation:** `wio describe` (and
+  `wio describe <subcommand> [--json] [--example]`) ships deterministic
+  reference docs and copyable examples with every installed version, so agents
+  do not need to read source code or search the web.
+- **Built-in harness awareness:** recognizes `antigravity`, `claude-code`, and
+  `codex` out of the box (plus custom `[harnesses.<name>]` entries) for
+  `wio log` `session`/`parent`/`root` lineage, per-harness `session` and
+  `next_metadata` stage hints, and automatic temp-file spill when oversized
+  `wio context` or `wio describe` output would overflow a tool cap.
+- **Single-pass validation and drift checks:** `wio check` validates config,
+  templates, contracts, rules, and `.agents/wio/wio.lock` in one process for
+  commit hooks and CI.
+- **Incremental adoption:** start with `wio init` (`implement` -> `review`) or
+  just `contracts` + `context`, and add `trailers`, `next`, `lock`, templates,
+  and extra gates only as the repository needs them.
 
-## Status and v0.1
+## Commands
 
-v0.1 is the engine only: no shipped stages, stage presets or rulesets. All
-twelve subcommands are implemented:
-
-| Piece | Purpose |
+| Command | Purpose |
 | --- | --- |
 | `wio check` | Validate config, templates, contracts, rules and lockfile |
 | `wio config` | Read, show and validate `.agents/wio/config.toml` |
@@ -205,14 +197,106 @@ twelve subcommands are implemented:
 | `wio templates` | List, show, check and explain the templates that contracts follow |
 | `wio trailers` | Write, check and fold the records that tie commits to stages |
 
-## Quick start
+## Principles
 
-Requires Python 3.15+. Run from a checkout with
-[uv](https://docs.astral.sh/uv/):
+- **The working tree stores contracts; the history stores progress.**
+  Contracts have no status fields, because a commit cannot record a fact that
+  only becomes true after it lands. Each commit records which stage it works on
+  instead.
+- **Compute, don't store.** Children, roots of parents, inherited sections,
+  and the Work tree are derived.
+- **Deterministic context.** A script picks the rules for a stage; nothing
+  depends on a model guessing which guidance applies.
+- **The driver decides.** Which action and stage is current is a decision by
+  the human (or an orchestrator), not a recorded fact. `wio` can propose the
+  next step from git records, but it never blocks one.
+- **Skills are procedures, rules are atoms, tools are checks.** Guidance with
+  steps, references, or scripts is a skill. One instruction with a reason is a
+  rule, and a stage loads only the rules its roots and its own selection name.
+  Anything a linter or type checker can catch belongs in that tool's config,
+  not in a bundle.
 
-```sh
-uv run wio --help
-```
+## FAQ
+
+### What is progressive intent discovery?
+
+Instead of trying to specify every detail in one giant upfront prompt—or
+skipping design and letting an agent guess—intent is narrowed in small,
+grounded rounds matched to the repository's maturity:
+
+- **Stage 1 — Genesis:** problem framing, runtime/deployment model, NFRs, and
+  system boundaries (deferring implementation details until spikes land).
+- **Stage 2 — Scaffolded:** integration seams, module ownership, schema/API
+  contracts, and deterministic checks.
+- **Stage 3 — Evolution:** behavioral deltas, preserved invariants, backwards
+  compatibility, and targeted regression cases.
+
+Each round grounds both driver and agent in the live repo, records guesses as
+explicit assumptions, and confirms the contract before delivery begins.
+
+### How do the starter skills work?
+
+`wio init` scaffolds four repo-agnostic skills under `.agents/skills/` to cover
+setup, onboarding, measurement, and evolution:
+
+- **[`wio-define-meta`](.agents/skills/wio-define-meta/SKILL.md):** inspects
+  your live config, templates, rules, and repo maturity stage, then generates a
+  project-specific `wio-define` skill tailored to that stage—including a
+  graduation milestone for when to regenerate it.
+- **[`wio-guide`](.agents/skills/wio-guide/SKILL.md):** read-only workflow Q&A
+  and onboarding grounded strictly in `.agents/wio/` and `wio describe`.
+- **[`wio-analyse`](.agents/skills/wio-analyse/SKILL.md):** read-only analysis
+  of `wio log`, git `Wio-*` history, and harness transcripts to surface turn,
+  token, time, and friction hotspots.
+- **[`wio-workflow-tune`](.agents/skills/wio-workflow-tune/SKILL.md):** safely
+  evolves config, stages, gates, templates, rules, and hooks (optionally using
+  `wio-analyse` telemetry), checks blast radius on active Works, and verifies
+  with `wio check` and `wio lock`.
+
+### Why not just put everything in `AGENTS.md` or `CLAUDE.md`?
+
+Static instruction files load every rule on every turn, so contract authoring,
+coding, review, and docs rules all compete for attention. `wio` keeps
+`AGENTS.md` thin and compiles only the contract, stage goal or skill, and rules
+matching that stage and the Work's roots.
+
+### Does `wio` lock me into one AI harness or orchestrator?
+
+No. `wio` is a plain CLI with no server, daemon, or agent SDK dependency. It
+includes built-in harness definitions for `antigravity`, `claude-code`, and
+`codex` (plus custom `[harnesses.<name>]` entries), while leaving session
+execution to you or whatever harness/orchestrator you use.
+
+### Do I need to adopt the full multi-stage workflow on day one?
+
+No. `wio init` starts with a two-stage `deliver` (`implement`, `review`), and
+you can adopt `trailers`, `next`, `lock`, custom templates, and extra review
+gates incrementally as the project grows using `wio-workflow-tune` and
+`wio-define-meta`.
+
+### How do agents learn `wio` without reading the repo or searching the web?
+
+Run `wio describe` or `wio describe <subcommand> [--json] [--example]`. Every
+installed version carries its own offline, deterministic documentation and
+examples.
+
+### What happens if a contract turns out to be wrong mid-delivery?
+
+Intent changes are not hidden in code workarounds. Workflows can separate an
+**amend** action (changing criteria or assumptions and invalidating downstream
+delivery stages via `invalidated_by`) from a **ratify** action (aligning
+wording or diagrams with what was built without changing guarantees or
+triggering rework), as in [wio's own workflow](docs/workflow.md).
+
+### What about major intent or NFR changes that invalidate nested contracts?
+
+Actions like `amend` and `ratify` in [wio's own workflow](docs/workflow.md) are
+meant for minor scenario, criterion, or wording adjustments—not foundational
+rewrites. When a major change (such as shifting core NFRs or key architectural
+assumptions) invalidates work already delivered in nested child contracts, it
+is cleaner for the driver to revert the invalidated commits and redefine the
+affected contracts under the new NFRs rather than stretching `amend` across a
+collapsed foundation.
 
 ## Development
 
@@ -225,9 +309,20 @@ make check     # run every check and the fast tests
 
 `make help` lists the other targets.
 
-`AGENTS.md` lists the commands and the code conventions for people and agents
-working in this repo, and `tests/README.md` describes the test strategy. Commit
-messages follow Conventional Commits and are checked by a hook.
+[AGENTS.md](AGENTS.md) lists commands and conventions for contributors and
+agents working in this repo, and [tests/README.md](tests/README.md) describes
+the test strategy. Commit messages follow Conventional Commits and are checked
+by a hook.
+
+## Read next
+
+- [docs/concepts.md](docs/concepts.md): the engine model, metadata format,
+  diagrams, and `Wio-*` record specification.
+- [docs/workflow.md](docs/workflow.md): the concrete workflow this repository
+  runs on `wio`.
+- [GLOSSARY.md](GLOSSARY.md): definitions of project terms.
+- `wio describe` / `wio describe <subcommand> --json`: live, version-matched
+  CLI reference.
 
 ## License
 
