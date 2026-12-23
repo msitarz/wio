@@ -166,7 +166,7 @@ name carries no meaning, and the rule may be at any depth of its ruleset.
 | `rules_always_exclude` | *optional* | Codes and families no stage gets: the final veto. | [How a rule is selected](#how-a-rule-is-selected) |
 | `[skills] paths` | *optional* | Where wio looks for skills first. | [Stage](#7-stage) |
 | `[trailers] reader` | *optional* | How records are read from messages: `scan` or `git`. | [Reading records](#reading-records) |
-| `[harnesses.<name>]` | *optional* | Harness session and parent environment-variable definitions, merging with built-in defaults. | [Harnesses](../src/wio/config/README.md#harnesses) |
+| `[harnesses.<name>]` | *optional* | Harness session, parent, and root environment-variable definitions, merging with built-in defaults. | [Harnesses](../src/wio/config/README.md#harnesses) |
 | `prefer_harness` | *optional* | Harness names in preference order for nested runs. | [Harnesses](../src/wio/config/README.md#harnesses) |
 | `[log]` | *optional* | Additional environment variables (`record_env_vars`) for the event log. | [Log settings](../src/wio/config/README.md#log-settings) |
 | `[bundle]` | *optional* | `separator` between rules-section items (`\n\n` by default), `size_threshold` in UTF-8 bytes, and per-harness overrides under `[bundle.harnesses.<name>]`. | [The context compiler](#11-the-context-compiler) |
@@ -2562,7 +2562,10 @@ The sink reads the
 [configured harness variables](../src/wio/log/README.md#harness-session)
 from the recording process, and also records every set `WIO_*` variable so
 control flags such as `WIO_AUTO` stay visible in the log. A harness session id
-can join an event to its transcript for token and cost analysis. When the
+can join an event to its transcript for token and cost analysis; session lineage
+keeps `parent` (immediate caller) distinct from `root` (top-level conversation)
+across [harness config](../src/wio/config/README.md#harnesses) and
+[session identification](../src/wio/log/README.md#harness-session). When the
 process has no session id, the envelope still carries a time and working
 directory for correlating activity.
 

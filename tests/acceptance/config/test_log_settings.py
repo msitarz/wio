@@ -31,14 +31,17 @@ def test_built_in_harnesses_need_no_configuration(wio: Wio) -> None:
     assert shown_harnesses.exit_code == shown_prefer.exit_code == 0
     assert shown_log.exit_code == checked.exit_code == 0
     assert shown_harnesses.lines == [
+        "harnesses.antigravity.parent = []  # default",
         (
-            'harnesses.antigravity.parent = ["ANTIGRAVITY_ROOT_CONVERSATION_ID"]'
+            'harnesses.antigravity.root = ["ANTIGRAVITY_ROOT_CONVERSATION_ID"]'
             "  # default"
         ),
         ('harnesses.antigravity.session = ["ANTIGRAVITY_CONVERSATION_ID"]  # default'),
         "harnesses.claude-code.parent = []  # default",
+        "harnesses.claude-code.root = []  # default",
         'harnesses.claude-code.session = ["CLAUDE_CODE_SESSION_ID"]  # default',
         'harnesses.codex.parent = ["CODEX_SESSION_ID"]  # default',
+        "harnesses.codex.root = []  # default",
         (
             'harnesses.codex.session = ["CODEX_THREAD_ID", "CODEX_SESSION_ID"]'
             "  # default"
@@ -74,16 +77,20 @@ def test_configured_harnesses_add_or_replace_entries(wio: Wio) -> None:
         for name in ("antigravity", "cursor", "codex", "claude-code")
     )
     assert shown.lines == [
+        "harnesses.antigravity.parent = []  # default",
         (
-            'harnesses.antigravity.parent = ["ANTIGRAVITY_ROOT_CONVERSATION_ID"]'
+            'harnesses.antigravity.root = ["ANTIGRAVITY_ROOT_CONVERSATION_ID"]'
             "  # default"
         ),
         ('harnesses.antigravity.session = ["ANTIGRAVITY_CONVERSATION_ID"]  # default'),
         "harnesses.claude-code.parent = []  # default",
+        "harnesses.claude-code.root = []  # default",
         'harnesses.claude-code.session = ["CLAUDE_CODE_SESSION_ID"]  # default',
         "harnesses.codex.parent = []  # default",
+        "harnesses.codex.root = []  # default",
         'harnesses.codex.session = ["MY_CODEX_ID"]  # file',
         'harnesses.cursor.parent = ["CURSOR_PARENT_ID"]  # file',
+        "harnesses.cursor.root = []  # default",
         'harnesses.cursor.session = ["CURSOR_TRACE_ID"]  # file',
     ]
 
@@ -143,6 +150,14 @@ def test_additional_environment_variables_replace_the_default(
         (
             '[harnesses.a]\nsession = ["S"]\nparent = ["X", "X"]',
             "harnesses.a.parent",
+        ),
+        (
+            '[harnesses.a]\nsession = ["S"]\nroot = ["1X"]',
+            "harnesses.a.root",
+        ),
+        (
+            '[harnesses.a]\nsession = ["S"]\nroot = ["X", "X"]',
+            "harnesses.a.root",
         ),
         ('[log]\nrecord_env_vars = ["bad name"]', "log.record_env_vars"),
         ('[log]\nrecord_env_vars = ["AI_AGENT", "AI_AGENT"]', "log.record_env_vars"),

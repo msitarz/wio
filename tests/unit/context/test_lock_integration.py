@@ -213,6 +213,7 @@ def test_context_event_records_lock_id_when_present_and_omits_when_absent() -> N
         harness=None,
         session=None,
         parent=None,
+        root=None,
         matches=(),
         ids=freeze({}),
     )

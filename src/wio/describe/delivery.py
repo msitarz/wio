@@ -135,6 +135,13 @@ def _str_tuple(raw: object) -> tuple[str, ...] | None:
     return tuple(raw)
 
 
+def _optional_str_tuple(raw: Mapping[str, object], key: str) -> tuple[str, ...] | None:
+    """Return a string tuple for `key`, `()` when omitted, or `None` if invalid."""
+    if key not in raw:
+        return ()
+    return _str_tuple(raw[key])
+
+
 def _parse_harness(raw: object) -> Harness | None:
     """Parse one `[harnesses.<name>]` table, or return `None` when invalid."""
     if not isinstance(raw, Mapping):
@@ -142,11 +149,11 @@ def _parse_harness(raw: object) -> Harness | None:
     session = _str_tuple(raw.get("session"))
     if not session:
         return None
-    raw_parent = raw.get("parent")
-    parent = () if raw_parent is None else _str_tuple(raw_parent)
-    if parent is None:
+    parent = _optional_str_tuple(raw, "parent")
+    root = _optional_str_tuple(raw, "root")
+    if parent is None or root is None:
         return None
-    return Harness(session=session, parent=parent)
+    return Harness(session=session, parent=parent, root=root)
 
 
 def _parse_harnesses(data: Mapping[str, object]) -> frozendict[str, Harness]:

@@ -25,6 +25,20 @@ def _metadata() -> ReferenceEntry:
     )
 
 
+def _harness_lineage_summary() -> str:
+    """Describe built-in harness `parent` and `root` variable mappings."""
+    parts: list[str] = []
+    for name, harness in DEFAULT_HARNESSES.items():
+        clauses = [
+            f"{', '.join(values)} to {label}"
+            for label, values in (("parent", harness.parent), ("root", harness.root))
+            if values
+        ]
+        summary = f"maps {' and '.join(clauses)}" if clauses else "sets neither"
+        parts.append(f"{name} {summary}")
+    return "; ".join(parts)
+
+
 def _config() -> tuple[ReferenceEntry, ...]:
     """Describe config authoring constraints and environment controls."""
     return (
@@ -139,7 +153,9 @@ def _config() -> tuple[ReferenceEntry, ...]:
         _entry(
             "built-in harnesses",
             ", ".join(DEFAULT_HARNESSES),
-            "Built-in harness definitions; config can override them.",
+            "Built-in harness definitions; config can override them "
+            "(harnesses.<name>.parent and harnesses.<name>.root are distinct: "
+            f"{_harness_lineage_summary()}).",
         ),
         _entry(
             "WIO_AUTO",

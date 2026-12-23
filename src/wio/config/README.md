@@ -32,12 +32,17 @@ The component behind `wio config` (`list`, `show`, `check`) and the
 ## Harnesses
 
 [`log_settings.py`](log_settings.py) validates top-level `[harnesses.<name>]`
-definitions (the environment variables by which
-[session identification](../log/README.md#harness-session) recognizes a harness)
-and top-level `prefer_harness` order. [`shape.py`](shape.py) merges the built-in
-defaults from [`DEFAULT_HARNESSES`](../models/config.py) in alphabetical order
-while letting an explicit `[harnesses.<name>]` table replace its built-in entry
-as a whole (covered by
+definitions (the `session`, optional `parent`, and optional `root` environment
+variables by which [session identification](../log/README.md#harness-session)
+recognizes a harness and records its immediate caller separately from its
+top-level conversation) and top-level `prefer_harness` order, rejecting invalid
+or duplicate variable names in `parent` and `root` alike. [`shape.py`](shape.py)
+merges the built-in defaults from [`DEFAULT_HARNESSES`](../models/config.py)
+(which maps Antigravity's root conversation to `root` rather than `parent`,
+Codex's session variable to `parent`, and Claude Code to neither) in
+alphabetical order, records `"default"` source entries for inherited `session`,
+`parent`, and `root` fields, and lets an explicit `[harnesses.<name>]` table
+replace its built-in entry as a whole (covered by
 [log settings tests](../../../tests/acceptance/config/test_log_settings.py) and
 [Antigravity acceptance tests](../../../tests/acceptance/log/test_antigravity.py)).
 `check_bundle_harnesses` in [`log_settings.py`](log_settings.py) validates every

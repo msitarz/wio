@@ -104,6 +104,7 @@ class LogSink:
             harness=identity.harness,
             session=identity.session,
             parent=identity.parent,
+            root=identity.root,
             matches=identity.matches,
             ids=identity.ids,
         )

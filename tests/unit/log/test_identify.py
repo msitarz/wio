@@ -67,7 +67,7 @@ def test_claude_code_records_its_session() -> None:
 
     # Then Claude Code is the sole match and both ids are retained.
     assert identity == SessionIdentity(
-        "claude-code", "c1", None, ("claude-code",), variables
+        "claude-code", "c1", None, None, ("claude-code",), variables
     )
     assert warnings == ""
 
@@ -97,7 +97,9 @@ def test_codex_uses_thread_then_session(
     identity, warnings = _identify(variables)
 
     # Then Codex is the sole match with the applicable session and parent.
-    assert identity == SessionIdentity("codex", session, parent, ("codex",), variables)
+    assert identity == SessionIdentity(
+        "codex", session, parent, None, ("codex",), variables
+    )
     assert warnings == ""
 
 
@@ -114,7 +116,7 @@ def test_nested_matches_stay_unresolved() -> None:
 
     # Then both match in config order and the session fields are unknown.
     assert identity == SessionIdentity(
-        None, None, None, ("claude-code", "codex"), variables
+        None, None, None, None, ("claude-code", "codex"), variables
     )
     assert tuple(identity.ids) == tuple(_NESTED)
     assert warnings == ""
@@ -132,30 +134,30 @@ def test_ai_agent_alone_does_not_identify_a_harness() -> None:
     identity, warnings = _identify(variables)
 
     # Then no harness matches and the id is still recorded.
-    assert identity == SessionIdentity(None, None, None, (), variables)
+    assert identity == SessionIdentity(None, None, None, None, (), variables)
     assert warnings == ""
 
 
 @pytest.mark.parametrize(
     ("override", "expected", "unknown"),
     [
-        (None, ("codex", "t2", "s1"), None),
-        ("", ("codex", "t2", "s1"), None),
-        (" ", ("codex", "t2", "s1"), None),
-        (",", ("codex", "t2", "s1"), None),
-        ("claude-code", ("claude-code", "c1", None), None),
-        (" claude-code , ", ("claude-code", "c1", None), None),
-        ("claude-code,,codex", ("claude-code", "c1", None), None),
-        ("none", (None, None, None), None),
-        ("none,codex", ("codex", "t2", "s1"), "none"),
-        ("cursor,codex", ("codex", "t2", "s1"), "cursor"),
-        ("codex,codex", ("codex", "t2", "s1"), None),
-        ("CODEX", (None, None, None), "CODEX"),
+        (None, ("codex", "t2", "s1", None), None),
+        ("", ("codex", "t2", "s1", None), None),
+        (" ", ("codex", "t2", "s1", None), None),
+        (",", ("codex", "t2", "s1", None), None),
+        ("claude-code", ("claude-code", "c1", None, None), None),
+        (" claude-code , ", ("claude-code", "c1", None, None), None),
+        ("claude-code,,codex", ("claude-code", "c1", None, None), None),
+        ("none", (None, None, None, None), None),
+        ("none,codex", ("codex", "t2", "s1", None), "none"),
+        ("cursor,codex", ("codex", "t2", "s1", None), "cursor"),
+        ("codex,codex", ("codex", "t2", "s1", None), None),
+        ("CODEX", (None, None, None, None), "CODEX"),
     ],
 )
 def test_preference_resolves_nested_matches(
     override: str | None,
-    expected: tuple[str | None, str | None, str | None],
+    expected: tuple[str | None, str | None, str | None, str | None],
     unknown: str | None,
 ) -> None:
     """AC-2 and AC-5 apply preference syntax to matching harnesses.
@@ -200,7 +202,7 @@ def test_preference_for_an_unmatched_harness_leaves_the_run_unresolved() -> None
 
     # Then neither built-in is selected and the valid preference is silent.
     assert identity == SessionIdentity(
-        None, None, None, ("claude-code", "codex"), _NESTED
+        None, None, None, None, ("claude-code", "codex"), _NESTED
     )
     assert warnings == ""
 
@@ -220,7 +222,7 @@ def test_a_sole_match_wins_even_with_a_different_preference(override: str) -> No
 
     # Then Claude Code wins, with a warning for the unknown override.
     assert identity == SessionIdentity(
-        "claude-code", "c1", None, ("claude-code",), variables
+        "claude-code", "c1", None, None, ("claude-code",), variables
     )
     if override == "cursor":
         assert len(warnings.splitlines()) == 1
@@ -240,7 +242,7 @@ def test_set_session_matches_and_retains_its_value(value: str) -> None:
 
     # Then the session matches by presence and is retained verbatim.
     assert identity == SessionIdentity(
-        "claude-code", value, None, ("claude-code",), variables
+        "claude-code", value, None, None, ("claude-code",), variables
     )
     assert warnings == ""
 
@@ -271,7 +273,7 @@ def test_first_set_session_and_parent_win(
 
     # Then the first set fields are used, with an equal parent omitted.
     assert identity == SessionIdentity(
-        "cursor", session, parent, ("cursor",), variables
+        "cursor", session, parent, None, ("cursor",), variables
     )
     assert warnings == ""
 
@@ -318,9 +320,10 @@ def test_lookup_is_limited_and_ids_keep_first_occurrence_order() -> None:
         ("AI_AGENT", "x"),
         ("WIO_PREFER_HARNESS", "cursor"),
     )
-    assert (identity.harness, identity.session, identity.parent) == (
+    assert (identity.harness, identity.session, identity.parent, identity.root) == (
         "cursor",
         "r9",
+        None,
         None,
     )
     assert identity.matches == ("claude-code", "cursor")
@@ -340,7 +343,9 @@ def test_custom_session_mapping_identifies_a_harness() -> None:
     identity, warnings = _identify(variables, harnesses)
 
     # Then Cursor is the sole match and supplies the session.
-    assert identity == SessionIdentity("cursor", "r9", None, ("cursor",), variables)
+    assert identity == SessionIdentity(
+        "cursor", "r9", None, None, ("cursor",), variables
+    )
     assert warnings == ""
 
 
@@ -392,7 +397,7 @@ def test_record_only_preference_warns_without_a_harness_match() -> None:
     identity, warnings = _identify(variables, log=log)
 
     # Then the override is recorded verbatim and the unknown name is reported.
-    assert identity == SessionIdentity(None, None, None, (), variables)
+    assert identity == SessionIdentity(None, None, None, None, (), variables)
     assert warnings == "warning: WIO_PREFER_HARNESS names unknown harness 'missing'\n"
 
 
@@ -427,7 +432,67 @@ def test_custom_top_level_harness_and_prefer_harness_populate_envelope() -> None
         harness="custom",
         session="cs1",
         parent="cp1",
+        root=None,
         matches=("codex", "custom"),
         ids=variables,
     )
+    assert warnings == ""
+
+
+@pytest.mark.parametrize(
+    ("session", "parent_val", "root_val", "expected_parent", "expected_root"),
+    [
+        ("s1", None, "s1", None, None),
+        ("s2", "p1", "p1", "p1", "p1"),
+        ("s2", None, "r1", None, "r1"),
+        ("s2", "s2", "r1", None, "r1"),
+    ],
+    ids=["root-eq-session", "root-eq-parent", "root-only", "parent-eq-session"],
+)
+def test_root_resolves_independently_of_parent(
+    session: str,
+    parent_val: str | None,
+    root_val: str | None,
+    expected_parent: str | None,
+    expected_root: str | None,
+) -> None:
+    """AC-2 suppresses `root == session` and preserves `root == parent != session`."""
+    # Given a harness with separate parent and root variable lists.
+    harnesses = freeze(
+        {"custom": Harness(("CUSTOM_SID",), ("CUSTOM_PID",), ("CUSTOM_RID",))}
+    )
+    variables = {"CUSTOM_SID": session}
+    if parent_val is not None:
+        variables["CUSTOM_PID"] = parent_val
+    if root_val is not None:
+        variables["CUSTOM_RID"] = root_val
+
+    # When identify resolves the session.
+    identity, warnings = _identify(variables, harnesses)
+
+    # Then parent and root deduplicate independently while ids keeps all values.
+    assert identity == SessionIdentity(
+        harness="custom",
+        session=session,
+        parent=expected_parent,
+        root=expected_root,
+        matches=("custom",),
+        ids=variables,
+    )
+    assert warnings == ""
+
+
+def test_root_only_does_not_match_harness() -> None:
+    """AC-2 ensures a root variable alone does not match its harness."""
+    # Given only a configured root variable set.
+    harnesses = freeze(
+        {"custom": Harness(("CUSTOM_SID",), ("CUSTOM_PID",), ("CUSTOM_RID",))}
+    )
+    variables = {"CUSTOM_RID": "r1"}
+
+    # When identify runs without any session variable set.
+    identity, warnings = _identify(variables, harnesses)
+
+    # Then no harness matches and the root variable stays in ids.
+    assert identity == SessionIdentity(None, None, None, None, (), variables)
     assert warnings == ""
