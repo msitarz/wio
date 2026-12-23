@@ -53,14 +53,16 @@ None.
   `LockSpec.configure` registers `--json` on `wio lock check`, and
   `LockCommand._check` renders `check_lockfile_diagnostics(...,
   missing_is_error=True)` through `wio.formats.render_check`.
-- [src/wio/config/report.py](../../../../src/wio/config/report.py),
+- [src/wio/config/\_\_init\_\_.py](../../../../src/wio/config/__init__.py),
+  [src/wio/config/report.py](../../../../src/wio/config/report.py),
   [src/wio/rules/checking.py](../../../../src/wio/rules/checking.py),
   [src/wio/templates/check.py](../../../../src/wio/templates/check.py),
   [src/wio/templates/command.py](../../../../src/wio/templates/command.py),
   [src/wio/contracts/checking.py](../../../../src/wio/contracts/checking.py),
   and [src/wio/check/command.py](../../../../src/wio/check/command.py)
-  (required): hold the pass banners, unknown-key message formatting, and
-  optional text-mode `footer` passed to `wio.formats.render_check`.
+  (required): hold the pass banners, `_CHECK` help text, unknown-key message
+  formatting, and optional text-mode `footer` passed to
+  `wio.formats.render_check`.
 - [src/wio/formats/diagnostics.py](../../../../src/wio/formats/diagnostics.py)
   (existing, unchanged): `render_check` remains the single text/JSON renderer
   for all check commands.
@@ -232,11 +234,13 @@ key.
 CLI documentation and component READMEs describe the updated `wio lock check`
 interface, pass banners, and diagnostic stream behavior.
 
-- `src/wio/describe/registry.py` lists `wio lock check [--json]` under `lock`
-  and accurately states its `stdout` `Diagnostic` / `render_check` output,
-  `The lockfile passes.` / `[]` clean output, and exit codes (`0`, `1`, `2`).
-- `src/wio/lock/README.md` removes the old custom `stdout`/`stderr` split
-  description and documents `missing_is_error` and `--json` support.
+- `src/wio/describe/registry.py` lists `wio lock check [--json]` under `lock`,
+  clarifies that only `wio lock` (write) has no `--json` flag while
+  `wio lock check` supports `--json`, and accurately states its `stdout`
+  `Diagnostic` / `render_check` output, `The lockfile passes.` / `[]` clean
+  output, and exit codes (`0`, `1`, `2`).
+- `src/wio/lock/README.md` documents `render_check` output on `stdout`,
+  `missing_is_error`, and `--json` support.
 - `wio templates` and `wio contracts` READMEs (and `docs/concepts.md` if any
   example is affected) stay consistent with the trailing period and footer
   behavior.
@@ -248,7 +252,8 @@ interface, pass banners, and diagnostic stream behavior.
   `stdout` without `--json`. After this Work, all six check commands write
   diagnostics, pass banners, and JSON arrays to `stdout` through
   `render_check`.
-- Existing acceptance tests referencing `"Config check passed!"`,
-  `"Lockfile is up to date."`, or the unpunctuated `"unknown key ... in the
-  metadata"` message (without a trailing period or footer) will be updated
-  alongside the code changes.
+- Existing unit, integration, tooling, packaging, and acceptance tests
+  referencing `"Config check passed!"`, `"Lockfile is up to date."`, old
+  `stderr` behavior in `tests/unit/lock/test_lock.py`, or the unpunctuated
+  `"unknown key ... in the metadata"` message (without a trailing period or
+  footer) will be updated alongside the code changes.
