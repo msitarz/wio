@@ -125,6 +125,22 @@ def test_inline_examples_fit_within_default_harness_threshold(command: str) -> N
     assert len(rendered.encode("utf-8")) <= 4096
 
 
+def test_trailers_json_example_allows_envelope_spill_above_text_budget() -> None:
+    """`trailers --example --json` may spill above 4096 B from JSON key overhead."""
+    # Given the `trailers` command descriptor and its examples
+    desc = describe_command("trailers")
+    examples = command_examples("trailers")
+
+    # When rendered as plain text and single-line JSON
+    text_bytes = len(render_command_text(desc, examples).encode("utf-8"))
+    json_bytes = len(render_command_json(desc, examples).encode("utf-8"))
+
+    # Then text stays within 4096 B and JSON overhead stays bounded instead of
+    # trimming invariants to fit the text budget
+    assert text_bytes <= 4096
+    assert json_bytes - text_bytes <= 700
+
+
 def test_trailers_and_contracts_examples_cover_ref_range_and_contract_commit() -> None:
     """`trailers` shows `--ref-range` and `contracts` commits with `trailers none`."""
     # Given the registered `trailers` and `contracts` examples

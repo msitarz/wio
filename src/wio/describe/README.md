@@ -92,7 +92,11 @@ descriptions makes each command useful in isolation as well as in the overview.
   [`render.py`](render.py) appends `Examples:` (`File: <path>` fenced blocks)
   in text and `"examples"` in JSON only when `--example` is requested; plain
   `--json` omits `"examples"` to keep `EngineDescription` and
-  `CommandDescription` payloads backward compatible.
+  `CommandDescription` payloads backward compatible. The default inline budget
+  targets plain text `--example` output for compact subcommands (`next`,
+  `trailers`); `--example --json` may spill past it because JSON serialization
+  adds structural key and escaping overhead rather than dropping command
+  invariants.
   [Example unit tests](../../../tests/unit/describe/test_examples.py) and
   [self-contained acceptance tests](../../../tests/acceptance/describe/test_self_contained.py)
   verify every snippet against `wio`'s live checks (`config`, `templates`,
