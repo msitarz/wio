@@ -74,8 +74,12 @@ guidance, including automatic human-gate guidance, automatic harness file
 delivery, and inline-only size warnings. Log reviews resolve their commit from
 history without advancing progress. Trailers enforce gate result and judge
 rules, record review events for results or citations, and distinguish required
-commit checks from lenient body and range checks. Lock checks report drift or
-invalid configuration with distinct exit codes. Keeping these rules in the
+commit checks from lenient body and range checks. Lock checks render
+`Diagnostic` output on `stdout` via `render_check` (with `--json` support) and
+distinguish synced, missing/unreadable/malformed/drifted, and
+invalid-configuration exit codes; standalone topic checks document their clean
+pass banners and text-mode unknown-key `wio describe` footers (none on
+`wio check`). Keeping these rules in the
 descriptions makes each command useful in isolation as well as in the overview.
 
 ## Examples and delivery

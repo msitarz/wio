@@ -302,15 +302,15 @@ block; explanations for the agent belong in the Markdown body of the template.
 Its authoring comments are kept in the contract.
 
 wio knows these keys, and an unknown key is a **warning** in contracts and
-rules, naming the key and the known key it is close to, if any ("unknown key
-`depend_on`; did you mean `depends_on`?"). A typo is visible and nothing is
-blocked. The config and templates are stricter: a key they do not know is an
-error, because every command or contract built from them reads it. A known key
-with a wrong type, such as a string where a list belongs, is an error. Keys
-planned for later, such as `tracks` for tracking items, are reserved and do not
-warn. Data of a project's own goes in a table named exactly `[x]`. wio skips
-whatever it holds and never warns about it, while a table of any other unknown
-name warns like any unknown key:
+rules, naming the key and the known key it is close to, if any (for example,
+"unknown key `depend_on` in the metadata. Did you mean `depends_on`?"). A typo
+is visible and nothing is blocked. The config and templates are stricter: a key
+they do not know is an error, because every command or contract built from them
+reads it. A known key with a wrong type, such as a string where a list belongs,
+is an error. Keys planned for later, such as `tracks` for tracking items, are
+reserved and do not warn. Data of a project's own goes in a table named exactly
+`[x]`. wio skips whatever it holds and never warns about it, while a table of
+any other unknown name warns like any unknown key:
 
 ```toml
 [x]
@@ -2576,8 +2576,9 @@ user-level skills), with SHA-256 digests and repo-relative paths
 
 - `wio lock` validates the config and rewrites `.agents/wio/wio.lock`
   deterministically so workflow edits appear in pull request diffs.
-- `wio lock check` (and `wio check` when the lockfile is present) fails on
-  drift, missing entries, or parse errors.
+- `wio lock check [--json]` renders diagnostics on `stdout` and fails on a
+  missing, unreadable, malformed, or drifted lockfile; `wio check` checks the
+  lockfile only when present and passes when it is absent.
 - `wio context` warns before delivery when the working tree disagrees with
   `.agents/wio/wio.lock` without blocking the session, and records its
   12-character `lock_id` in the `context` event.

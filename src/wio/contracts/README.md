@@ -54,6 +54,13 @@ cycles (via [`hierarchy.py`](hierarchy.py)), and absent `depends_on` ids (via
 [`retired.py`](retired.py), [`retired.pyi`](retired.pyi), and
 [`ports.pyi`](ports.pyi)).
 
+- **Unknown-key punctuation and describe footer.** Unknown metadata key
+  warnings end their opening clause with a period (before any `Did you mean`
+  suggestion), and standalone `wio contracts check` passes
+  [`unknown_key_footer`](../models/diagnostics.py) to
+  [`render_check`](../formats/diagnostics.py) so text mode appends its
+  `wio describe contracts` hint only when an unknown-key diagnostic is present
+  (omitted for `--json`, clean output, and consolidated `wio check`).
 - **Retired dependency verification.** When a `depends_on` id is absent from
   active Works, the check derives required dependency actions solely from
   `@dependencies:<action>` entries in the dependent's resolved actions (no
