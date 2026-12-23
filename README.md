@@ -38,7 +38,7 @@ what each one produces. [wio's own workflow](docs/workflow.md) is one example.
 **Not only for code.** Documentation, research, an investigation, a data
 analysis: any agentic work that git tracks fits the same shape.
 
-**Status: v0.1 (alpha).** The engine is implemented and tested, with all eight
+**Status: v0.1 (alpha).** The engine is implemented and tested, with all twelve
 subcommands working. It ships no built-in stages, stage presets or rulesets:
 your project defines them in `.agents/wio/config.toml`.
 
@@ -81,7 +81,7 @@ work: k3m9xq (Read config.toml)
 action: deliver
 stage: implementation
 gate: no
-session: continue
+session: any
 rules: 2
 size: 4812 bytes, 96 lines (body)
 command: wio context k3m9xq deliver implementation
@@ -188,18 +188,22 @@ this repository runs on it in [docs/workflow.md](docs/workflow.md).
 ## Status and v0.1
 
 v0.1 is the engine only: no shipped stages, stage presets or rulesets. All
-eight subcommands are implemented:
+twelve subcommands are implemented:
 
 | Piece | Purpose |
 | --- | --- |
+| `wio check` | Validate config, templates, contracts, rules and lockfile |
 | `wio config` | Read, show and validate `.agents/wio/config.toml` |
+| `wio context` | Compile the contract, the stage's goal or skill, and the rules for a stage |
 | `wio contracts` | Create, list, check, show and print skeletons for Work contracts |
 | `wio describe` | Describe the engine or one subcommand offline as text or JSON |
-| `wio templates` | List, show, check and explain the templates that contracts follow |
-| `wio rules` | Create, check, list and show rule files, also for a given path |
-| `wio context` | Compile the contract, the stage's goal or skill, and the rules for a stage |
-| `wio trailers` | Write, check and fold the records that tie commits to stages |
+| `wio init` | Initialize `.agents/wio/config.toml` and starter skills in a repository |
+| `wio lock` | Write or check the workflow lockfile (`.agents/wio/wio.lock`) |
 | `wio log` | Record and show context and review events |
+| `wio next` | Advise the next action and stage for active Works |
+| `wio rules` | Create, check, list and show rule files, also for a given path |
+| `wio templates` | List, show, check and explain the templates that contracts follow |
+| `wio trailers` | Write, check and fold the records that tie commits to stages |
 
 ## Quick start
 
