@@ -15,14 +15,14 @@ conflating Antigravity's root id and Codex's parent id into one `parent` field.
 
 ## Goals
 
-- Add an optional `root` variable list to `[harnesses.<name>]` and remap
-  `DEFAULT_HARNESSES["antigravity"]` so `ANTIGRAVITY_ROOT_CONVERSATION_ID`
-  populates `root` instead of `parent`.
-- Propagate `root` independently of `parent` through `SessionIdentity`,
+- `[harnesses.<name>]` accepts an optional `root` variable list, and
+  `DEFAULT_HARNESSES["antigravity"]` maps `ANTIGRAVITY_ROOT_CONVERSATION_ID` to
+  `root` instead of `parent`.
+- `root` propagates independently of `parent` through `SessionIdentity`,
   `Envelope`, `LogSink`, and the version 1 event-log JSON-lines codec while
-  keeping historical lines readable.
-- Expose `root` alongside `parent` in `wio log show` JSON and text output and
-  align `wio describe` and repository docs with the separated fields.
+  historical lines remain readable.
+- `wio log show` exposes `root` alongside `parent` in JSON and text output, and
+  `wio describe` and repository docs reflect the separated fields.
 
 ## Non-Goals
 
@@ -42,6 +42,9 @@ None.
 - [`src/wio/models/config.py`](../../../../src/wio/models/config.py): holds
   `Harness` and `DEFAULT_HARNESSES`, defining the configured session, parent,
   and root variable lists.
+- [`src/wio/config/shape.py`](../../../../src/wio/config/shape.py): records
+  default source entries for inherited built-in harness fields so
+  `wio config show harnesses` reports `session`, `parent`, and `root`.
 - [`src/wio/config/log_settings.py`](../../../../src/wio/config/log_settings.py):
   validates `[harnesses.<name>]` variable lists for invalid environment names
   and duplicates.
@@ -71,7 +74,8 @@ None.
 - `claude-code` keeps `parent=()` and `root=()`, and `codex` keeps
   `session=("CODEX_THREAD_ID", "CODEX_SESSION_ID")`,
   `parent=("CODEX_SESSION_ID",)`, and `root=()`.
-- No new module boundaries or `.pyi` stubs are introduced.
+- No new module boundaries or `.pyi` stubs are introduced; verified by the
+  `implementation-review` gate inspecting the diff's added files.
 
 ## Acceptance criteria
 
