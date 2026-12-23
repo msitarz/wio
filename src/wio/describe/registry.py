@@ -177,8 +177,9 @@ _COMMANDS: dict[str, CommandDescription] = {
             ),
             (
                 "Text output prints `All checks pass.` when empty or one "
-                "diagnostic per line; `--json` emits a JSON array (`[]` when "
-                "empty) of `severity`, `where`, and `message` objects."
+                "diagnostic per line (with no `wio describe` footer); `--json` "
+                "emits a JSON array (`[]` when empty) of `severity`, `where`, "
+                "and `message` objects."
             ),
         ),
     ),
@@ -204,7 +205,12 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "Every setting resolves from `.agents/wio/config.toml` or its "
                 "built-in default."
             ),
-            "`check` exits 1 on error diagnostics and 2 when no config file exists.",
+            (
+                "`check` prints `The config passes.` (or `[]` with `--json`) "
+                "when clean, appends a `wio describe config` footer in text "
+                "mode for unknown-key diagnostics, and exits 1 on error "
+                "diagnostics or 2 when no config file exists."
+            ),
         ),
     ),
     "context": CommandDescription(
@@ -322,7 +328,10 @@ _COMMANDS: dict[str, CommandDescription] = {
             ),
             (
                 "`check` validates the whole tree for duplicate ids, cycles and "
-                "broken dependencies."
+                "broken dependencies; it prints `The contracts pass.` (or `[]` "
+                "with `--json`) when clean and appends a "
+                "`wio describe contracts` footer in text mode for unknown-key "
+                "diagnostics."
             ),
             (
                 "Retire a completed Work by removing its contract file with "
@@ -621,6 +630,11 @@ _COMMANDS: dict[str, CommandDescription] = {
         invariants=(
             "Rules are grouped into rulesets and selected by root or file path.",
             "Rule ids follow `<ruleset>.<CODE>` and must be unique.",
+            (
+                "`check` prints `The rules pass.` (or `[]` with `--json`) when "
+                "clean and appends a `wio describe rules` footer in text mode "
+                "for unknown-key diagnostics."
+            ),
         ),
     ),
     "templates": CommandDescription(
@@ -650,6 +664,11 @@ _COMMANDS: dict[str, CommandDescription] = {
                 "end of a heading."
             ),
             "Supported directives are listed in the Template directives table below.",
+            (
+                "`check` prints `The templates pass.` (or `[]` with `--json`) "
+                "when clean and appends a `wio describe templates` footer in "
+                "text mode for unknown-key diagnostics."
+            ),
         ),
     ),
     "trailers": CommandDescription(
