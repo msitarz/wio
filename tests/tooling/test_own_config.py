@@ -30,7 +30,7 @@ def test_the_repository_config_passes_its_own_check() -> None:
     # Then it exits 0 and prints no diagnostic
     assert (done.returncode, done.stdout, done.stderr) == (
         0,
-        "Config check passed!\n",
+        "The config passes.\n",
         "",
     )
 

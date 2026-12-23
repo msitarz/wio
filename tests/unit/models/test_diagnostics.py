@@ -10,6 +10,7 @@ from wio.models.diagnostics import (
     has_error,
     order_diagnostics,
     sort_diagnostics,
+    unknown_key_footer,
 )
 
 
@@ -57,6 +58,23 @@ def test_has_error_is_true_only_for_an_error() -> None:
 
     # Then it is false and then true
     assert results == (False, True)
+
+
+def test_unknown_key_footer_returns_hint_only_for_unknown_key() -> None:
+    """Return the footer only when a diagnostic message starts with `unknown key `."""
+    # Given a diagnostic set without and with an unknown-key message
+    hint = "Run `wio describe templates` for valid metadata keys."
+    other = [Diagnostic("error", "a.md", "missing field")]
+    unknown = [
+        *other,
+        Diagnostic("warning", "a.md", "unknown key `x` in the metadata."),
+    ]
+
+    # When `unknown_key_footer` runs on both sets
+    results = (unknown_key_footer(other, hint), unknown_key_footer(unknown, hint))
+
+    # Then only the set containing an unknown-key diagnostic returns the hint
+    assert results == (None, hint)
 
 
 def test_diagnostics_are_ordered_by_file_then_line_and_column_as_numbers() -> None:

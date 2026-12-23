@@ -29,16 +29,26 @@ class _FakeSkills:
 
 
 def test_check_lockfile_diagnostics_returns_empty_when_absent() -> None:
-    """AC-4: absent `.agents/wio/wio.lock` emits no diagnostics."""
+    """AC-1: absent `.agents/wio/wio.lock` obeys `missing_is_error`."""
     # Given a repository without `.agents/wio/wio.lock`
     files = MemoryFileSystem({ROOT / ".agents/wio/config.toml": "[works]\n"})
     config = make_config()
 
-    # When lockfile diagnostics are checked
-    found = check_lockfile_diagnostics(ROOT, config, files, _FakeSkills({}))
+    # When lockfile diagnostics are checked with default and missing_is_error=True
+    found_default = check_lockfile_diagnostics(ROOT, config, files, _FakeSkills({}))
+    found_error = check_lockfile_diagnostics(
+        ROOT, config, files, _FakeSkills({}), missing_is_error=True
+    )
 
-    # Then no diagnostics are emitted
-    assert found == ()
+    # Then default is empty and missing_is_error=True emits one error diagnostic
+    assert found_default == ()
+    assert found_error == (
+        Diagnostic(
+            "error",
+            LOCKFILE_PATH,
+            "Missing lockfile. Run `wio lock` to generate it.",
+        ),
+    )
 
 
 def test_check_lockfile_diagnostics_reports_malformed_lockfile() -> None:

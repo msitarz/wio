@@ -315,7 +315,11 @@ def _check_run(
         return tuple(found)
 
     def renders(
-        diagnostics: Iterable[Diagnostic], *, as_json: bool, passes: str
+        diagnostics: Iterable[Diagnostic],
+        *,
+        as_json: bool,
+        passes: str,
+        footer: str | None = None,
     ) -> str:
         """Say how many findings were rendered, and in which form.
 
@@ -323,12 +327,15 @@ def _check_run(
             diagnostics: The findings.
             as_json: Whether JSON was asked for.
             passes: The sentence for a check that finds nothing.
+            footer: Optional text-mode footer.
 
         Returns:
-            A line that tells both.
+            A line that tells the count, form, banner, and footer.
         """
         record.rendered = tuple(diagnostics)
-        return f"{len(record.rendered)} json={as_json} passes={passes}\n"
+        return (
+            f"{len(record.rendered)} json={as_json} passes={passes} footer={footer}\n"
+        )
 
     monkeypatch.setattr(command_module, "check_templates", finds)
     monkeypatch.setattr(command_module, "render_check", renders)
@@ -378,7 +385,7 @@ def test_check_exits_1_for_an_error_and_writes_what_it_rendered(
     )
     assert seen.rendered == tuple(found)
     assert (_text(streams), _stderr(streams), code) == (
-        "2 json=True passes=The templates pass.\n",
+        "2 json=True passes=The templates pass. footer=None\n",
         "",
         1,
     )
@@ -395,6 +402,27 @@ def test_check_exits_0_for_a_warning_alone_and_for_nothing(
 
     # Then both exit 0
     assert (warned, clean) == (0, 0)
+
+
+def test_check_passes_describe_footer_for_unknown_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AC-3: standalone `wio templates check` passes the describe footer."""
+    # Given a check that finds an unknown-key error
+    found = [Diagnostic("error", "a.md", "unknown key `bogus` in the metadata.")]
+
+    # When `check` runs in text mode
+    streams, code = _check_run(monkeypatch, found, as_json=False)
+
+    # Then render_check receives the templates describe footer
+    assert (_text(streams), _stderr(streams), code) == (
+        (
+            "1 json=False passes=The templates pass. "
+            "footer=Run `wio describe templates` for valid metadata keys.\n"
+        ),
+        "",
+        1,
+    )
 
 
 def test_check_with_a_config_that_is_refused_raises_before_any_check() -> None:

@@ -43,9 +43,16 @@ class LockSpec:
             parser: The subparser that `wio.cli` created for `lock`.
         """
         subparsers = parser.add_subparsers(dest="lock_command", metavar="<subcommand>")
-        subparsers.add_parser(
+        checked = subparsers.add_parser(
             "check",
             help="Check `.agents/wio/wio.lock` against the working tree.",
+        )
+        checked.add_argument(
+            "--json",
+            action="store_true",
+            help=(
+                "Write the diagnostics as a JSON array of severity, where and message."
+            ),
         )
 
 

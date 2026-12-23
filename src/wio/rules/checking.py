@@ -4,7 +4,7 @@
 from typing import TYPE_CHECKING, Final
 
 from wio.formats import render_check
-from wio.models.diagnostics import has_error, sort_diagnostics
+from wio.models.diagnostics import has_error, sort_diagnostics, unknown_key_footer
 from wio.rules.discovery import discover
 from wio.rules.errors import check_errors
 from wio.rules.warns import check_warnings
@@ -74,8 +74,7 @@ def run_check(services: Services, args: Namespace, stdio: Stdio) -> int:
     config = services.settings.load()
     found = check_rules(services.repository.root(), config, services.files)
     failed = has_error(found)
-    has_unknown_key = any(d.message.startswith("unknown key ") for d in found)
-    footer = DESCRIBE_HINT if has_unknown_key else None
+    footer = unknown_key_footer(found, DESCRIBE_HINT)
     stdio.stdout.write(
         render_check(found, as_json=args.json, passes=PASSES, footer=footer)
     )

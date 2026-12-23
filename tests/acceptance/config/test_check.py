@@ -25,7 +25,7 @@ def test_a_valid_config_passes_and_an_invalid_one_fails(wio: Wio) -> None:
     invalid = wio.run(["config", "check"])
 
     # Then the first says it passed and exits 0, the second prints the error, exits 1
-    assert (valid.stdout, valid.exit_code) == ("Config check passed!\n", 0)
+    assert (valid.stdout, valid.exit_code) == ("The config passes.\n", 0)
     assert invalid.stdout.startswith("error: works.nonsense: unknown key `nonsense`")
     assert invalid.exit_code == 1
 

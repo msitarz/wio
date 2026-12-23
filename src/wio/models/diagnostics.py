@@ -85,3 +85,19 @@ def has_error(diagnostics: Iterable[Diagnostic]) -> bool:
         Whether any of them is an error; a warning or a note is not.
     """
     return any(diagnostic.severity == "error" for diagnostic in diagnostics)
+
+
+def unknown_key_footer(diagnostics: Iterable[Diagnostic], hint: str) -> str | None:
+    """Return `hint` when any diagnostic reports an unknown key.
+
+    Args:
+        diagnostics: The findings of a check.
+        hint: The text-mode footer to append for unknown-key diagnostics.
+
+    Returns:
+        `hint` if at least one diagnostic message starts with `"unknown key "`,
+        otherwise `None`.
+    """
+    if any(diagnostic.message.startswith("unknown key ") for diagnostic in diagnostics):
+        return hint
+    return None

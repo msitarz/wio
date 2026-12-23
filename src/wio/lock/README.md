@@ -20,13 +20,17 @@ computation ([api.py](api.py)), and the CLI command handler
   [test_system.py](../../../tests/acceptance/lock/test_system.py)).
 - **Drift detection and config gating.** `wio lock` validates config before
   writing `.agents/wio/wio.lock` (never writing on invalid config);
-  `wio lock check` exits `0` when up to date and non-zero with each added,
-  removed, or changed entry (or error) when drifted, missing, or malformed.
-- **Consolidated `wio check` diagnostics.** `check_lockfile_diagnostics`
-  (typed in [api.pyi](api.pyi)) translates read/parse failures and snapshot
-  drift into `Diagnostic` records for `wio check` while returning `()` when
-  `.agents/wio/wio.lock` is absent so repositories without a lockfile pass
-  `wio check` without disturbing standalone `wio lock check` (covered by
+  `wio lock check [--json]` renders `check_lockfile_diagnostics(...,
+  missing_is_error=True)` through `wio.formats.render_check` on `stdout`
+  (empty `stderr`), emitting `The lockfile passes.` (or `[]`) with exit `0`
+  when synced and exit `1` with error diagnostics when drifted, missing,
+  unreadable, or malformed.
+- **Shared `Diagnostic` builder.** `check_lockfile_diagnostics` (typed in
+  [api.pyi](api.pyi)) translates missing (when `missing_is_error=True`),
+  unreadable/malformed, and drifted lockfiles into `Diagnostic` records on
+  `.agents/wio/wio.lock`. Consolidated `wio check` passes the default
+  `missing_is_error=False`, returning `()` when `.agents/wio/wio.lock` is
+  absent so repositories without a lockfile still pass `wio check` (covered by
   [test_diagnostics.py](../../../tests/unit/lock/test_diagnostics.py)).
 - **Stable `lock_id`.** `lock_id(text)` returns the first 12 lower-case hex
   digits of the SHA-256 of the UTF-8 serialized lockfile text.

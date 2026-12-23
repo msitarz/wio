@@ -34,7 +34,7 @@ def test_no_diagnostic_says_it_passed_in_text_and_is_an_empty_array_in_json() ->
     as_json = report(loaded, as_json=True)
 
     # Then the text is the message, the JSON is `[]` and both exit codes are 0
-    assert text == ("Config check passed!\n", 0)
+    assert text == ("The config passes.\n", 0)
     assert as_json == ("[]\n", 0)
 
 

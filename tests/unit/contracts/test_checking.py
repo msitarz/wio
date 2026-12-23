@@ -516,7 +516,7 @@ def test_every_concern_is_checked_for_every_work_once() -> None:
         (
             "warning",
             _at("a/README.md"),
-            "unknown key `bogus_key` in the metadata",
+            "unknown key `bogus_key` in the metadata.",
         ),
         ("error", _at("c/README.md"), "`roots` must be an array of strings"),
         ("error", _at("t/README.md"), "`template` must be a string"),
@@ -920,7 +920,7 @@ def test_an_unknown_key_in_front_matter_is_warned_of() -> None:
 
     # Then the key is warned of and the marker is not
     assert found == [
-        ("warning", _at("a/README.md"), "unknown key `bogus` in the metadata")
+        ("warning", _at("a/README.md"), "unknown key `bogus` in the metadata.")
     ]
 
 

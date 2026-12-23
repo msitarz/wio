@@ -58,12 +58,13 @@ def test_check_prints_two_problems_at_once(wio: Wio) -> None:
     text = wio.run(["templates", "check"])
     as_json = wio.run(["templates", "check", "--json"])
 
-    # Then the first prints both as `<severity>: <where>: <message>` lines and
+    # Then the first prints both diagnostics plus the describe footer and
     # the second one array of two objects, in that order, each exiting 1
     lines = text.lines
-    assert len(lines) == 2
+    assert len(lines) == 3
     assert lines[0].startswith(f"error: {DIR}/feature.draft.md: ")
     assert lines[1].startswith(f"error: {DIR}/other.md:7:16: ")
+    assert lines[2] == "Run `wio describe templates` for valid metadata keys."
     data = json.loads(as_json.stdout)
     assert [(item["severity"], item["where"]) for item in data] == [
         ("error", f"{DIR}/feature.draft.md"),
@@ -130,10 +131,13 @@ def test_check_reports_unknown_keys(wio: Wio) -> None:
     output = wio.run(["templates", "check"])
 
     # Then the first four each give an error that names the file and the key, the
-    # first saying that a template is named by its file, and the last gives none
-    assert [line.split(": ")[1] for line in output.lines] == [
+    # first saying that a template is named by its file, the last gives none, and
+    # the describe footer follows in text mode
+    assert [line.split(": ")[1] for line in output.lines[:4]] == [
         f"{DIR}/{name}.md" for name in "abcd"
     ]
+    assert output.lines[4] == "Run `wio describe templates` for valid metadata keys."
+    assert len(output.lines) == 5
     assert "named by its file" in output.lines[0]
     assert "`descriptions`" in output.lines[1]
     assert "`contract`" in output.lines[2]

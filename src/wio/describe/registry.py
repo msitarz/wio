@@ -466,21 +466,27 @@ _COMMANDS: dict[str, CommandDescription] = {
                 ),
             ),
             CommandForm(
-                "wio lock check",
+                "wio lock check [--json]",
                 (
                     "Compare `.agents/wio/wio.lock` against the working tree "
-                    "and exit non-zero on drift or a missing/malformed lockfile."
+                    "and emit diagnostics on stdout."
                 ),
             ),
         ),
         invariants=(
-            "This command has no `--json` flag.",
+            (
+                "`wio lock` (write) has no `--json` flag; `wio lock check` "
+                "supports `--json`."
+            ),
             "Deterministic version-1 TOML with sorted entries and LF line endings.",
             "`wio lock` never writes `.agents/wio/wio.lock` when config is invalid.",
             (
-                "`wio lock check` exits 1 on drift or a missing or malformed lockfile, "
-                "and 2 on invalid config; `wio context` checks the lockfile "
-                "non-blockingly."
+                "`wio lock check` renders `Diagnostic` output on stdout via "
+                "`render_check` (`The lockfile passes.` or `[]` when clean, "
+                "empty stderr), exits 0 when synced, exits 1 on drift or a "
+                "missing, unreadable, or malformed lockfile, and exits 2 on "
+                "invalid config; `wio check` passes when the lockfile is "
+                "absent and `wio context` checks it non-blockingly."
             ),
         ),
     ),
