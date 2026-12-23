@@ -18,8 +18,14 @@ diagnostics instead of raw `TOMLDecodeError` exceptions.
 
 ## Event log lines
 
-[`event_lines.py`](event_lines.py) encodes and decodes versioned JSON-lines
-events shared by `wio context`, `wio trailers --result`, and `wio log`.
+[`event_lines.py`](event_lines.py) encodes and decodes versioned (`v = 1`)
+JSON-lines events shared by `wio context`, `wio trailers --result`, and
+`wio log`. Optional envelope fields (including `parent` and `root`) are
+omitted when `None` and preserved verbatim when present (including empty
+strings), so historical `v = 1` lines without `"root"` decode cleanly with
+`root=None` and without incrementing `skipped`; if present, a non-string
+`"root"` (or `"parent"`) rejects the line and counts it in `skipped` (covered
+by [event-line unit tests](../../../tests/unit/formats/test_event_lines.py)).
 
 ## The directive grammar
 

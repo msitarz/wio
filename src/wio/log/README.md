@@ -19,9 +19,17 @@ and working directory when unavailable. Built-in
 [`DEFAULT_HARNESSES`](../models/config.py) detection covers `antigravity`
 alongside `claude-code` and `codex`, resolving conversation and
 root-conversation ids from plain environment variables while ignoring
-per-tool-call metadata payloads and recording `parent` only when it differs from
-`session` (verified by
-[Antigravity unit tests](../../../tests/unit/log/test_antigravity.py) and
+per-tool-call metadata payloads: `antigravity` maps its root-conversation id to
+`root` (not `parent`), `codex` keeps its session id on `parent`, and
+`claude-code` sets neither. `parent` (immediate caller) and `root` (top-level
+conversation) are resolved independently: each is recorded on `SessionIdentity`
+and `Envelope` only when it differs from `session` (so a value matching
+`session` is suppressed while remaining in `ids`, and equal `parent` and `root`
+values that differ from `session` are both kept). Only `harness.session`
+variables match a harness; `parent` or `root` variables alone leave the harness
+unmatched while still recording their values in `ids` (covered by
+[identify unit tests](../../../tests/unit/log/test_identify.py),
+[Antigravity unit tests](../../../tests/unit/log/test_antigravity.py), and
 [Antigravity acceptance tests](../../../tests/acceptance/log/test_antigravity.py)).
 It also merges every set `WIO_*`
 variable via `Environment.with_prefix("WIO_")` in sorted key order after
@@ -44,6 +52,12 @@ failure never blocks the calling command: it emits a warning naming the path
 
 [`show.py`](show.py) reads the repository's event log and reports when each
 stage of a Work was last entered and its recorded reviews.
+[`render.py`](render.py) exposes `root` alongside `parent`: `--json` emits
+`session` keys in order `harness`, `session`, `parent`, `root`, `matches` (with
+absent values as `null`), and text output appends `(parent "<p>", root "<r>")`,
+`(parent "<p>")`, or `(root "<r>")` to resolved sessions while leaving ambiguous
+and unknown labels unchanged (covered by
+[show acceptance tests](../../../tests/acceptance/log/test_show.py)).
 
 ## Recording a gate review without commit records
 
