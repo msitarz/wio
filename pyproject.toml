@@ -1,6 +1,6 @@
 [project]
 name = "work-it-out"
-version = "0.0.1"
+version = "0.1.0"
 readme = "README.md"
 description = "Work It Out! Agentic Workflow Engine"
 license = "Apache-2.0"
@@ -10,7 +10,7 @@ authors = [
 ]
 keywords = ["coding-agents", "agentic-workflow", "contracts", "skills", "typed"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.15",

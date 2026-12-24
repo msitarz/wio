@@ -1,0 +1,217 @@
+## v0.1.0 (2026-12-24)
+
+### BREAKING CHANGE
+
+- `DEFAULT_HARNESSES["antigravity"]` now maps
+`ANTIGRAVITY_ROOT_CONVERSATION_ID` to `root` instead of `parent`;
+`SessionIdentity` and `Envelope` add `root: str | None` after `parent`
+(affecting positional construction); `wio log show --json` session
+objects now include `root` after `parent`.
+- `[log.harnesses.<name>]` and `[log] prefer_harness` are
+removed from `.agents/wio/config.toml`. Move harness definitions to
+top-level `[harnesses.<name>]` and preference order to top-level
+`prefer_harness`.
+- Removed `Stage.continuable`; any `[stages.<name>]`
+table setting `continuable` now fails `wio config check` as an unknown
+key.
+- Text output from `wio log show` renders present session
+and
+parent values as JSON string literals. For example, `claude-code:abc`
+now
+appears as `claude-code:"abc"`. The JSON output preserves the original
+values.
+
+### Feat
+
+- **log**: separate root from parent session id (#351)
+- **cli**: normalize check commands and wio lock check (#349)
+- **contracts**: verify retired depends_on against recorded Wio-Pipeline (#346)
+- **records**: unfold wrapped continuation lines in trailer records (#345)
+- **config**: promote harnesses and prefer_harness to top level (#342)
+- **delivery**: emit stderr note on automatic harness spill (#339)
+- **init**: scaffold starter skills from wio init (#334)
+- **workflow**: add wio-guide read-only workflow Q&A skill (#331)
+- **workflow**: add wio-analyse and wio-workflow-tune skills (#330)
+- **workflow**: add wio-define and wio-define-meta skills (#329)
+- **hooks**: validate and remediate git configs and worktree hooks (#319)
+- **stage**: add per-harness overrides and next_metadata (xk2n8n) (#316)
+- **check**: add consolidated wio check command (rmx453) (#314)
+- **delivery**: auto-deliver wio context to file for harnesses (8wg0g9) (#311)
+- **describe**: make wio describe self-contained with examples and harness file delivery (#302)
+- **log**: add built-in antigravity harness (#296)
+- **describe**: document authoring and reference gaps (#293)
+- **contracts**: recognize delivered retired dependencies in check (#286)
+- **next**: show action prologs and epilog handoffs (#275)
+- **workflow**: require define to land on origin/main (#281)
+- **next**: guide dependent actions through publication (#280)
+- **next**: verify action completion on a git ref (#279)
+- **describe**: integrate self-sufficient CLI guidance (#272)
+- **describe**: explain workflow and command semantics (#269)
+- **describe**: add code-derived schema references (#268)
+- **describe**: synchronize command forms with the CLI (#267)
+- **env,next,context,log**: bypass human gates via WIO_AUTO and record WIO_* env vars (#264)
+- **init**: add wio init minimal project initialization (#265)
+- **lock**: integrate workflow lockfile end-to-end (fptv93) (#254)
+- **context**: warn on lockfile drift and record lock_id in context events (#253)
+- **lock**: add wio.lock component, TOML codec, diffing, and wio lock CLI (#252)
+- **next**: support action-scoped @dependencies and @descendants in after (#251)
+- **config**: separate human approval gates from agent review gates (#243)
+- **next**: integrate wio next, promote docs, and retire 45f1sa contracts (#241)
+- **next**: add wio next CLI command, renderers, and acceptance tests (#240)
+- **next**: add work state, gate-pass, and staleness evaluator (#239)
+- **next**: add history record reader and revert dropping (#237)
+- **describe**: integrate wio describe and promote docs for 4t3yaf (#234)
+- **describe**: add wio describe CLI command, renderers, and acceptance tests (#233)
+- **describe**: add descriptor models, registry, and anti-drift checks (#232)
+- **context**: complete wio context integration and retire spent contracts (#217)
+- **context**: record gate start commit and dirty flag (#215)
+- **context**: record stage-entry context event after delivery (#214)
+- **context**: warn about oversized bundle bodies (#212)
+- **context**: write bundles to files (#211)
+- **context**: judge the Work before the requested names (#209)
+- **context**: warn about a stage outside the pipeline (#208)
+- **context**: warn when Work roots are empty (#207)
+- **context**: refuse unknown input names (#206)
+- **context**: compose the context bundle (#204)
+- **context**: assemble the bundle (#203)
+- **context**: render stage guidance (#202)
+- **context**: provide the resolved contract section (#201)
+- **context**: find a stage's skill and hash its files (#200)
+- **context**: build the rules section of a bundle (#199)
+- **context**: group the rules of a bundle by their roots (#198)
+- **context**: order the rules of a group by their names (#196)
+- **context**: write rules for the rules section (#195)
+- **context**: build the header of a bundle (#194)
+- **context**: name a bundle by its text (#193)
+- **context**: add the shell of the wio context command (#192)
+- **rules**: put a blank line between the rules of wio rules list (#189)
+- **rules**: show one rule with wio rules show (#184)
+- **rules**: create the next rule of a family with wio rules new (#183)
+- **rules**: narrow and explain the listing of wio rules list (#182)
+- **rules**: explain where the rules of a listing came from (#181)
+- **rules**: narrow a listing by references and not selected (#180)
+- **rules**: list the rules that a view is given (#179)
+- **rules**: select the rules of a stage for context and trailers (#177)
+- **rules**: add the wio rules check subcommand (#174)
+- **rules**: find the warnings of rules and rulesets (#173)
+- **rules**: find the errors of rules and rulesets (#172)
+- **rules**: add the wio rules command (#171)
+- **rules**: find the roots of a Work, a stage and a path (#170)
+- **rules**: find the rules that any include entry delivers (#169)
+- **rules**: decide every rule of a selection (#168)
+- **rules**: apply the four layers that select the rules of a stage (#167)
+- **rules**: build the inputs of the selection in one place (#166)
+- **rules**: expand rule presets, families and codes into rules (#165)
+- **rules**: discover the rulesets and read their manifests (#164)
+- **rules**: read a rule file into a Rule (#163)
+- **formats**: share the grammar of a reference and key path wording (#162)
+- **log**: record configured harness values verbatim (#160)
+- **log**: record a review without commit records (#157)
+- **log**: show recorded stages and reviews (#155)
+- **log**: append events to the clone log (#153)
+- **log**: identify the harness session (#152)
+- **formats**: encode and decode event log lines (#151)
+- **config**: declare log settings (#150)
+- **log**: locate the log of a clone and find its files (#149)
+- **env**: read the environment, the clock and the Wio home (#148)
+- **trailers**: print a record for no Work (#146)
+- **trailers**: run the wio trailers command (#139)
+- **trailers**: record the result of a gate (#138)
+- **trailers**: find the commit a gate reviewed (#137)
+- **trailers**: check a body or a range afterwards (#136)
+- **trailers**: refuse a wrong commit message (#135)
+- **trailers**: fold the records of a range (#134)
+- **trailers**: print a checked record (#133)
+- **trailers**: validate the fields of a record (#132)
+- **contracts**: look up a Work for a record (#130)
+- **io**: read the history, the index and the tree with git (#129)
+- **formats**: read and judge the records of a message (#128)
+- **contracts**: print the skeleton of an existing Work (#124)
+- **contracts**: show a Work with its facts, actions and resolved contract (#123)
+- **contracts**: resolve a Work against what its ancestors pass on (#122)
+- **contracts**: create new Works (#120)
+- **hooks**: run the contracts check after an edit and before a commit (#119)
+- **contracts**: check the body of a contract against its directives (#118)
+- **contracts**: check every problem of the Works at once (#117)
+- **contracts**: list the Works with their hierarchy and their overrides (#116)
+- **contracts**: decide the id and the place of a new Work (#115)
+- **contracts**: build the hierarchy and the dependency graph of the Works (#114)
+- **contracts**: find the Works of a project and say why a file is not one (#113)
+- **contracts**: add the contracts command group and the template catalog (#112)
+- **formats**: find and judge the items of a section (#110)
+- **tooling**: run wio templates check after an edit and before a commit (#107)
+- **templates**: check every template of a project with wio templates check (#106)
+- **templates**: print the directive grammar with wio templates directives (#105)
+- **templates**: print the skeleton of a template with wio templates show (#104)
+- **formats**: prepare a template as the skeleton of a contract (#103)
+- **formats**: find the real headings of a Markdown body (#102)
+- **templates**: find and list the templates of a project (#101)
+- **formats**: read the directives of a heading (#100)
+- **formats**: read the metadata block of a text (#99)
+- **config**: check the rule references and the rulesets that the config names (#94)
+- **config**: check the paths, skills and templates that the config names (#93)
+- **config**: check the names that actions, stage presets and stages use (#92)
+- **config**: print the diagnostics of the config with `wio config check` (#91)
+- **config**: show the settings with `wio config list` and `show` (#89)
+- **config**: load the config file into a Config with sources and precise errors (#85)
+- **models**: add the config types, diagnostics and their renderers (#84)
+- **formats**: decode TOML and report the line and column of a syntax error (#83)
+- **io**: split the Git port into Repository and History (#82)
+- integrate the wio command line and retire its contracts (#72)
+- report a WioError as exit 2 and a bug as exit 70 (#71)
+- dispatch wio to the commands of the table (#70)
+- add the table of commands and split the command port (#69)
+- add WioError and ConfigurationError in wio.errors (#67)
+- promote the architecture of src/wio and retire the foundation Work (#55)
+- add the promote-docs stage, its gate and the writing and docs rules (#51)
+- add the test DSL and the first acceptance scenario (#41)
+- lay out the v0.1 architecture skeleton (#38)
+- make the repository wio's first consumer (#21)
+- **contract**: align the feature templates with the metadata design (#7)
+- **contract**: drop references to tools and documents that do not exist
+- **contract**: merge the parent's constraints into one inherited section
+- **contract**: split the feature template into leaf and parent
+- **contract**: put wio directives on the heading line
+- **contract**: mark required sections with wio directives
+- **contract**: keep Work metadata in a hidden comment block
+- **contract**: add front matter and assumptions to the feature template
+- **contract**: drop status and tree listings from the feature template
+- **contract**: base feature contract
+
+### Fix
+
+- **describe**: address blind validation findings (#337)
+- **trailers**: accept comma-separated --cite and fix post-edit venv PATH (#335)
+- **check**: normalize config and rules unknown-key diagnostics (#328)
+- **hooks**: surface wio check warnings as non-blocking context (#327)
+- **describe**: deduplicate shared scaffold fixtures in subcommand --example (#326)
+- **trailers**: trim whitespace around commas in --items (#325)
+- **describe**: close blind-test prose and guidance gaps (#324)
+- **makefile**: skip setting extensions.worktreeConfig when already enabled (#291)
+- **describe**: align command forms with actual CLI flags and subcommands (#235)
+- **config**: count an exclude as an edge of a rule preset cycle (#190)
+- **rules**: polish the refusals and the wiring of wio rules (#188)
+- **rules**: harden the selection against the edges it let through (#187)
+- **rules**: refuse a rules directory that cannot be listed (#186)
+- keep tach's pytest banner out of the channel test (#42)
+
+### Refactor
+
+- **typing**: tighten wide types and enforce Literal aliases (#340)
+- **hooks**: split post_edit_hook into scripts/post_edit package (#320)
+- **models**: unify diagnostic ordering in sort_diagnostics (#227)
+- **formats**: centralize JSON encoding (#121)
+- **io**: share the walk, ordering, rendering and closest key of the check commands (#111)
+- let wio.errors depend on wio.models (#80)
+- declare the shared ports once in wio.ports (#39)
+
+### Perf
+
+- **hooks**: lazy-import cold stdlib modules and use scandir in git-guard (#322)
+- **hooks**: fix worktree post-edit checks, prek stages, and workflow hygiene (#312)
+- **io,formats,next**: speed up git history and record scanning (#289)
+- **next**: reuse HEAD snapshot when completion_ref matches HEAD (#288)
+- **cli**: lazily import traceback in dispatch (#224)
+- **cli**: defer importlib.metadata lookup until --help or --version (#220)
+- **context**: fast-path title reading and shared work discovery (#219)
+- **context**: cache repository root, work discovery, and skip inline outline parsing (#218)
