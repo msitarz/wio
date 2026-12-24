@@ -19,17 +19,17 @@ research, or any git-tracked work, with no server and no vendor lock-in.
 
 ## Install and quick start
 
-Requires Python 3.15+ and `git`. Install from GitHub with
-[uv](https://docs.astral.sh/uv/):
+Requires Python 3.15+ and `git`. Install from PyPI with
+[uv](https://docs.astral.sh/uv/) (or `pip install work-it-out`):
 
 ```sh
-uv tool install git+https://github.com/msitarz/wio
+uv tool install work-it-out
 ```
 
 Or run without installing globally:
 
 ```sh
-uvx --from git+https://github.com/msitarz/wio wio --help
+uvx --from work-it-out wio --help
 ```
 
 Initialize a git repository and explore offline:
